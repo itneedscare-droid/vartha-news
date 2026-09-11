@@ -1,0 +1,83 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:get_it/get_it.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../database/app_database.dart';
+import '../network/network_info.dart';
+import '../../features/auth/data/auth_repository.dart';
+import '../../features/media/services/audio_recorder_service.dart';
+import '../../features/media/services/camera_service.dart';
+import '../../features/media/services/document_service.dart';
+import '../../features/media/services/media_pipeline_service.dart';
+import '../../features/media/services/resumable_upload_service.dart';
+import '../../features/notifications/notification_service.dart';
+import '../../features/sync/sync_coordinator.dart';
+
+final sl = GetIt.instance;
+
+Future<void> initDependencies({
+  IAppDatabase? mockDatabase,
+  SupabaseClient? mockSupabase,
+  NetworkInfo? mockNetworkInfo,
+}) async {
+  // External clients
+  SupabaseClient supabase;
+  if (mockSupabase != null) {
+    supabase = mockSupabase;
+  } else {
+    try {
+      supabase = Supabase.instance.client;
+    } catch (_) {
+      await Supabase.initialize(
+        url: const String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://placeholder.supabase.co'),
+        anonKey: const String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: 'placeholder-anon-key'), // ignore: deprecated_member_use
+      );
+      supabase = Supabase.instance.client;
+    }
+  }
+  sl.registerLazySingleton<SupabaseClient>(() => supabase);
+
+  const storage = FlutterSecureStorage();
+  sl.registerLazySingleton<FlutterSecureStorage>(() => storage);
+
+  final connectivity = Connectivity();
+  final networkInfo = mockNetworkInfo ?? NetworkInfoImpl(connectivity: connectivity);
+  sl.registerLazySingleton<NetworkInfo>(() => networkInfo);
+
+  // Database
+  final database = mockDatabase ?? InMemoryAppDatabase();
+  sl.registerLazySingleton<IAppDatabase>(() => database);
+
+  // Repositories & Services
+  sl.registerLazySingleton<AuthRepository>(() => AuthRepository(
+        supabase: sl(),
+        secureStorage: sl(),
+      ));
+
+  sl.registerLazySingleton<SyncCoordinator>(() => SyncCoordinator(
+        database: sl(),
+        networkInfo: sl(),
+        supabase: sl(),
+      ));
+
+  sl.registerLazySingleton<CameraService>(() => CameraService());
+
+  sl.registerLazySingleton<AudioRecorderService>(() => AudioRecorderService());
+
+  sl.registerLazySingleton<MediaPipelineService>(() => MediaPipelineService(
+        database: sl(),
+      ));
+
+  sl.registerLazySingleton<DocumentService>(() => DocumentService(
+        database: sl(),
+      ));
+
+  sl.registerLazySingleton<ResumableUploadService>(() => ResumableUploadService(
+        supabase: sl(),
+        database: sl(),
+      ));
+
+  sl.registerLazySingleton<NotificationService>(() => NotificationService(
+        supabase: sl(),
+      ));
+}

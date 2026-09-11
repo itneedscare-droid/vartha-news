@@ -1,0 +1,614 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { KannadaRichTextEditor } from './KannadaRichTextEditor';
+import { ThumbnailSelectorModal } from './ThumbnailSelectorModal';
+import { AutoSaveManager, type AutoSaveStatus } from './AutoSaveManager';
+import { ArticleWorkflowBar } from './ArticleWorkflowBar';
+import { VersionHistoryModal } from './VersionHistoryModal';
+import { EditorialCorrectionModal } from './EditorialCorrectionModal';
+import {
+  saveArticleAction,
+  transitionArticleStatusAction,
+  permanentDeleteArticleAction,
+} from '@/lib/cms/articles';
+import {
+  ROLES,
+  ARTICLE_STATUSES,
+  normalizeSlug,
+  type Role,
+  type Article,
+  type ArticleVersion,
+  type Category,
+  type ArticleStatus,
+} from '@vartha/shared';
+
+interface ArticleFormProps {
+  initialArticle?: Article | null;
+  categories: Category[];
+  role: Role;
+  userId: string;
+  versions?: ArticleVersion[];
+  locale?: string;
+}
+
+const KODAGU_TALUKS = [
+  { id: 'madikeri', labelKn: 'ಮಡಿಕೇರಿ (Madikeri)' },
+  { id: 'virajpet', labelKn: 'ವಿರಾಜಪೇಟೆ (Virajpet)' },
+  { id: 'somwarpet', labelKn: 'ಸೋಮವಾರಪೇಟೆ (Somwarpet)' },
+  { id: 'kushalnagar', labelKn: 'ಕುಶಾಲನಗರ (Kushalnagar)' },
+  { id: 'ponnampet', labelKn: 'ಪೊನ್ನಂಪೇಟೆ (Ponnampet)' },
+];
+
+export function ArticleForm({
+  initialArticle,
+  categories,
+  role,
+  userId,
+  versions = [],
+  locale = 'kn',
+}: ArticleFormProps) {
+  const router = useRouter();
+
+  // Form Fields
+  const [title, setTitle] = useState(initialArticle?.title || '');
+  const [slug, setSlug] = useState(initialArticle?.slug || '');
+  const [subtitle, setSubtitle] = useState(initialArticle?.subtitle || '');
+  const [categoryId, setCategoryId] = useState(initialArticle?.category_id || categories[0]?.id || '');
+  const [locationName, setLocationName] = useState(initialArticle?.location_name || '');
+  const [priority, setPriority] = useState<'breaking' | 'high' | 'normal' | 'low'>(
+    (initialArticle?.priority as any) || 'normal'
+  );
+  const [isFeatured, setIsFeatured] = useState(Boolean(initialArticle?.is_featured));
+  const [isBreaking, setIsBreaking] = useState(Boolean(initialArticle?.is_breaking));
+  const [thumbnailUrl, setThumbnailUrl] = useState(initialArticle?.thumbnail_url || '');
+  const [source, setSource] = useState(initialArticle?.source || '');
+  const [sourceUrl, setSourceUrl] = useState(initialArticle?.source_url || '');
+  const [seoTitle, setSeoTitle] = useState(initialArticle?.seo_title || '');
+  const [seoDescription, setSeoDescription] = useState(initialArticle?.seo_description || '');
+
+  // Rich Content State
+  const [contentDoc, setContentDoc] = useState<unknown>(initialArticle?.content || {});
+  const [contentPlain, setContentPlain] = useState(initialArticle?.content_plain || '');
+
+  // Metadata & Correction
+  const [aiGeneratedFields, setAiGeneratedFields] = useState<Record<string, unknown>>(
+    (initialArticle?.ai_generated_fields as any) || {}
+  );
+  const [correctionNotice, setCorrectionNotice] = useState('');
+  const [correctionReason, setCorrectionReason] = useState('');
+
+  // Modals & Controls
+  const [thumbnailModalOpen, setThumbnailModalOpen] = useState(false);
+  const [versionModalOpen, setVersionModalOpen] = useState(false);
+  const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
+
+  // Status & Auto-save
+  const [currentStatus, setCurrentStatus] = useState<ArticleStatus>(
+    (initialArticle?.status as ArticleStatus) || ARTICLE_STATUSES.DRAFT
+  );
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>('idle');
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Auto slug generation from title if not already customized
+  useEffect(() => {
+    if (!initialArticle && title && !slug) {
+      setSlug(normalizeSlug(title));
+    }
+  }, [title, slug, initialArticle]);
+
+  // Debounced auto-save effect
+  useEffect(() => {
+    if (!title.trim()) return;
+
+    const timer = setTimeout(async () => {
+      // Auto-save silently only for drafts or changes requested
+      if (!['draft', 'changes_requested'].includes(currentStatus)) return;
+
+      setAutoSaveStatus('saving');
+      try {
+        await saveArticleAction({
+          id: initialArticle?.id,
+          title,
+          slug,
+          subtitle,
+          content: contentDoc,
+          content_plain: contentPlain,
+          category_id: categoryId,
+          thumbnail_url: thumbnailUrl,
+          priority,
+          is_featured: isFeatured,
+          is_breaking: isBreaking,
+          seo_title: seoTitle,
+          seo_description: seoDescription,
+          source,
+          source_url: sourceUrl,
+          location_name: locationName,
+          ai_generated_fields: aiGeneratedFields,
+        });
+        setAutoSaveStatus('saved');
+        setLastSavedAt(new Date());
+      } catch {
+        setAutoSaveStatus('error');
+      }
+    }, 25000); // 25s auto-save interval
+
+    return () => clearTimeout(timer);
+  }, [
+    title,
+    slug,
+    subtitle,
+    contentDoc,
+    contentPlain,
+    categoryId,
+    thumbnailUrl,
+    priority,
+    isFeatured,
+    isBreaking,
+    seoTitle,
+    seoDescription,
+    source,
+    locationName,
+    currentStatus,
+    initialArticle?.id,
+    aiGeneratedFields,
+    sourceUrl,
+  ]);
+
+  // Manual save
+  async function handleSaveDraft() {
+    if (!title.trim()) {
+      alert(locale === 'kn' ? 'ದಯವಿಟ್ಟು ಲೇಖನದ ಶೀರ್ಷಿಕೆಯನ್ನು ನಮೂದಿಸಿ' : 'Please enter article title');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setAutoSaveStatus('saving');
+    try {
+      const saved = await saveArticleAction({
+        id: initialArticle?.id,
+        title,
+        slug,
+        subtitle,
+        content: contentDoc,
+        content_plain: contentPlain,
+        category_id: categoryId,
+        thumbnail_url: thumbnailUrl,
+        priority,
+        is_featured: isFeatured,
+        is_breaking: isBreaking,
+        seo_title: seoTitle,
+        seo_description: seoDescription,
+        source,
+        source_url: sourceUrl,
+        location_name: locationName,
+        ai_generated_fields: aiGeneratedFields,
+        correction_notice: correctionNotice,
+        correction_reason: correctionReason,
+      });
+
+      setAutoSaveStatus('saved');
+      setLastSavedAt(new Date());
+
+      // If creating new, navigate to edit page
+      const savedId = (saved as any)?.id;
+      if (!initialArticle?.id && savedId) {
+        const targetPath = locale === 'en'
+          ? `/en/admin/articles/${savedId}/edit`
+          : `/admin/articles/${savedId}/edit`;
+        router.push(targetPath);
+      }
+    } catch (err: any) {
+      setAutoSaveStatus('error');
+      alert(`Save error: ${err.message}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  // Handle workflow transition
+  async function handleTransitionStatus(
+    newStatus: ArticleStatus,
+    options?: { reason?: string; scheduledAt?: string }
+  ) {
+    if (!initialArticle?.id) {
+      await handleSaveDraft();
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const updated = await transitionArticleStatusAction(initialArticle.id, newStatus, options);
+      if (updated) {
+        setCurrentStatus(newStatus);
+        alert(
+          locale === 'kn'
+            ? `ಸ್ಥಿತಿಯನ್ನು '${newStatus}' ಗೆ ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ`
+            : `Status successfully updated to '${newStatus}'`
+        );
+        router.refresh();
+      }
+    } catch (err: any) {
+      alert(`Status transition failed: ${err.message}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  // Handle permanent deletion
+  async function handlePermanentDelete() {
+    if (!initialArticle?.id) return;
+    try {
+      await permanentDeleteArticleAction(initialArticle.id);
+      router.push(locale === 'en' ? '/en/admin/articles' : '/admin/articles');
+    } catch (err: any) {
+      alert(`Deletion error: ${err.message}`);
+    }
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+      {/* Top action header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gray-200">
+        <div>
+          <h2 className="text-2xl font-black text-gray-900 tracking-tight">
+            {initialArticle
+              ? locale === 'kn'
+                ? 'ಲೇಖನ ಸಂಪಾದನೆ (Edit Article)'
+                : 'Edit Article'
+              : locale === 'kn'
+              ? 'ಹೊಸ ಲೇಖನ ರಚನೆ (Create Article)'
+              : 'Create Article'}
+          </h2>
+          <p className="text-xs text-gray-500">
+            {locale === 'kn'
+              ? 'ಕನ್ನಡ-ಮೊದಲು ವರದಿಗಾರಿಕೆ ಮತ್ತು ಸಂಪಾದಕೀಯ ಕಾರ್ಯಕ್ಷೇತ್ರ'
+              : 'Kannada-first newsroom authoring and editorial workspace'}
+          </p>
+        </div>
+
+        {/* History & Correction Actions */}
+        <div className="flex items-center gap-2">
+          {initialArticle && (
+            <>
+              <button
+                type="button"
+                onClick={() => setVersionModalOpen(true)}
+                className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{locale === 'kn' ? 'ಇತಿಹಾಸ (v' + (initialArticle.version || 1) + ')' : 'History (v' + (initialArticle.version || 1) + ')'}</span>
+              </button>
+
+              {initialArticle.status === 'published' && (
+                <button
+                  type="button"
+                  onClick={() => setCorrectionModalOpen(true)}
+                  className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg border border-amber-200 transition-colors flex items-center gap-1.5"
+                >
+                  <span>📝 {locale === 'kn' ? 'ತಿದ್ದುಪಡಿ ನಮೂದಿಸಿ' : 'Correction'}</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Auto-Save & Recovery Bar */}
+      <AutoSaveManager
+        status={autoSaveStatus}
+        lastSavedAt={lastSavedAt}
+        draftKey={initialArticle?.id || 'new_article'}
+        currentData={{ title, subtitle, contentDoc, contentPlain }}
+        onRecoverLocalDraft={(recovered) => {
+          if (recovered.title) setTitle(recovered.title);
+          if (recovered.subtitle) setSubtitle(recovered.subtitle);
+        }}
+        locale={locale}
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* LEFT COLUMN: Main Editor (8 cols) */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* 1. Kannada Headline */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                {locale === 'kn' ? 'ಮುಖ್ಯ ಶೀರ್ಷಿಕೆ (Kannada Headline) *' : 'Headline (Kannada) *'}
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={locale === 'kn' ? 'ಆಕರ್ಷಕ ಮತ್ತು ನಿಖರವಾದ ಕನ್ನಡ ಶೀರ್ಷಿಕೆ ನಮೂದಿಸಿ...' : 'Enter clear Kannada headline...'}
+                className="w-full text-xl font-bold p-3.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-sans"
+                required
+              />
+            </div>
+
+            {/* 2. Subtitle */}
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                {locale === 'kn' ? 'ಉಪಶೀರ್ಷಿಕೆ (Subtitle / Deck)' : 'Subtitle / Deck'}
+              </label>
+              <input
+                type="text"
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder={locale === 'kn' ? 'ಸುದ್ದಿಯ ಸಂಕ್ಷಿಪ್ತ ಮುಖ್ಯಾಂಶ...' : 'Brief story lead or context...'}
+                className="w-full text-sm p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
+              />
+            </div>
+          </div>
+
+          {/* 3. Kannada Rich Text Editor */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+              {locale === 'kn' ? 'ಲೇಖನದ ವಿವರವಾದ ಸುದ್ದಿ (Article Body) *' : 'Article Body *'}
+            </label>
+            <KannadaRichTextEditor
+              initialContent={initialArticle?.content}
+              initialPlainText={initialArticle?.content_plain || ''}
+              onChange={(doc, plain) => {
+                setContentDoc(doc);
+                setContentPlain(plain);
+              }}
+              locale={locale}
+            />
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN: Metadata & Settings (4 cols) */}
+        <div className="lg:col-span-4 space-y-6">
+          {/* Thumbnail Section with REQUIRED prompt workflow */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                {locale === 'kn' ? 'ಮುಖ್ಯ ಥಂಬ್‌ನೇಲ್ (Thumbnail)' : 'Article Thumbnail'}
+              </label>
+              <button
+                type="button"
+                onClick={() => setThumbnailModalOpen(true)}
+                className="text-xs font-bold text-primary-600 hover:text-primary-800"
+              >
+                {thumbnailUrl ? (locale === 'kn' ? 'ಚಿತ್ರ ಬದಲಿಸಿ' : 'Change') : (locale === 'kn' ? 'ಚಿತ್ರ ಸೇರಿಸಿ' : '+ Select')}
+              </button>
+            </div>
+
+            {thumbnailUrl ? (
+              <div className="relative aspect-video rounded-xl overflow-hidden bg-gray-100 shadow-xs border border-gray-200 group">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={thumbnailUrl} alt="Thumbnail" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setThumbnailModalOpen(true)}
+                  className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold"
+                >
+                  {locale === 'kn' ? 'ಥಂಬ್‌ನೇಲ್ ಬದಲಿಸಿ' : 'Change Thumbnail'}
+                </button>
+              </div>
+            ) : (
+              <div
+                onClick={() => setThumbnailModalOpen(true)}
+                className="aspect-video rounded-xl border-2 border-dashed border-gray-300 hover:border-primary-500 bg-gray-50 flex flex-col items-center justify-center cursor-pointer transition-colors p-4 text-center"
+              >
+                <svg className="w-8 h-8 text-gray-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span className="text-xs font-bold text-gray-600">
+                  {locale === 'kn' ? 'ಥಂಬ್‌ನೇಲ್ ಆಯ್ಕೆಮಾಡಿ' : 'Select Thumbnail'}
+                </span>
+                <span className="text-[10px] text-gray-400 mt-0.5">
+                  AI Preview • Upload • Media Library
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Category & Region */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                {locale === 'kn' ? 'ವರ್ಗ (Category) *' : 'Category *'}
+              </label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full text-sm p-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-primary-500"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {locale === 'kn' ? c.name_kn : c.name_en || c.name_kn}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                {locale === 'kn' ? 'ತಾಲ್ಲೂಕು / ಪ್ರದೇಶ (Taluk / Region)' : 'Taluk / Region'}
+              </label>
+              <select
+                value={locationName}
+                onChange={(e) => setLocationName(e.target.value)}
+                className="w-full text-sm p-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-primary-500"
+              >
+                <option value="">{locale === 'kn' ? '-- ಆಯ್ಕೆಮಾಡಿ --' : '-- None / General --'}</option>
+                {KODAGU_TALUKS.map((t) => (
+                  <option key={t.id} value={t.labelKn}>
+                    {t.labelKn}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Editorial Controls (Priority, Breaking, Featured) */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                {locale === 'kn' ? 'ಆದ್ಯತೆ (Priority)' : 'Priority'}
+              </label>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as any)}
+                className="w-full text-sm p-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-primary-500"
+              >
+                <option value="normal">Normal</option>
+                <option value="high">High</option>
+                <option value="breaking">Breaking</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+
+            {/* Level 3 Breaking News Switch */}
+            {role === ROLES.CHIEF_EDITOR && (
+              <div className="pt-2 border-t border-gray-100 space-y-3">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <div>
+                    <span className="text-xs font-bold text-red-600 block">
+                      🚨 {locale === 'kn' ? 'ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್ (Breaking News)' : 'Breaking News Flag'}
+                    </span>
+                    <span className="text-[10px] text-gray-400">
+                      {locale === 'kn' ? 'ಮುಖಪುಟದ ಟಿಕ್ಕರ್‌ನಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ' : 'Shows in homepage breaking ticker'}
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={isBreaking}
+                    onChange={(e) => setIsBreaking(e.target.checked)}
+                    className="w-4 h-4 rounded text-red-600 focus:ring-red-500 border-gray-300"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between cursor-pointer">
+                  <div>
+                    <span className="text-xs font-bold text-primary-700 block">
+                      ⭐ {locale === 'kn' ? 'ವಿಶೇಷ ವರದಿ (Featured)' : 'Featured Story'}
+                    </span>
+                    <span className="text-[10px] text-gray-400">
+                      {locale === 'kn' ? 'ಮುಖಪುಟದ ಹೀರೋ ವಿಭಾಗದಲ್ಲಿ ಪ್ರದರ್ಶನ' : 'Lead story presentation'}
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={isFeatured}
+                    onChange={(e) => setIsFeatured(e.target.checked)}
+                    className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 border-gray-300"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Source Attribution */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+                {locale === 'kn' ? 'ಚಿತ್ರ / ಸುದ್ದಿ ಕೃಪೆ (Source Credit)' : 'Source Credit'}
+              </label>
+              <input
+                type="text"
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+                placeholder="e.g. ವಾರ್ತಾ ಬ್ಯೂರೋ / PTI"
+                className="w-full text-xs p-2.5 border border-gray-300 rounded-lg"
+              />
+            </div>
+          </div>
+
+          {/* SEO & Slug Settings */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
+            <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+              {locale === 'kn' ? 'ಎಸ್‌ಇಒ ಮತ್ತು ಲಿಂಕ್ (SEO & URL)' : 'SEO & URL'}
+            </h4>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                {locale === 'kn' ? 'ಇಂಗ್ಲಿಷ್ ಯುಆರ್‌ಎಲ್ ಸ್ಲಗ್ (Transliterated Slug)' : 'URL Slug'}
+              </label>
+              <input
+                type="text"
+                value={slug}
+                onChange={(e) => setSlug(normalizeSlug(e.target.value))}
+                placeholder="kodagu-rain-update-2026"
+                className="w-full text-xs p-2 border border-gray-300 rounded-lg font-mono text-gray-700"
+                disabled={role === ROLES.REPORTER && Boolean(initialArticle)}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                SEO Description
+              </label>
+              <textarea
+                rows={2}
+                value={seoDescription}
+                onChange={(e) => setSeoDescription(e.target.value)}
+                className="w-full text-xs p-2 border border-gray-300 rounded-lg"
+                placeholder="Search engine summary..."
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Workflow Actions Sticky Bar */}
+      <ArticleWorkflowBar
+        articleId={initialArticle?.id}
+        currentStatus={currentStatus}
+        role={role}
+        isSaving={isSubmitting}
+        onSaveDraft={handleSaveDraft}
+        onTransitionStatus={handleTransitionStatus}
+        onPermanentDelete={handlePermanentDelete}
+        locale={locale}
+      />
+
+      {/* Modals */}
+      <ThumbnailSelectorModal
+        isOpen={thumbnailModalOpen}
+        onClose={() => setThumbnailModalOpen(false)}
+        onSelect={(url, mediaId, isAi, prompt) => {
+          setThumbnailUrl(url);
+          if (isAi) {
+            setAiGeneratedFields({
+              ...aiGeneratedFields,
+              is_ai_thumbnail: true,
+              ai_thumbnail_prompt: prompt,
+              generated_at: new Date().toISOString(),
+            });
+          }
+        }}
+        currentThumbnailUrl={thumbnailUrl}
+        categorySlug={categories.find((c) => c.id === categoryId)?.slug || ''}
+        articleHeadline={title}
+        locale={locale}
+      />
+
+      <VersionHistoryModal
+        isOpen={versionModalOpen}
+        onClose={() => setVersionModalOpen(false)}
+        versions={versions}
+        currentVersion={initialArticle?.version || 1}
+        locale={locale}
+      />
+
+      <EditorialCorrectionModal
+        isOpen={correctionModalOpen}
+        onClose={() => setCorrectionModalOpen(false)}
+        onSave={(notice, reason) => {
+          setCorrectionNotice(notice);
+          setCorrectionReason(reason);
+        }}
+        existingNotice={correctionNotice}
+        existingReason={correctionReason}
+        locale={locale}
+      />
+    </div>
+  );
+}

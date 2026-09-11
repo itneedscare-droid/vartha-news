@@ -1,0 +1,536 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getCurrentStaffUser, requireStaffUser } from './auth';
+import {
+  ROLES,
+  PERMISSIONS,
+  ARTICLE_STATUSES,
+  ARTICLE_TRANSITIONS,
+  normalizeSlug,
+  calculateReadTime,
+  type ArticleStatus,
+  type Article,
+  type ArticleVersion,
+} from '@vartha/shared';
+
+export interface AdminArticleFilter {
+  search?: string;
+  status?: ArticleStatus | 'all';
+  categoryId?: string;
+  authorId?: string;
+  priority?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface SaveArticleInput {
+  id?: string;
+  title: string;
+  slug?: string;
+  subtitle?: string;
+  content: unknown;
+  content_plain?: string;
+  excerpt?: string;
+  category_id?: string;
+  thumbnail_url?: string;
+  thumbnail_original_id?: string;
+  priority?: 'breaking' | 'high' | 'normal' | 'low';
+  is_featured?: boolean;
+  is_breaking?: boolean;
+  seo_title?: string;
+  seo_description?: string;
+  seo_keywords?: string[];
+  source?: string;
+  source_url?: string;
+  location_name?: string;
+  ai_generated_fields?: Record<string, unknown>;
+  correction_notice?: string;
+  correction_reason?: string;
+}
+
+/**
+ * Lists articles in the CMS with role-based visibility, search, and pagination.
+ */
+export async function listAdminArticles(filters: AdminArticleFilter = {}) {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+
+  const page = filters.page || 1;
+  const limit = filters.limit || 15;
+  const offset = (page - 1) * limit;
+
+  let query = supabase
+    .from('articles')
+    .select(
+      `
+      id,
+      title,
+      slug,
+      subtitle,
+      excerpt,
+      status,
+      priority,
+      is_featured,
+      is_breaking,
+      thumbnail_url,
+      published_at,
+      scheduled_at,
+      created_at,
+      updated_at,
+      deleted_at,
+      version,
+      author:profiles!articles_author_id_fkey(id, full_name, display_name_kn, display_name_en, avatar_url, role),
+      category:categories!articles_category_id_fkey(id, name_kn, name_en, slug)
+    `,
+      { count: 'exact' }
+    );
+
+  // Role visibility: Level 1 Reporter only sees own articles, unless published
+  if (staff.role === ROLES.REPORTER) {
+    if (filters.status && filters.status !== 'all') {
+      query = query.eq('status', filters.status).eq('author_id', staff.user.id);
+    } else {
+      query = query.or(`author_id.eq.${staff.user.id},status.eq.published`);
+    }
+  } else {
+    // Level 2 Editor and Level 3 Chief Editor can view all articles
+    if (filters.status && filters.status !== 'all') {
+      if (filters.status === 'deleted') {
+        query = query.not('deleted_at', 'is', null);
+      } else {
+        query = query.eq('status', filters.status).is('deleted_at', null);
+      }
+    } else {
+      // By default hide soft-deleted items unless 'deleted' is specifically requested
+      query = query.is('deleted_at', null);
+    }
+  }
+
+  // Author filter
+  if (filters.authorId && staff.role !== ROLES.REPORTER) {
+    query = query.eq('author_id', filters.authorId);
+  }
+
+  // Category filter
+  if (filters.categoryId) {
+    query = query.eq('category_id', filters.categoryId);
+  }
+
+  // Priority filter
+  if (filters.priority) {
+    query = query.eq('priority', filters.priority);
+  }
+
+  // Text search on title
+  if (filters.search && filters.search.trim()) {
+    query = query.ilike('title', `%${filters.search.trim()}%`);
+  }
+
+  // Order by updated_at descending
+  query = query.order('updated_at', { ascending: false }).range(offset, offset + limit - 1);
+
+  const { data, error, count } = await query;
+
+  if (error) {
+    throw new Error(`Failed to query articles: ${error.message}`);
+  }
+
+  return {
+    articles: data || [],
+    total: count || 0,
+    page,
+    limit,
+    totalPages: Math.ceil((count || 0) / limit),
+  };
+}
+
+/**
+ * Gets a single article for editing, with category, author, and version history.
+ */
+export async function getAdminArticleById(id: string) {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+
+  const { data: articleData, error } = await supabase
+    .from('articles')
+    .select(`
+      *,
+      author:profiles!articles_author_id_fkey(id, full_name, display_name_kn, display_name_en, avatar_url, role),
+      editor:profiles!articles_editor_id_fkey(id, full_name, display_name_kn, display_name_en),
+      category:categories!articles_category_id_fkey(id, name_kn, name_en, slug)
+    `)
+    .eq('id', id)
+    .single();
+
+  if (error || !articleData) {
+    throw new Error('Article not found or access denied');
+  }
+
+  const article = articleData as unknown as Article;
+
+  // Level 1 Reporter authorization check
+  if (staff.role === ROLES.REPORTER && article.author_id !== staff.user.id) {
+    throw new Error('Unauthorized: Reporters can only view and edit their own articles');
+  }
+
+  // Fetch version history
+  const { data: versionsData } = await supabase
+    .from('article_versions')
+    .select(`
+      id,
+      version_number,
+      title,
+      content,
+      content_plain,
+      excerpt,
+      change_summary,
+      created_at,
+      created_by,
+      creator:profiles!article_versions_created_by_fkey(full_name, display_name_kn)
+    `)
+    .eq('article_id', id)
+    .order('version_number', { ascending: false });
+
+  return {
+    article,
+    versions: (versionsData || []) as unknown as ArticleVersion[],
+  };
+}
+
+/**
+ * Saves an article draft (create or update) with full validation.
+ */
+export async function saveArticleAction(input: SaveArticleInput) {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+
+  // Validate title
+  if (!input.title || !input.title.trim()) {
+    throw new Error('Article title / headline is required');
+  }
+
+  // Calculate word count and read time
+  const plainText = input.content_plain || input.excerpt || '';
+  const readTime = calculateReadTime(plainText);
+  const wordCount = plainText.trim() ? plainText.trim().split(/\s+/).length : 0;
+
+  // Generate canonical transliterated slug if not provided
+  const rawSlug = input.slug?.trim() || normalizeSlug(input.title);
+  const slug = rawSlug || `article-${Date.now()}`;
+
+  // Check for Level 3 exclusive fields: breaking and featured
+  const isBreaking = staff.role === ROLES.CHIEF_EDITOR ? Boolean(input.is_breaking) : false;
+  const isFeatured = (staff.role === ROLES.CHIEF_EDITOR || staff.role === ROLES.EDITOR)
+    ? Boolean(input.is_featured)
+    : false;
+
+  // Editorial correction recording (for already published articles)
+  let aiGeneratedFields = input.ai_generated_fields || {};
+  if (input.correction_notice && input.correction_notice.trim()) {
+    aiGeneratedFields = {
+      ...aiGeneratedFields,
+      correction: {
+        notice: input.correction_notice.trim(),
+        reason: input.correction_reason?.trim() || '',
+        corrected_at: new Date().toISOString(),
+        corrected_by: staff.user.id,
+      },
+    };
+  }
+
+  if (input.id) {
+    // --- UPDATE EXISTING ARTICLE ---
+    const { data: existingData, error: fetchError } = await supabase
+      .from('articles')
+      .select('author_id, status, version')
+      .eq('id', input.id)
+      .single();
+
+    if (fetchError || !existingData) {
+      throw new Error('Article not found');
+    }
+
+    const existing = existingData as { author_id: string; status: string; version: number };
+
+    // Authorization verification
+    if (staff.role === ROLES.REPORTER) {
+      if (existing.author_id !== staff.user.id) {
+        throw new Error('Unauthorized: You can only edit your own articles');
+      }
+      if (!['draft', 'changes_requested'].includes(existing.status)) {
+        throw new Error('Unauthorized: Reporters cannot edit articles that are under review or published');
+      }
+    } else if (staff.role === ROLES.EDITOR) {
+      if (!staff.hasPermission(PERMISSIONS.ARTICLE_EDIT)) {
+        throw new Error('Unauthorized: Missing permission to edit articles');
+      }
+    }
+
+    const updatePayload: Record<string, unknown> = {
+      title: input.title.trim(),
+      subtitle: input.subtitle?.trim() || null,
+      content: input.content || {},
+      content_plain: plainText,
+      excerpt: input.excerpt?.trim() || null,
+      category_id: input.category_id || null,
+      thumbnail_url: input.thumbnail_url || null,
+      thumbnail_original_id: input.thumbnail_original_id || null,
+      priority: input.priority || 'normal',
+      is_featured: isFeatured,
+      is_breaking: isBreaking,
+      seo_title: input.seo_title?.trim() || null,
+      seo_description: input.seo_description?.trim() || null,
+      seo_keywords: input.seo_keywords || [],
+      source: input.source?.trim() || null,
+      source_url: input.source_url?.trim() || null,
+      location_name: input.location_name?.trim() || null,
+      ai_generated_fields: aiGeneratedFields,
+      word_count: wordCount,
+      read_time_minutes: readTime,
+      editor_id: staff.role !== ROLES.REPORTER ? staff.user.id : undefined,
+    };
+
+    // Only update slug if provided and caller is editor/chief
+    if (input.slug && (staff.role === ROLES.EDITOR || staff.role === ROLES.CHIEF_EDITOR)) {
+      updatePayload.slug = normalizeSlug(input.slug);
+    }
+
+    const { data: updatedArticle, error: updateError } = await (supabase
+      .from('articles') as any)
+      .update(updatePayload)
+      .eq('id', input.id)
+      .select()
+      .single();
+
+    if (updateError) {
+      throw new Error(`Failed to update article: ${updateError.message}`);
+    }
+
+    return updatedArticle;
+  } else {
+    // --- CREATE NEW ARTICLE ---
+    if (!staff.hasPermission(PERMISSIONS.ARTICLE_CREATE)) {
+      throw new Error('Unauthorized: Missing article creation permission');
+    }
+
+    const newArticlePayload = {
+      title: input.title.trim(),
+      slug,
+      subtitle: input.subtitle?.trim() || null,
+      content: input.content || {},
+      content_plain: plainText,
+      excerpt: input.excerpt?.trim() || null,
+      category_id: input.category_id || null,
+      author_id: staff.user.id,
+      thumbnail_url: input.thumbnail_url || null,
+      thumbnail_original_id: input.thumbnail_original_id || null,
+      status: ARTICLE_STATUSES.DRAFT,
+      priority: input.priority || 'normal',
+      is_featured: isFeatured,
+      is_breaking: isBreaking,
+      seo_title: input.seo_title?.trim() || null,
+      seo_description: input.seo_description?.trim() || null,
+      seo_keywords: input.seo_keywords || [],
+      source: input.source?.trim() || null,
+      source_url: input.source_url?.trim() || null,
+      location_name: input.location_name?.trim() || null,
+      ai_generated_fields: aiGeneratedFields,
+      word_count: wordCount,
+      read_time_minutes: readTime,
+      locale: 'kn',
+    };
+
+    const { data: createdArticle, error: insertError } = await (supabase
+      .from('articles') as any)
+      .insert(newArticlePayload)
+      .select()
+      .single();
+
+    if (insertError) {
+      throw new Error(`Failed to create article: ${insertError.message}`);
+    }
+
+    return createdArticle;
+  }
+}
+
+/**
+ * Transitions an article's editorial status with strict workflow and RBAC validation.
+ */
+export async function transitionArticleStatusAction(
+  articleId: string,
+  newStatus: ArticleStatus,
+  options: {
+    reason?: string;
+    scheduledAt?: string;
+  } = {}
+) {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+
+  const { data: articleData, error: fetchError } = await supabase
+    .from('articles')
+    .select('id, title, status, author_id, published_at')
+    .eq('id', articleId)
+    .single();
+
+  if (fetchError || !articleData) {
+    throw new Error('Article not found');
+  }
+
+  const article = articleData as {
+    id: string;
+    title: string;
+    status: ArticleStatus;
+    author_id: string;
+    published_at: string | null;
+  };
+
+  const currentStatus = article.status;
+
+  // 1. Verify valid transition in the state machine
+  const allowedNext = ARTICLE_TRANSITIONS[currentStatus] || [];
+  if (!allowedNext.includes(newStatus)) {
+    throw new Error(
+      `Invalid workflow transition from '${currentStatus}' to '${newStatus}'. Allowed: ${allowedNext.join(', ')}`
+    );
+  }
+
+  // 2. Verify permissions for the transition
+  if (newStatus === ARTICLE_STATUSES.SUBMITTED) {
+    // Reporter submitting own draft
+    if (staff.role === ROLES.REPORTER && article.author_id !== staff.user.id) {
+      throw new Error('Unauthorized: You can only submit your own articles');
+    }
+  } else if (newStatus === ARTICLE_STATUSES.APPROVED) {
+    // Only Chief Editor can give final approval
+    if (!staff.hasPermission(PERMISSIONS.ARTICLE_APPROVE)) {
+      throw new Error('Unauthorized: Missing approval permission');
+    }
+  } else if (newStatus === ARTICLE_STATUSES.CHANGES_REQUESTED) {
+    // Reviewer requests revisions
+    if (!staff.hasPermission(PERMISSIONS.ARTICLE_REQUEST_CHANGES)) {
+      throw new Error('Unauthorized: Missing permission to request changes');
+    }
+    if (!options.reason || !options.reason.trim()) {
+      throw new Error('A reason is mandatory when requesting changes on an article');
+    }
+  } else if (newStatus === ARTICLE_STATUSES.DRAFT && (currentStatus === ARTICLE_STATUSES.SUBMITTED || currentStatus === ARTICLE_STATUSES.IN_REVIEW)) {
+    // Reviewer rejects article back to draft
+    if (!staff.hasPermission(PERMISSIONS.ARTICLE_REJECT)) {
+      throw new Error('Unauthorized: Missing permission to reject article');
+    }
+    if (!options.reason || !options.reason.trim()) {
+      throw new Error('A reason is mandatory when rejecting an article');
+    }
+  } else if (newStatus === ARTICLE_STATUSES.PUBLISHED) {
+    // Chief Editor publishes
+    if (!staff.hasPermission(PERMISSIONS.ARTICLE_PUBLISH)) {
+      throw new Error('Unauthorized: Missing publication permission');
+    }
+  } else if (newStatus === ARTICLE_STATUSES.SCHEDULED) {
+    if (!staff.hasPermission(PERMISSIONS.ARTICLE_PUBLISH)) {
+      throw new Error('Unauthorized: Missing publication permission to schedule');
+    }
+    if (!options.scheduledAt || isNaN(new Date(options.scheduledAt).getTime())) {
+      throw new Error('A valid future scheduled date and time is required');
+    }
+  } else if (newStatus === ARTICLE_STATUSES.UNPUBLISHED || newStatus === ARTICLE_STATUSES.ARCHIVED) {
+    if (!staff.hasPermission(PERMISSIONS.ARTICLE_UNPUBLISH)) {
+      throw new Error('Unauthorized: Missing unpublish permission');
+    }
+  } else if (newStatus === ARTICLE_STATUSES.DELETED) {
+    if (!staff.hasPermission(PERMISSIONS.ARTICLE_DELETE)) {
+      throw new Error('Unauthorized: Missing article deletion permission');
+    }
+  }
+
+  // 3. Prepare update payload
+  const updatePayload: Record<string, unknown> = {
+    status: newStatus,
+    editor_id: staff.user.id,
+  };
+
+  if (newStatus === ARTICLE_STATUSES.PUBLISHED) {
+    updatePayload.published_at = article.published_at || new Date().toISOString();
+    updatePayload.scheduled_at = null;
+  } else if (newStatus === ARTICLE_STATUSES.SCHEDULED) {
+    updatePayload.scheduled_at = new Date(options.scheduledAt!).toISOString();
+  } else if (newStatus === ARTICLE_STATUSES.DELETED) {
+    updatePayload.deleted_at = new Date().toISOString();
+  } else if (newStatus === ARTICLE_STATUSES.DRAFT && currentStatus === ARTICLE_STATUSES.DELETED) {
+    // Restoring from trash
+    updatePayload.deleted_at = null;
+  }
+
+  // If reason provided, append to ai_generated_fields / review notes
+  if (options.reason) {
+    updatePayload.ai_generated_fields = {
+      review_note: options.reason.trim(),
+      reviewed_by: staff.user.id,
+      reviewed_at: new Date().toISOString(),
+    };
+  }
+
+  const { data: updatedArticle, error: updateError } = await (supabase
+    .from('articles') as any)
+    .update(updatePayload)
+    .eq('id', articleId)
+    .select()
+    .single();
+
+  if (updateError) {
+    throw new Error(`Failed to update status: ${updateError.message}`);
+  }
+
+  // Log audit event for status change using admin client
+  try {
+    const admin = createAdminClient();
+    await (admin.from('audit_log') as any).insert({
+      event_type: `ARTICLE_${newStatus.toUpperCase()}`,
+      entity_type: 'article',
+      entity_id: articleId,
+      actor_id: staff.user.id,
+      old_data: { status: currentStatus },
+      new_data: { status: newStatus, reason: options.reason || null },
+    });
+  } catch {
+    // Non-blocking for UI
+  }
+
+  return updatedArticle;
+}
+
+/**
+ * Permanently deletes an article from the database (Level 3 only with explicit confirmation).
+ */
+export async function permanentDeleteArticleAction(articleId: string) {
+  const staff = await requireStaffUser();
+  if (staff.role !== ROLES.CHIEF_EDITOR) {
+    throw new Error('Unauthorized: Only the Chief Editor can permanently delete articles');
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from('articles').delete().eq('id', articleId);
+
+  if (error) {
+    throw new Error(`Failed to permanently delete article: ${error.message}`);
+  }
+
+  // Audit log permanent deletion
+  try {
+    const admin = createAdminClient();
+    await admin.from('audit_log').insert({
+      event_type: 'ARTICLE_PERMANENTLY_DELETED',
+      entity_type: 'article',
+      entity_id: articleId,
+      actor_id: staff.user.id,
+    });
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true };
+}

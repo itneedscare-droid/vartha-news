@@ -1,0 +1,38 @@
+/// Global constants for the Vartha Reporter Application
+class AppConstants {
+  // Application Information
+  static const String appNameKn = 'ವಾರ್ತಾ ವರದಿಗಾರ';
+  static const String appNameEn = 'Vartha Reporter';
+  static const String appVersion = '1.0.0';
+
+  // Branding Colors
+  static const int primaryColorValue = 0xFF1A365D; // Deep Navy
+  static const int secondaryColorValue = 0xFFE53E3E; // Crimson Red
+  static const int surfaceColorValue = 0xFFF7FAFC; // Soft Off-White
+  static const int darkSurfaceColorValue = 0xFF1A202C; // Field Dark Mode
+
+  // Supabase Storage Buckets
+  // In accordance with Phase 4 EXIF policy:
+  // - publicProcessedBucket contains web-optimized files with all EXIF stripped
+  // - privateOriginalBucket contains uncompressed archival copies with metadata
+  static const String publicProcessedBucket = 'media-processed';
+  static const String privateOriginalBucket = 'media-originals';
+
+  // Media Capture Limits
+  static const int maxImageSizeBytes = 20 * 1024 * 1024; // 20 MB
+  static const int maxVideoSizeBytes = 100 * 1024 * 1024; // 100 MB
+  static const int maxAudioDurationSeconds = 1800; // 30 minutes
+  static const int targetImageQuality = 85; // Compression quality
+  static const int targetImageWidth = 1920; // Max width for public variant
+
+  // Offline Sync Configuration
+  static const int maxSyncRetries = 5;
+  static const int initialBackoffSeconds = 2;
+  static const int maxBackoffSeconds = 300; // 5 minutes
+  static const Duration periodicSyncInterval = Duration(minutes: 15);
+  static const Duration autoSaveDebounce = Duration(milliseconds: 500);
+
+  // Deep Link Schemes
+  static const String deepLinkScheme = 'varthareporter';
+  static const String deepLinkHost = 'app';
+}

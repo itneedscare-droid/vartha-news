@@ -1,0 +1,377 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { uploadMediaItem, updateMediaMetadataAction, deleteMediaItemAction } from '@/lib/cms/media';
+import type { Media, Role } from '@vartha/shared';
+
+interface MediaLibraryViewProps {
+  initialMedia: Media[];
+  total: number;
+  role: Role;
+  userId: string;
+  locale?: string;
+}
+
+export function MediaLibraryView({
+  initialMedia,
+  total,
+  role,
+  userId,
+  locale = 'kn',
+}: MediaLibraryViewProps) {
+  const router = useRouter();
+  const [mediaList, setMediaList] = useState<Media[]>(initialMedia);
+  const [selectedItem, setSelectedItem] = useState<Media | null>(null);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+
+  // Upload state
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [captionKn, setCaptionKn] = useState('');
+  const [captionEn, setCaptionEn] = useState('');
+  const [altTextKn, setAltTextKn] = useState('');
+  const [credit, setCredit] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  // Edit metadata state
+  const [editItem, setEditItem] = useState<Media | null>(null);
+
+  async function handleUpload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!uploadFile) return;
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', uploadFile);
+      formData.append('caption_kn', captionKn);
+      formData.append('caption_en', captionEn);
+      formData.append('alt_text_kn', altTextKn);
+      formData.append('credit', credit);
+
+      const created = await uploadMediaItem(formData);
+      if (created) {
+        alert(locale === 'kn' ? 'ಮೀಡಿಯಾ ಯಶಸ್ವಿಯಾಗಿ ಅಪ್‌ಲೋಡ್ ಆಗಿದೆ' : 'Media successfully uploaded');
+        setUploadModalOpen(false);
+        setUploadFile(null);
+        setCaptionKn('');
+        setCaptionEn('');
+        setAltTextKn('');
+        setCredit('');
+        router.refresh();
+      }
+    } catch (err: any) {
+      alert(`Upload error: ${err.message}`);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm(locale === 'kn' ? 'ಈ ಚಿತ್ರವನ್ನು ಅಳಿಸಲು ನೀವು ಖಚಿತವಾಗಿದ್ದೀರಾ?' : 'Delete this media item?')) return;
+    try {
+      await deleteMediaItemAction(id);
+      setMediaList(mediaList.filter((m) => m.id !== id));
+      setSelectedItem(null);
+      router.refresh();
+    } catch (err: any) {
+      alert(`Delete error: ${err.message}`);
+    }
+  }
+
+  async function handleSaveMetadata(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editItem) return;
+
+    try {
+      await updateMediaMetadataAction(editItem.id, {
+        caption_kn: editItem.caption_kn || undefined,
+        caption_en: editItem.caption_en || undefined,
+        alt_text_kn: editItem.alt_text_kn || undefined,
+        credit: editItem.credit || undefined,
+      });
+      alert(locale === 'kn' ? 'ವಿವರಗಳನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ' : 'Metadata updated');
+      setEditItem(null);
+      router.refresh();
+    } catch (err: any) {
+      alert(`Update error: ${err.message}`);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Top action bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gray-200">
+        <div>
+          <h3 className="text-xl font-bold text-gray-900">
+            {locale === 'kn' ? 'ಮೀಡಿಯಾ ಲೈಬ್ರರಿ (Media Assets)' : 'Newsroom Media Library'}
+          </h3>
+          <p className="text-xs text-gray-500">
+            {locale === 'kn'
+              ? `ಒಟ್ಟು ಸಕ್ರಿಯ ಸಂಪನ್ಮೂಲಗಳು: ${total}`
+              : `Total verified editorial assets: ${total}`}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setUploadModalOpen(true)}
+          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-2 shadow-xs"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>{locale === 'kn' ? 'ಹೊಸ ಮೀಡಿಯಾ ಅಪ್‌ಲೋಡ್' : 'Upload Media'}</span>
+        </button>
+      </div>
+
+      {/* Media Grid */}
+      {mediaList.length === 0 ? (
+        <div className="bg-white rounded-2xl p-12 text-center border border-gray-200">
+          <p className="text-xs text-gray-500">
+            {locale === 'kn' ? 'ಮೀಡಿಯಾ ಲೈಬ್ರರಿಯಲ್ಲಿ ಯಾವುದೇ ಕಡತಗಳಿಲ್ಲ.' : 'No media items found.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {mediaList.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => setSelectedItem(item)}
+              className="bg-white rounded-xl border border-gray-200 overflow-hidden group cursor-pointer hover:shadow-md transition-all relative flex flex-col"
+            >
+              <div className="aspect-video bg-gray-100 relative overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.storage_path_public || item.thumbnail_path || ''}
+                  alt={item.alt_text_kn || item.file_name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                />
+                <span className="absolute top-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">
+                  {item.media_type}
+                </span>
+              </div>
+              <div className="p-2.5 flex-1 flex flex-col justify-between">
+                <div className="text-xs font-bold text-gray-800 truncate" title={item.file_name}>
+                  {item.caption_kn || item.file_name}
+                </div>
+                <div className="text-[10px] text-gray-400 mt-1 flex items-center justify-between">
+                  <span>{item.credit || 'Vartha'}</span>
+                  <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Media Detail & Action Drawer/Modal */}
+      {selectedItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-100">
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100">
+              <h4 className="text-base font-bold text-gray-900 truncate max-w-xs">
+                {selectedItem.caption_kn || selectedItem.file_name}
+              </h4>
+              <button
+                onClick={() => setSelectedItem(null)}
+                className="p-1 text-gray-400 hover:text-gray-700 rounded"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="aspect-video rounded-xl overflow-hidden bg-gray-100 mb-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={selectedItem.storage_path_public || selectedItem.thumbnail_path || ''}
+                alt="Selected"
+                className="w-full h-full object-contain"
+              />
+            </div>
+
+            <div className="space-y-2 text-xs text-gray-600 mb-6 bg-gray-50 p-3.5 rounded-xl">
+              <div><strong>ಕಡತ ಹೆಸರು / File:</strong> {selectedItem.file_name}</div>
+              <div><strong>ಕೃಪೆ / Credit:</strong> {selectedItem.credit || '—'}</div>
+              <div><strong>ಶೀರ್ಷಿಕೆ / Caption (KN):</strong> {selectedItem.caption_kn || '—'}</div>
+              <div><strong>Alt Text:</strong> {selectedItem.alt_text_kn || '—'}</div>
+              <div className="truncate"><strong>Public URL:</strong> {selectedItem.storage_path_public}</div>
+            </div>
+
+            <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => handleDelete(selectedItem.id)}
+                className="px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+              >
+                {locale === 'kn' ? 'ಅಳಿಸಿ' : 'Delete Asset'}
+              </button>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditItem(selectedItem);
+                    setSelectedItem(null);
+                  }}
+                  className="px-3.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg"
+                >
+                  {locale === 'kn' ? 'ವಿವರ ಸಂಪಾದಿಸಿ' : 'Edit Metadata'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedItem(null)}
+                  className="px-4 py-1.5 bg-primary-600 text-white text-xs font-bold rounded-lg"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upload Modal */}
+      {uploadModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100">
+            <h4 className="text-base font-bold text-gray-900 mb-3">
+              {locale === 'kn' ? 'ಹೊಸ ಮೀಡಿಯಾ ಅಪ್‌ಲೋಡ್' : 'Upload Media Asset'}
+            </h4>
+            <form onSubmit={handleUpload} className="space-y-4">
+              <div>
+                <input
+                  type="file"
+                  accept="image/*,video/*,audio/*,.pdf"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  {locale === 'kn' ? 'ಚಿತ್ರದ ಶೀರ್ಷಿಕೆ (Caption KN)' : 'Caption (Kannada)'}
+                </label>
+                <input
+                  type="text"
+                  value={captionKn}
+                  onChange={(e) => setCaptionKn(e.target.value)}
+                  placeholder="ಚಿತ್ರದ ವಿವರಣೆ..."
+                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  {locale === 'kn' ? 'ಚಿತ್ರ ಕೃಪೆ (Photographer / Source Credit)' : 'Photo Credit'}
+                </label>
+                <input
+                  type="text"
+                  value={credit}
+                  onChange={(e) => setCredit(e.target.value)}
+                  placeholder="e.g. ವಾರ್ತಾ / ವಿಶೇಷ ವರದಿಗಾರ"
+                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Alt Text (for accessibility)
+                </label>
+                <input
+                  type="text"
+                  value={altTextKn}
+                  onChange={(e) => setAltTextKn(e.target.value)}
+                  placeholder="ದೃಷ್ಟಿಹೀನರಿಗೆ ಚಿತ್ರದ ವಿವರ..."
+                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setUploadModalOpen(false)}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!uploadFile || uploading}
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors"
+                >
+                  {uploading ? 'Uploading...' : 'Upload Asset'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Metadata Modal */}
+      {editItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
+            <h4 className="text-base font-bold text-gray-900 mb-3">
+              {locale === 'kn' ? 'ಮೀಡಿಯಾ ವಿವರಣೆ ಸಂಪಾದನೆ' : 'Edit Media Metadata'}
+            </h4>
+            <form onSubmit={handleSaveMetadata} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Caption (KN)
+                </label>
+                <input
+                  type="text"
+                  value={editItem.caption_kn || ''}
+                  onChange={(e) => setEditItem({ ...editItem, caption_kn: e.target.value })}
+                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Photo Credit
+                </label>
+                <input
+                  type="text"
+                  value={editItem.credit || ''}
+                  onChange={(e) => setEditItem({ ...editItem, credit: e.target.value })}
+                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Alt Text
+                </label>
+                <input
+                  type="text"
+                  value={editItem.alt_text_kn || ''}
+                  onChange={(e) => setEditItem({ ...editItem, alt_text_kn: e.target.value })}
+                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditItem(null)}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-xs font-bold"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

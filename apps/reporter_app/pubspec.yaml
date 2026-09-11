@@ -1,0 +1,89 @@
+name: vartha_reporter_app
+description: "Dedicated Android Reporter Application for Vartha Newsroom (ವಾರ್ತಾ)"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.24.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State Management
+  flutter_bloc: ^8.1.6
+  equatable: ^2.0.5
+
+  # Supabase Backend Integration
+  supabase_flutter: ^2.8.0
+
+  # Offline Database (SQLite ORM)
+  drift: ^2.24.0
+  drift_flutter: ^0.2.0
+  sqlite3_flutter_libs: ^0.5.26
+  path_provider: ^2.1.4
+  path: ^1.9.0
+
+  # Secure Storage
+  flutter_secure_storage: ^9.2.2
+
+  # Background Sync
+  workmanager: ^0.10.10
+
+  # Media Capture & Processing
+  camera: ^0.11.0+2
+  image_picker: ^1.1.2
+  flutter_image_compress: ^2.3.0
+  record: ^5.2.0
+  audioplayers: ^6.1.0
+
+  # Device Hardware & Permissions
+  geolocator: ^13.0.2
+  permission_handler: ^11.3.1
+  connectivity_plus: ^6.1.0
+
+  # Push Notifications (Staff Channel)
+  firebase_core: ^3.8.1
+  firebase_messaging: ^15.1.6
+
+  # Navigation & Deep Linking
+  go_router: ^14.6.2
+
+  # Localization & Utilities
+  intl: ^0.20.3
+  get_it: ^8.0.2
+  uuid: ^4.5.1
+  file_picker: ^11.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  drift_dev: ^2.24.0
+  build_runner: ^2.4.13
+  bloc_test: ^9.1.7
+  mocktail: ^1.0.4
+
+dependency_overrides:
+  record_platform_interface: 1.2.0
+
+flutter:
+  uses-material-design: true
+  generate: true
+
+  assets:
+    - assets/fonts/
+    - assets/branding/
+
+  fonts:
+    - family: NotoSansKannada
+      fonts:
+        - asset: assets/fonts/NotoSansKannada-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansKannada-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansKannada-Bold.ttf
+          weight: 700

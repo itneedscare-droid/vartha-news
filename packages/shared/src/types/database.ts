@@ -1,0 +1,1248 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          email: string;
+          full_name: string;
+          display_name_kn: string | null;
+          display_name_en: string | null;
+          avatar_url: string | null;
+          role: 'reporter' | 'editor' | 'chief_editor';
+          is_active: boolean;
+          phone: string | null;
+          bio_kn: string | null;
+          bio_en: string | null;
+          preferred_locale: 'kn' | 'en';
+          last_login_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          email: string;
+          full_name: string;
+          display_name_kn?: string | null;
+          display_name_en?: string | null;
+          avatar_url?: string | null;
+          role?: 'reporter' | 'editor' | 'chief_editor';
+          is_active?: boolean;
+          phone?: string | null;
+          bio_kn?: string | null;
+          bio_en?: string | null;
+          preferred_locale?: 'kn' | 'en';
+          last_login_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          email?: string;
+          full_name?: string;
+          display_name_kn?: string | null;
+          display_name_en?: string | null;
+          avatar_url?: string | null;
+          role?: 'reporter' | 'editor' | 'chief_editor';
+          is_active?: boolean;
+          phone?: string | null;
+          bio_kn?: string | null;
+          bio_en?: string | null;
+          preferred_locale?: 'kn' | 'en';
+          last_login_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      permissions: {
+        Row: {
+          id: string;
+          code: string;
+          description: string | null;
+          category: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          description?: string | null;
+          category: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          code?: string;
+          description?: string | null;
+          category?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      role_permissions: {
+        Row: {
+          id: string;
+          role: 'reporter' | 'editor' | 'chief_editor';
+          permission_code: string;
+          granted_at: string;
+        };
+        Insert: {
+          id?: string;
+          role: 'reporter' | 'editor' | 'chief_editor';
+          permission_code: string;
+          granted_at?: string;
+        };
+        Update: {
+          id?: string;
+          role?: 'reporter' | 'editor' | 'chief_editor';
+          permission_code?: string;
+          granted_at?: string;
+        };
+        Relationships: [];
+      };
+      user_permissions: {
+        Row: {
+          id: string;
+          user_id: string;
+          permission_code: string;
+          granted: boolean;
+          granted_by: string | null;
+          granted_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          permission_code: string;
+          granted?: boolean;
+          granted_by?: string | null;
+          granted_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          permission_code?: string;
+          granted?: boolean;
+          granted_by?: string | null;
+          granted_at?: string;
+        };
+        Relationships: [];
+      };
+      categories: {
+        Row: {
+          id: string;
+          name_kn: string;
+          name_en: string | null;
+          slug: string;
+          description_kn: string | null;
+          description_en: string | null;
+          parent_id: string | null;
+          sort_order: number;
+          is_active: boolean;
+          icon: string | null;
+          meta_title_kn: string | null;
+          meta_title_en: string | null;
+          meta_description_kn: string | null;
+          meta_description_en: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name_kn: string;
+          name_en?: string | null;
+          slug: string;
+          description_kn?: string | null;
+          description_en?: string | null;
+          parent_id?: string | null;
+          sort_order?: number;
+          is_active?: boolean;
+          icon?: string | null;
+          meta_title_kn?: string | null;
+          meta_title_en?: string | null;
+          meta_description_kn?: string | null;
+          meta_description_en?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name_kn?: string;
+          name_en?: string | null;
+          slug?: string;
+          description_kn?: string | null;
+          description_en?: string | null;
+          parent_id?: string | null;
+          sort_order?: number;
+          is_active?: boolean;
+          icon?: string | null;
+          meta_title_kn?: string | null;
+          meta_title_en?: string | null;
+          meta_description_kn?: string | null;
+          meta_description_en?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      tags: {
+        Row: {
+          id: string;
+          name_kn: string;
+          name_en: string | null;
+          slug: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name_kn: string;
+          name_en?: string | null;
+          slug: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name_kn?: string;
+          name_en?: string | null;
+          slug?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      articles: {
+        Row: {
+          id: string;
+          title: string;
+          slug: string;
+          subtitle: string | null;
+          content: Json;
+          content_plain: string | null;
+          excerpt: string | null;
+          category_id: string | null;
+          author_id: string;
+          editor_id: string | null;
+          thumbnail_url: string | null;
+          thumbnail_original_id: string | null;
+          status:
+            | 'draft'
+            | 'submitted'
+            | 'in_review'
+            | 'approved'
+            | 'changes_requested'
+            | 'scheduled'
+            | 'published'
+            | 'unpublished'
+            | 'retracted'
+            | 'archived'
+            | 'deleted';
+          priority: 'breaking' | 'high' | 'normal' | 'low';
+          is_featured: boolean;
+          is_breaking: boolean;
+          send_push_notification: boolean;
+          push_sent_at: string | null;
+          seo_title: string | null;
+          seo_description: string | null;
+          seo_keywords: string[] | null;
+          og_image_url: string | null;
+          source: string | null;
+          source_url: string | null;
+          ai_generated_fields: Json;
+          location_name: string | null;
+          location_lat: number | null;
+          location_lng: number | null;
+          published_at: string | null;
+          scheduled_at: string | null;
+          created_at: string;
+          updated_at: string;
+          deleted_at: string | null;
+          version: number;
+          word_count: number;
+          read_time_minutes: number;
+          locale: string;
+          has_translation: boolean;
+          embedding: string | null;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          slug: string;
+          subtitle?: string | null;
+          content?: Json;
+          content_plain?: string | null;
+          excerpt?: string | null;
+          category_id?: string | null;
+          author_id: string;
+          editor_id?: string | null;
+          thumbnail_url?: string | null;
+          thumbnail_original_id?: string | null;
+          status?:
+            | 'draft'
+            | 'submitted'
+            | 'in_review'
+            | 'approved'
+            | 'changes_requested'
+            | 'scheduled'
+            | 'published'
+            | 'unpublished'
+            | 'retracted'
+            | 'archived'
+            | 'deleted';
+          priority?: 'breaking' | 'high' | 'normal' | 'low';
+          is_featured?: boolean;
+          is_breaking?: boolean;
+          send_push_notification?: boolean;
+          push_sent_at?: string | null;
+          seo_title?: string | null;
+          seo_description?: string | null;
+          seo_keywords?: string[] | null;
+          og_image_url?: string | null;
+          source?: string | null;
+          source_url?: string | null;
+          ai_generated_fields?: Json;
+          location_name?: string | null;
+          location_lat?: number | null;
+          location_lng?: number | null;
+          published_at?: string | null;
+          scheduled_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+          version?: number;
+          word_count?: number;
+          read_time_minutes?: number;
+          locale?: string;
+          has_translation?: boolean;
+          embedding?: string | null;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          slug?: string;
+          subtitle?: string | null;
+          content?: Json;
+          content_plain?: string | null;
+          excerpt?: string | null;
+          category_id?: string | null;
+          author_id?: string;
+          editor_id?: string | null;
+          thumbnail_url?: string | null;
+          thumbnail_original_id?: string | null;
+          status?:
+            | 'draft'
+            | 'submitted'
+            | 'in_review'
+            | 'approved'
+            | 'changes_requested'
+            | 'scheduled'
+            | 'published'
+            | 'unpublished'
+            | 'retracted'
+            | 'archived'
+            | 'deleted';
+          priority?: 'breaking' | 'high' | 'normal' | 'low';
+          is_featured?: boolean;
+          is_breaking?: boolean;
+          send_push_notification?: boolean;
+          push_sent_at?: string | null;
+          seo_title?: string | null;
+          seo_description?: string | null;
+          seo_keywords?: string[] | null;
+          og_image_url?: string | null;
+          source?: string | null;
+          source_url?: string | null;
+          ai_generated_fields?: Json;
+          location_name?: string | null;
+          location_lat?: number | null;
+          location_lng?: number | null;
+          published_at?: string | null;
+          scheduled_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+          version?: number;
+          word_count?: number;
+          read_time_minutes?: number;
+          locale?: string;
+          has_translation?: boolean;
+          embedding?: string | null;
+        };
+        Relationships: [];
+      };
+      article_translations: {
+        Row: {
+          id: string;
+          article_id: string;
+          locale: string;
+          title: string;
+          subtitle: string | null;
+          content: Json;
+          content_plain: string | null;
+          excerpt: string | null;
+          seo_title: string | null;
+          seo_description: string | null;
+          translated_by: string | null;
+          is_auto_translated: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          article_id: string;
+          locale?: string;
+          title: string;
+          subtitle?: string | null;
+          content?: Json;
+          content_plain?: string | null;
+          excerpt?: string | null;
+          seo_title?: string | null;
+          seo_description?: string | null;
+          translated_by?: string | null;
+          is_auto_translated?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          article_id?: string;
+          locale?: string;
+          title?: string;
+          subtitle?: string | null;
+          content?: Json;
+          content_plain?: string | null;
+          excerpt?: string | null;
+          seo_title?: string | null;
+          seo_description?: string | null;
+          translated_by?: string | null;
+          is_auto_translated?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      article_versions: {
+        Row: {
+          id: string;
+          article_id: string;
+          version_number: number;
+          title: string | null;
+          content: Json | null;
+          content_plain: string | null;
+          excerpt: string | null;
+          change_summary: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          article_id: string;
+          version_number: number;
+          title?: string | null;
+          content?: Json | null;
+          content_plain?: string | null;
+          excerpt?: string | null;
+          change_summary?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          article_id?: string;
+          version_number?: number;
+          title?: string | null;
+          content?: Json | null;
+          content_plain?: string | null;
+          excerpt?: string | null;
+          change_summary?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      media: {
+        Row: {
+          id: string;
+          file_name: string;
+          file_type: string;
+          file_size: number;
+          media_type: 'image' | 'video' | 'audio' | 'document';
+          storage_path_original: string | null;
+          storage_path_public: string | null;
+          thumbnail_path: string | null;
+          width: number | null;
+          height: number | null;
+          duration_seconds: number | null;
+          alt_text_kn: string | null;
+          alt_text_en: string | null;
+          caption_kn: string | null;
+          caption_en: string | null;
+          credit: string | null;
+          is_watermarked: boolean;
+          exif_stripped: boolean;
+          blur_hash: string | null;
+          uploaded_by: string;
+          location_lat: number | null;
+          location_lng: number | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          file_name: string;
+          file_type: string;
+          file_size: number;
+          media_type: 'image' | 'video' | 'audio' | 'document';
+          storage_path_original?: string | null;
+          storage_path_public?: string | null;
+          thumbnail_path?: string | null;
+          width?: number | null;
+          height?: number | null;
+          duration_seconds?: number | null;
+          alt_text_kn?: string | null;
+          alt_text_en?: string | null;
+          caption_kn?: string | null;
+          caption_en?: string | null;
+          credit?: string | null;
+          is_watermarked?: boolean;
+          exif_stripped?: boolean;
+          blur_hash?: string | null;
+          uploaded_by: string;
+          location_lat?: number | null;
+          location_lng?: number | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          file_name?: string;
+          file_type?: string;
+          file_size?: number;
+          media_type?: 'image' | 'video' | 'audio' | 'document';
+          storage_path_original?: string | null;
+          storage_path_public?: string | null;
+          thumbnail_path?: string | null;
+          width?: number | null;
+          height?: number | null;
+          duration_seconds?: number | null;
+          alt_text_kn?: string | null;
+          alt_text_en?: string | null;
+          caption_kn?: string | null;
+          caption_en?: string | null;
+          credit?: string | null;
+          is_watermarked?: boolean;
+          exif_stripped?: boolean;
+          blur_hash?: string | null;
+          uploaded_by?: string;
+          location_lat?: number | null;
+          location_lng?: number | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      article_media: {
+        Row: {
+          article_id: string;
+          media_id: string;
+          sort_order: number;
+          role: 'thumbnail' | 'inline' | 'gallery';
+        };
+        Insert: {
+          article_id: string;
+          media_id: string;
+          sort_order?: number;
+          role?: 'thumbnail' | 'inline' | 'gallery';
+        };
+        Update: {
+          article_id?: string;
+          media_id?: string;
+          sort_order?: number;
+          role?: 'thumbnail' | 'inline' | 'gallery';
+        };
+        Relationships: [];
+      };
+      article_tags: {
+        Row: {
+          article_id: string;
+          tag_id: string;
+        };
+        Insert: {
+          article_id: string;
+          tag_id: string;
+        };
+        Update: {
+          article_id?: string;
+          tag_id?: string;
+        };
+        Relationships: [];
+      };
+      social_posts: {
+        Row: {
+          id: string;
+          article_id: string;
+          platform: 'facebook' | 'instagram' | 'twitter' | 'youtube';
+          status: 'pending' | 'publishing' | 'success' | 'failed';
+          platform_post_id: string | null;
+          platform_url: string | null;
+          caption: string | null;
+          image_url: string | null;
+          error_message: string | null;
+          retry_count: number;
+          published_by: string | null;
+          published_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          article_id: string;
+          platform: 'facebook' | 'instagram' | 'twitter' | 'youtube';
+          status?: 'pending' | 'publishing' | 'success' | 'failed';
+          platform_post_id?: string | null;
+          platform_url?: string | null;
+          caption?: string | null;
+          image_url?: string | null;
+          error_message?: string | null;
+          retry_count?: number;
+          published_by?: string | null;
+          published_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          article_id?: string;
+          platform?: 'facebook' | 'instagram' | 'twitter' | 'youtube';
+          status?: 'pending' | 'publishing' | 'success' | 'failed';
+          platform_post_id?: string | null;
+          platform_url?: string | null;
+          caption?: string | null;
+          image_url?: string | null;
+          error_message?: string | null;
+          retry_count?: number;
+          published_by?: string | null;
+          published_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      ad_placements: {
+        Row: {
+          id: string;
+          code: string;
+          label_kn: string | null;
+          label_en: string | null;
+          width: number | null;
+          height: number | null;
+          is_active: boolean;
+          max_ads: number;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          label_kn?: string | null;
+          label_en?: string | null;
+          width?: number | null;
+          height?: number | null;
+          is_active?: boolean;
+          max_ads?: number;
+        };
+        Update: {
+          id?: string;
+          code?: string;
+          label_kn?: string | null;
+          label_en?: string | null;
+          width?: number | null;
+          height?: number | null;
+          is_active?: boolean;
+          max_ads?: number;
+        };
+        Relationships: [];
+      };
+      advertisements: {
+        Row: {
+          id: string;
+          title: string;
+          image_url: string;
+          image_mobile_url: string | null;
+          destination_url: string;
+          placement: string;
+          is_active: boolean;
+          priority: number;
+          start_date: string | null;
+          end_date: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          image_url: string;
+          image_mobile_url?: string | null;
+          destination_url: string;
+          placement: string;
+          is_active?: boolean;
+          priority?: number;
+          start_date?: string | null;
+          end_date?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          image_url?: string;
+          image_mobile_url?: string | null;
+          destination_url?: string;
+          placement?: string;
+          is_active?: boolean;
+          priority?: number;
+          start_date?: string | null;
+          end_date?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      ad_impressions: {
+        Row: {
+          id: string;
+          ad_id: string;
+          page_url: string | null;
+          ip_hash: string | null;
+          user_agent: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          ad_id: string;
+          page_url?: string | null;
+          ip_hash?: string | null;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          ad_id?: string;
+          page_url?: string | null;
+          ip_hash?: string | null;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      ad_clicks: {
+        Row: {
+          id: string;
+          ad_id: string;
+          page_url: string | null;
+          ip_hash: string | null;
+          user_agent: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          ad_id: string;
+          page_url?: string | null;
+          ip_hash?: string | null;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          ad_id?: string;
+          page_url?: string | null;
+          ip_hash?: string | null;
+          user_agent?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      youtube_live_config: {
+        Row: {
+          id: string;
+          is_active: boolean;
+          youtube_url: string | null;
+          youtube_video_id: string | null;
+          title_kn: string | null;
+          title_en: string | null;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          is_active?: boolean;
+          youtube_url?: string | null;
+          youtube_video_id?: string | null;
+          title_kn?: string | null;
+          title_en?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          is_active?: boolean;
+          youtube_url?: string | null;
+          youtube_video_id?: string | null;
+          title_kn?: string | null;
+          title_en?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      polls: {
+        Row: {
+          id: string;
+          question_kn: string;
+          question_en: string | null;
+          status: 'draft' | 'published' | 'closed' | 'archived';
+          article_id: string | null;
+          allows_multiple: boolean;
+          show_results: boolean;
+          starts_at: string | null;
+          ends_at: string | null;
+          total_votes: number;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          question_kn: string;
+          question_en?: string | null;
+          status?: 'draft' | 'published' | 'closed' | 'archived';
+          article_id?: string | null;
+          allows_multiple?: boolean;
+          show_results?: boolean;
+          starts_at?: string | null;
+          ends_at?: string | null;
+          total_votes?: number;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          question_kn?: string;
+          question_en?: string | null;
+          status?: 'draft' | 'published' | 'closed' | 'archived';
+          article_id?: string | null;
+          allows_multiple?: boolean;
+          show_results?: boolean;
+          starts_at?: string | null;
+          ends_at?: string | null;
+          total_votes?: number;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      poll_options: {
+        Row: {
+          id: string;
+          poll_id: string;
+          text_kn: string;
+          text_en: string | null;
+          sort_order: number;
+          vote_count: number;
+        };
+        Insert: {
+          id?: string;
+          poll_id: string;
+          text_kn: string;
+          text_en?: string | null;
+          sort_order?: number;
+          vote_count?: number;
+        };
+        Update: {
+          id?: string;
+          poll_id?: string;
+          text_kn?: string;
+          text_en?: string | null;
+          sort_order?: number;
+          vote_count?: number;
+        };
+        Relationships: [];
+      };
+      poll_votes: {
+        Row: {
+          id: string;
+          poll_id: string;
+          option_id: string;
+          voter_fingerprint: string | null;
+          voter_user_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          poll_id: string;
+          option_id: string;
+          voter_fingerprint?: string | null;
+          voter_user_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          poll_id?: string;
+          option_id?: string;
+          voter_fingerprint?: string | null;
+          voter_user_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      tips: {
+        Row: {
+          id: string;
+          submitter_name: string | null;
+          submitter_phone: string | null;
+          submitter_email: string | null;
+          title: string | null;
+          description: string;
+          locale: string;
+          location_name: string | null;
+          location_lat: number | null;
+          location_lng: number | null;
+          status: 'received' | 'under_review' | 'accepted' | 'rejected' | 'converted';
+          assigned_to: string | null;
+          converted_article_id: string | null;
+          ip_hash: string | null;
+          created_at: string;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          submitter_name?: string | null;
+          submitter_phone?: string | null;
+          submitter_email?: string | null;
+          title?: string | null;
+          description: string;
+          locale?: string;
+          location_name?: string | null;
+          location_lat?: number | null;
+          location_lng?: number | null;
+          status?: 'received' | 'under_review' | 'accepted' | 'rejected' | 'converted';
+          assigned_to?: string | null;
+          converted_article_id?: string | null;
+          ip_hash?: string | null;
+          created_at?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          submitter_name?: string | null;
+          submitter_phone?: string | null;
+          submitter_email?: string | null;
+          title?: string | null;
+          description?: string;
+          locale?: string;
+          location_name?: string | null;
+          location_lat?: number | null;
+          location_lng?: number | null;
+          status?: 'received' | 'under_review' | 'accepted' | 'rejected' | 'converted';
+          assigned_to?: string | null;
+          converted_article_id?: string | null;
+          ip_hash?: string | null;
+          created_at?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+        };
+        Relationships: [];
+      };
+      tip_media: {
+        Row: {
+          id: string;
+          tip_id: string;
+          media_id: string;
+          sort_order: number;
+        };
+        Insert: {
+          id?: string;
+          tip_id: string;
+          media_id: string;
+          sort_order?: number;
+        };
+        Update: {
+          id?: string;
+          tip_id?: string;
+          media_id?: string;
+          sort_order?: number;
+        };
+        Relationships: [];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          type: string;
+          channel: 'staff' | 'public';
+          title_kn: string | null;
+          title_en: string | null;
+          body_kn: string | null;
+          body_en: string | null;
+          data: Json;
+          is_read: boolean;
+          push_sent: boolean;
+          push_sent_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          type: string;
+          channel?: 'staff' | 'public';
+          title_kn?: string | null;
+          title_en?: string | null;
+          body_kn?: string | null;
+          body_en?: string | null;
+          data?: Json;
+          is_read?: boolean;
+          push_sent?: boolean;
+          push_sent_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          type?: string;
+          channel?: 'staff' | 'public';
+          title_kn?: string | null;
+          title_en?: string | null;
+          body_kn?: string | null;
+          body_en?: string | null;
+          data?: Json;
+          is_read?: boolean;
+          push_sent?: boolean;
+          push_sent_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          fcm_token: string;
+          device_type: 'web' | 'android' | 'ios';
+          channel: 'staff' | 'public';
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          fcm_token: string;
+          device_type: 'web' | 'android' | 'ios';
+          channel?: 'staff' | 'public';
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          fcm_token?: string;
+          device_type?: 'web' | 'android' | 'ios';
+          channel?: 'staff' | 'public';
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      notification_preferences: {
+        Row: {
+          id: string;
+          user_id: string;
+          push_enabled: boolean;
+          email_enabled: boolean;
+          types_enabled: Json;
+          quiet_hours_start: string | null;
+          quiet_hours_end: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          push_enabled?: boolean;
+          email_enabled?: boolean;
+          types_enabled?: Json;
+          quiet_hours_start?: string | null;
+          quiet_hours_end?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          push_enabled?: boolean;
+          email_enabled?: boolean;
+          types_enabled?: Json;
+          quiet_hours_start?: string | null;
+          quiet_hours_end?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      site_settings: {
+        Row: {
+          key: string;
+          value: Json;
+          group_name: string | null;
+          is_public: boolean;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          key: string;
+          value: Json;
+          group_name?: string | null;
+          is_public?: boolean;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          key?: string;
+          value?: Json;
+          group_name?: string | null;
+          is_public?: boolean;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      audit_log: {
+        Row: {
+          id: string;
+          event_type: string;
+          entity_type: string | null;
+          entity_id: string | null;
+          actor_id: string | null;
+          old_data: Json | null;
+          new_data: Json | null;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_type: string;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          actor_id?: string | null;
+          old_data?: Json | null;
+          new_data?: Json | null;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_type?: string;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          actor_id?: string | null;
+          old_data?: Json | null;
+          new_data?: Json | null;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      assignments: {
+        Row: {
+          id: string;
+          title: string;
+          description: string | null;
+          assigned_to: string | null;
+          article_id: string | null;
+          priority: 'urgent' | 'high' | 'normal' | 'low';
+          status: 'assigned' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
+          deadline: string | null;
+          instructions: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          description?: string | null;
+          assigned_to?: string | null;
+          article_id?: string | null;
+          priority?: 'urgent' | 'high' | 'normal' | 'low';
+          status?: 'assigned' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
+          deadline?: string | null;
+          instructions?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          description?: string | null;
+          assigned_to?: string | null;
+          article_id?: string | null;
+          priority?: 'urgent' | 'high' | 'normal' | 'low';
+          status?: 'assigned' | 'in_progress' | 'submitted' | 'completed' | 'cancelled';
+          deadline?: string | null;
+          instructions?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      create_internal_notification: {
+        Args: {
+          p_user_id: string;
+          p_type: string;
+          p_title_kn: string;
+          p_title_en: string;
+          p_body_kn: string;
+          p_body_en: string;
+          p_data?: Json;
+        };
+        Returns: string;
+      };
+      has_permission: {
+        Args: {
+          p_user_id: string;
+          p_permission: string;
+        };
+        Returns: boolean;
+      };
+      get_my_role: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      log_audit_event: {
+        Args: {
+          p_event_type: string;
+          p_entity_type?: string | null;
+          p_entity_id?: string | null;
+          p_actor_id?: string | null;
+          p_old_data?: Json | null;
+          p_new_data?: Json | null;
+          p_metadata?: Json;
+        };
+        Returns: string;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+}

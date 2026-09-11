@@ -1,0 +1,48 @@
+{
+  "_comment_1": "==================================================================",
+  "_comment_2": "VARTHA REPORTER APP - FIREBASE CONFIGURATION TEMPLATE",
+  "_comment_3": "==================================================================",
+  "_comment_4": "DO NOT COMMIT REAL CREDENTIALS TO SOURCE CONTROL.",
+  "_comment_5": "To enable Firebase Cloud Messaging (FCM) in Staging or Production:",
+  "_comment_6": "1. Go to Firebase Console (https://console.firebase.google.com).",
+  "_comment_7": "2. Create or select your 'Vartha News' Firebase project.",
+  "_comment_8": "3. Add an Android App with package name: org.vartha.reporter",
+  "_comment_9": "4. Download google-services.json and place it in apps/reporter_app/android/app/google-services.json",
+  "_comment_10": "5. The real file is ignored by .gitignore and will not be committed.",
+  "_comment_11": "NOTE: If google-services.json is absent, the app compiles and operates",
+  "_comment_12": "normally in offline/dev mode, gracefully bypassing live FCM push registration.",
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "vartha-news-reporter-example",
+    "storage_bucket": "vartha-news-reporter-example.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "org.vartha.reporter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyEXAMPLE_KEY_DO_NOT_USE_IN_PRODUCTION"
+        }
+      ],
+      "services": {
+        "analytics_service": {
+          "status": 1
+        },
+        "appinvite_service": {
+          "status": 1,
+          "other_platform_oauth_client": []
+        },
+        "ads_service": {
+          "status": 1
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

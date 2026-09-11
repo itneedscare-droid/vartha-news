@@ -1,0 +1,34 @@
+# Flutter / Dart build outputs
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+ephemeral/
+
+# Android native build
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/.gradle/
+android/captures/
+android/local.properties
+
+# Secrets and Firebase Configuration
+# In accordance with Phase 4 security requirements, real credentials MUST NEVER be committed.
+android/app/google-services.json
+*.keystore
+*.jks
+key.properties
+.env
+.env.*
+
+# Local SQLite / Drift databases
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE files
+.idea/
+.vscode/
+*.iml

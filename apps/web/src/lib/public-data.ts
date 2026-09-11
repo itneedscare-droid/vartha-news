@@ -1,0 +1,343 @@
+import { createClient } from '@/lib/supabase/server';
+import type { ArticleCardData } from '@/components/public/ArticleCard';
+import type { HeaderCategory } from '@/components/public/Header';
+import type { YouTubeLiveConfigData } from '@/components/public/YouTubeLiveBanner';
+import type { AdData } from '@/components/public/AdSlot';
+
+/**
+ * Public Data Access Layer.
+ * Strictly uses anonymous client with Row Level Security (RLS) enforced at database kernel level.
+ */
+
+/**
+ * Fetches all active categories for navigation and filtering.
+ */
+export async function getPublicCategories(): Promise<HeaderCategory[]> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('categories')
+      .select('name_kn, name_en, slug, sort_order')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+
+    if (error || !data) {
+      return [];
+    }
+
+    return data as HeaderCategory[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetches published articles with optional filtering and pagination.
+ */
+export async function getPublicArticles(options: {
+  categorySlug?: string;
+  isFeatured?: boolean;
+  isBreaking?: boolean;
+  limit?: number;
+  offset?: number;
+  excludeId?: string;
+} = {}): Promise<ArticleCardData[]> {
+  const {
+    categorySlug,
+    isFeatured,
+    isBreaking,
+    limit = 10,
+    offset = 0,
+    excludeId,
+  } = options;
+
+  try {
+    const supabase = await createClient();
+
+    let query = supabase
+      .from('articles')
+      .select(`
+        id,
+        title,
+        slug,
+        subtitle,
+        excerpt,
+        thumbnail_url,
+        published_at,
+        read_time_minutes,
+        priority,
+        is_breaking,
+        is_featured,
+        category:categories (
+          name_kn,
+          name_en,
+          slug
+        ),
+        author:profiles!articles_author_id_fkey (
+          full_name,
+          display_name_kn,
+          display_name_en,
+          avatar_url
+        )
+      `)
+      .eq('status', 'published')
+      .is('deleted_at', null)
+      .order('published_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (categorySlug) {
+      query = query.eq('categories.slug', categorySlug);
+    }
+    if (isFeatured !== undefined) {
+      query = query.eq('is_featured', isFeatured);
+    }
+    if (isBreaking !== undefined) {
+      query = query.eq('is_breaking', isBreaking);
+    }
+    if (excludeId) {
+      query = query.neq('id', excludeId);
+    }
+
+    const { data, error } = await query;
+
+    if (error || !data) {
+      return [];
+    }
+
+    return (data as unknown) as ArticleCardData[];
+  } catch {
+    return [];
+  }
+}
+
+export interface FullArticleData extends ArticleCardData {
+  content: unknown;
+  content_plain?: string | null;
+  location_name?: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  og_image_url?: string | null;
+  source?: string | null;
+  source_url?: string | null;
+  has_translation?: boolean | null;
+  locale?: string | null;
+  author_id?: string | null;
+  category_id?: string | null;
+}
+
+/**
+ * Fetches a single published article by its transliterated English slug.
+ * If locale === 'en', attempts to merge the translation from article_translations.
+ */
+export async function getPublicArticleBySlug(
+  slug: string,
+  locale: string = 'kn'
+): Promise<FullArticleData | null> {
+  try {
+    const supabase = await createClient();
+
+    const { data: article, error } = await supabase
+      .from('articles')
+      .select(`
+        id,
+        title,
+        slug,
+        subtitle,
+        content,
+        content_plain,
+        excerpt,
+        thumbnail_url,
+        published_at,
+        read_time_minutes,
+        location_name,
+        seo_title,
+        seo_description,
+        og_image_url,
+        source,
+        source_url,
+        has_translation,
+        locale,
+        priority,
+        is_breaking,
+        category:categories (
+          name_kn,
+          name_en,
+          slug
+        ),
+        author:profiles!articles_author_id_fkey (
+          full_name,
+          display_name_kn,
+          display_name_en,
+          avatar_url
+        )
+      `)
+      .eq('slug', slug)
+      .eq('status', 'published')
+      .is('deleted_at', null)
+      .maybeSingle();
+
+    if (error || !article) {
+      return null;
+    }
+
+    const fullArticle = (article as unknown) as FullArticleData;
+
+    // If English locale requested, check for translation
+    if (locale === 'en' && fullArticle.has_translation) {
+      const { data: translationRaw } = await supabase
+        .from('article_translations')
+        .select('title, subtitle, content, content_plain, excerpt, seo_title, seo_description')
+        .eq('article_id', fullArticle.id)
+        .eq('locale', 'en')
+        .is('deleted_at', null)
+        .maybeSingle();
+
+      const translation = (translationRaw as unknown) as {
+        title: string;
+        subtitle?: string | null;
+        content?: unknown;
+        content_plain?: string | null;
+        excerpt?: string | null;
+        seo_title?: string | null;
+        seo_description?: string | null;
+      } | null;
+
+      if (translation) {
+        fullArticle.title = translation.title;
+        if (translation.subtitle) fullArticle.subtitle = translation.subtitle;
+        if (translation.content) fullArticle.content = translation.content;
+        if (translation.content_plain) fullArticle.content_plain = translation.content_plain;
+        if (translation.excerpt) fullArticle.excerpt = translation.excerpt;
+        if (translation.seo_title) fullArticle.seo_title = translation.seo_title;
+        if (translation.seo_description) fullArticle.seo_description = translation.seo_description;
+      }
+    }
+
+    return fullArticle;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches active breaking news items.
+ */
+export async function getPublicBreakingNews(): Promise<Array<{ id: string; title: string; slug: string }>> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from('articles')
+      .select('id, title, slug')
+      .eq('status', 'published')
+      .eq('is_breaking', true)
+      .is('deleted_at', null)
+      .order('published_at', { ascending: false })
+      .limit(5);
+
+    return (data || []) as unknown as Array<{ id: string; title: string; slug: string }>;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetches YouTube Live status.
+ */
+export async function getPublicYouTubeLive(): Promise<YouTubeLiveConfigData | null> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from('youtube_live_config')
+      .select('id, is_active, youtube_url, youtube_video_id, title_kn, title_en')
+      .maybeSingle();
+
+    const liveData = (data as unknown) as YouTubeLiveConfigData | null;
+    if (!liveData || !liveData.is_active) {
+      return null;
+    }
+
+    return liveData;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches an active advertisement for a placement code.
+ */
+export async function getPublicActiveAd(placementCode: string): Promise<AdData | null> {
+  try {
+    const supabase = await createClient();
+    const now = new Date().toISOString();
+
+    const { data } = await supabase
+      .from('advertisements')
+      .select('id, title, image_url, destination_url')
+      .eq('placement', placementCode)
+      .eq('is_active', true)
+      .or(`start_date.is.null,start_date.lte.${now}`)
+      .or(`end_date.is.null,end_date.gte.${now}`)
+      .order('priority', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    return (data as unknown) as AdData | null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Searches published articles using text filtering.
+ */
+export async function searchPublicArticles(
+  query: string,
+  options: { limit?: number; offset?: number } = {}
+): Promise<ArticleCardData[]> {
+  const { limit = 20, offset = 0 } = options;
+  if (!query || query.trim().length === 0) {
+    return [];
+  }
+
+  try {
+    const supabase = await createClient();
+    const term = query.trim();
+
+    const { data, error } = await supabase
+      .from('articles')
+      .select(`
+        id,
+        title,
+        slug,
+        subtitle,
+        excerpt,
+        thumbnail_url,
+        published_at,
+        read_time_minutes,
+        priority,
+        category:categories (
+          name_kn,
+          name_en,
+          slug
+        ),
+        author:profiles!articles_author_id_fkey (
+          full_name,
+          display_name_kn,
+          display_name_en
+        )
+      `)
+      .eq('status', 'published')
+      .is('deleted_at', null)
+      .ilike('title', `%${term}%`)
+      .order('published_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (error || !data) {
+      return [];
+    }
+
+    return (data as unknown) as ArticleCardData[];
+  } catch {
+    return [];
+  }
+}

@@ -1,0 +1,76 @@
+import React from 'react';
+
+export interface YouTubeLiveConfigData {
+  id: string;
+  is_active: boolean;
+  youtube_url?: string | null;
+  youtube_video_id?: string | null;
+  title_kn?: string | null;
+  title_en?: string | null;
+}
+
+export interface YouTubeLiveBannerProps {
+  config: YouTubeLiveConfigData | null;
+  locale?: string;
+  embedPlayer?: boolean;
+}
+
+export function YouTubeLiveBanner({
+  config,
+  locale = 'kn',
+  embedPlayer = false,
+}: YouTubeLiveBannerProps) {
+  if (!config || !config.is_active || !config.youtube_video_id) {
+    return null;
+  }
+
+  const title = locale === 'kn' ? config.title_kn || 'ನೇರ ಪ್ರಸಾರ' : config.title_en || 'Live Broadcast';
+  const liveLabel = locale === 'kn' ? 'ನೇರ ಪ್ರಸಾರ' : 'LIVE NOW';
+
+  return (
+    <div className="my-6 rounded-xl overflow-hidden bg-gray-900 text-white shadow-lg border border-red-900/40">
+      <div className="bg-red-700 px-4 py-2 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="relative flex h-3 w-3">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-white" />
+          </span>
+          <span className="font-bold text-xs uppercase tracking-wider text-white">
+            {liveLabel}
+          </span>
+        </div>
+        <span className="text-xs text-red-100 font-medium">ವಾರ್ತಾ ಲೈವ್</span>
+      </div>
+
+      <div className="p-4 sm:p-6">
+        <h3 className="text-xl sm:text-2xl font-bold mb-4 text-white leading-snug">
+          {title}
+        </h3>
+
+        {embedPlayer ? (
+          <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-black shadow-inner">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${config.youtube_video_id}?autoplay=0&rel=0`}
+              title={title}
+              className="absolute top-0 left-0 w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        ) : (
+          <a
+            href={config.youtube_url || `https://www.youtube.com/watch?v=${config.youtube_video_id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors shadow"
+          >
+            <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+            </svg>
+            <span>{locale === 'kn' ? 'ಲೈವ್ ವೀಕ್ಷಿಸಿ' : 'Watch Live on YouTube'}</span>
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}

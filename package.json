@@ -1,0 +1,19 @@
+{
+  "name": "vartha",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "type-check": "turbo type-check",
+    "test": "node scripts/test-phase1.mjs && node scripts/test-phase2.mjs && node scripts/test-phase3.mjs && node scripts/test-phase4.mjs",
+    "mobile:test": "cd apps/reporter_app && flutter test",
+    "mobile:lint": "cd apps/reporter_app && flutter analyze",
+    "db:generate-types": "supabase gen types typescript --local > packages/shared/src/types/database.ts"
+  },
+  "devDependencies": {
+    "turbo": "^2.4.0"
+  },
+  "packageManager": "npm@10.0.0"
+}
