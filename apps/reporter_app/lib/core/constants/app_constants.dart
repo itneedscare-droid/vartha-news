@@ -35,4 +35,9 @@ class AppConstants {
   // Deep Link Schemes
   static const String deepLinkScheme = 'varthareporter';
   static const String deepLinkHost = 'app';
+
+  // Supabase Local Development Configuration (Android Emulator -> Host)
+  static const String defaultSupabaseUrl = 'http://10.0.2.2:64321';
+  static const String defaultSupabaseAnonKey =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0';
 }

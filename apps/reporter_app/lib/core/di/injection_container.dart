@@ -2,6 +2,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../constants/app_constants.dart';
 import '../database/app_database.dart';
 import '../network/network_info.dart';
 import '../../features/auth/data/auth_repository.dart';
@@ -12,6 +13,7 @@ import '../../features/media/services/media_pipeline_service.dart';
 import '../../features/media/services/resumable_upload_service.dart';
 import '../../features/notifications/notification_service.dart';
 import '../../features/sync/sync_coordinator.dart';
+import '../../features/ai/services/ai_newsroom_service.dart';
 
 final sl = GetIt.instance;
 
@@ -29,8 +31,15 @@ Future<void> initDependencies({
       supabase = Supabase.instance.client;
     } catch (_) {
       await Supabase.initialize(
-        url: const String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://placeholder.supabase.co'),
-        anonKey: const String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: 'placeholder-anon-key'), // ignore: deprecated_member_use
+        url: const String.fromEnvironment(
+          'SUPABASE_URL',
+          defaultValue: AppConstants.defaultSupabaseUrl,
+        ),
+        // ignore: deprecated_member_use
+        anonKey: const String.fromEnvironment(
+          'SUPABASE_ANON_KEY',
+          defaultValue: AppConstants.defaultSupabaseAnonKey,
+        ),
       );
       supabase = Supabase.instance.client;
     }
@@ -79,5 +88,11 @@ Future<void> initDependencies({
 
   sl.registerLazySingleton<NotificationService>(() => NotificationService(
         supabase: sl(),
+      ));
+
+  sl.registerLazySingleton<AINewsroomService>(() => AINewsroomService(
+        supabase: sl(),
+        networkInfo: sl(),
+        database: sl(),
       ));
 }

@@ -8,6 +8,7 @@ import { AutoSaveManager, type AutoSaveStatus } from './AutoSaveManager';
 import { ArticleWorkflowBar } from './ArticleWorkflowBar';
 import { VersionHistoryModal } from './VersionHistoryModal';
 import { EditorialCorrectionModal } from './EditorialCorrectionModal';
+import { AIAssistPanel } from './AIAssistPanel';
 import {
   saveArticleAction,
   transitionArticleStatusAction,
@@ -344,6 +345,30 @@ export function ArticleForm({
               />
             </div>
           </div>
+
+          {/* AI Newsroom Assist Panel */}
+          <AIAssistPanel
+            articleId={initialArticle?.id}
+            title={title}
+            content={contentPlain}
+            categories={categories}
+            currentCategoryId={categoryId}
+            role={role}
+            onApplyTitle={(newTitle) => setTitle(newTitle)}
+            onApplySummary={(dek, excerpt) => {
+              setSubtitle(dek);
+            }}
+            onApplySeo={(sTitle, sDesc, keywords, sSlug) => {
+              setSeoTitle(sTitle);
+              setSeoDescription(sDesc);
+              if (sSlug) setSlug(sSlug);
+            }}
+            onApplyCategory={(catId) => setCategoryId(catId)}
+            onApplyTranslation={(tTitle, tPlain) => {
+              setTitle(tTitle);
+              setContentPlain(tPlain);
+            }}
+          />
 
           {/* 3. Kannada Rich Text Editor */}
           <div className="space-y-2">

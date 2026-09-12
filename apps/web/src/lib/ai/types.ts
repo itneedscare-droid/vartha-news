@@ -1,0 +1,144 @@
+import type {
+  HeadlineOption,
+  SummaryBundle,
+  TranslationBundle,
+  SeoBundle,
+  StructuredFact,
+  ReviewWarning,
+  DuplicateMatchResult,
+} from '@vartha/shared';
+
+export interface GenerateHeadlinesInput {
+  title?: string;
+  content: string;
+  locale?: string;
+}
+
+export interface GenerateHeadlinesOutput {
+  options: HeadlineOption[];
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface GenerateSummaryInput {
+  title: string;
+  content: string;
+  locale?: string;
+}
+
+export interface GenerateSummaryOutput {
+  summary: SummaryBundle;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface TranslateContentInput {
+  title: string;
+  content: string;
+  contentRich?: unknown;
+  sourceLocale: 'kn' | 'en';
+  targetLocale: 'kn' | 'en';
+}
+
+export interface TranslateContentOutput {
+  translation: TranslationBundle;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface GenerateSeoInput {
+  title: string;
+  content: string;
+  categorySlug?: string;
+  locale?: string;
+}
+
+export interface GenerateSeoOutput {
+  seo: SeoBundle;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface SuggestTagsInput {
+  title: string;
+  content: string;
+  availableCategories: Array<{ id: string; name_kn: string; name_en: string; slug: string }>;
+}
+
+export interface SuggestTagsOutput {
+  suggestedCategoryId?: string;
+  suggestedCategorySlug?: string;
+  tags: string[];
+  keywords: string[];
+  districtOrTaluk?: string;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface ExtractDocumentFactsInput {
+  fileName: string;
+  fileType: string;
+  rawText?: string;
+  storagePath?: string;
+}
+
+export interface ExtractDocumentFactsOutput {
+  extractedText: string;
+  ocrApplied: boolean;
+  facts: StructuredFact[];
+  suggestedDraft: {
+    title_kn: string;
+    title_en?: string;
+    content_plain: string;
+    excerpt: string;
+  };
+  issuingOrganization?: string;
+  documentDate?: string;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface TranscribeAudioInput {
+  audioUrl?: string;
+  audioBuffer?: Buffer;
+  mimeType: string;
+  preferredLanguage?: 'kn' | 'en' | 'kn-en';
+}
+
+export interface TranscribeAudioOutput {
+  transcript: string;
+  detectedLanguage: 'kn' | 'en' | 'kn-en';
+  durationSeconds?: number;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface ReviewArticleWarningsInput {
+  title: string;
+  content: string;
+  source?: string;
+  locale?: string;
+}
+
+export interface ReviewArticleWarningsOutput {
+  warnings: ReviewWarning[];
+  overallStatus: 'CLEAR' | 'REVIEW_SUGGESTED' | 'ATTENTION_REQUIRED';
+}
+
+export interface DetectDuplicatesInput {
+  title: string;
+  content: string;
+  articleIdToExclude?: string;
+  recentArticles: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    published_at?: string;
+    content_plain?: string;
+  }>;
+}
+
+export interface DetectDuplicatesOutput {
+  result: DuplicateMatchResult;
+}
+
+export interface GenerateEmbeddingInput {
+  text: string;
+}
+
+export interface GenerateEmbeddingOutput {
+  embedding: number[]; // 768 dimensions
+}

@@ -16,8 +16,10 @@ build/
 .env.local
 .env.*.local
 
-# Supabase
+# Supabase Local Runtime
 .supabase/
+supabase/.temp/
+supabase/.branches/
 
 # IDE
 .vscode/

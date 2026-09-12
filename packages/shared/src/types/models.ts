@@ -82,3 +82,134 @@ export interface AiThumbnailMetadata {
   confirmed_by?: string;
   is_sensitive_override?: boolean;
 }
+
+// Phase 5 AI Newsroom Data Models
+export interface AiJob {
+  id: string;
+  requested_by: string;
+  article_id?: string | null;
+  submission_id?: string | null;
+  source_document_id?: string | null;
+  job_type: string;
+  status: string;
+  provider: string;
+  model: string;
+  input_reference: Record<string, unknown>;
+  output_reference: Record<string, unknown>;
+  error_message?: string | null;
+  retry_count: number;
+  idempotency_key?: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+  cancelled_at?: string | null;
+}
+
+export interface AiOutput {
+  id: string;
+  job_id: string;
+  article_id?: string | null;
+  source_reference: Record<string, unknown>;
+  provider: string;
+  model: string;
+  output_type: string;
+  structured_output: Record<string, unknown>;
+  confidence_metadata: {
+    confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+    quality?: string;
+    notes?: string;
+  };
+  review_status: 'PENDING_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'PARTIALLY_APPLIED';
+  accepted_by?: string | null;
+  accepted_at?: string | null;
+  rejection_reason?: string | null;
+  applied_changes?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiDocumentSource {
+  id: string;
+  media_id: string;
+  article_id?: string | null;
+  file_type: string;
+  ocr_status: 'pending' | 'processing' | 'completed' | 'failed' | 'not_applicable';
+  extracted_text?: string | null;
+  extracted_facts: Record<string, unknown>;
+  source_traceability: Record<string, unknown>;
+  created_by?: string | null;
+  created_at: string;
+}
+
+// Structured AI Output Types
+export interface HeadlineOption {
+  type: 'factual' | 'concise' | 'mobile' | 'seo';
+  headline_kn: string;
+  headline_en?: string;
+}
+
+export interface SummaryBundle {
+  dek_kn: string;
+  dek_en?: string;
+  short_summary_kn: string;
+  short_summary_en?: string;
+  key_points_kn: string[];
+  key_points_en?: string[];
+}
+
+export interface TranslationBundle {
+  source_locale: string;
+  target_locale: string;
+  title: string;
+  content: unknown;
+  content_plain: string;
+  excerpt?: string;
+  preserved_entities: {
+    names: string[];
+    locations: string[];
+    dates: string[];
+    numbers: string[];
+    quotes: string[];
+  };
+}
+
+export interface SeoBundle {
+  seo_title_kn: string;
+  seo_title_en?: string;
+  seo_description_kn: string;
+  seo_description_en?: string;
+  keywords: string[];
+  slug_suggestion: string;
+  social_preview_text: string;
+}
+
+export interface StructuredFact {
+  type: 'SOURCE FACT' | 'AI INFERENCE' | 'AI SUGGESTION';
+  category: 'organization' | 'date' | 'event' | 'person' | 'location' | 'statistic' | 'statement' | 'contact';
+  content: string;
+  source_quote?: string;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
+export interface ReviewWarning {
+  code: string;
+  severity: 'high' | 'medium' | 'low';
+  title: string;
+  description: string;
+  suggested_action: string;
+  relevant_text?: string;
+}
+
+export interface DuplicateMatchResult {
+  category: 'LIKELY_DUPLICATE' | 'POSSIBLY_RELATED' | 'NO_STRONG_MATCH';
+  similarity_score: number; // 0.0 to 1.0
+  matched_articles: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    published_at?: string;
+    similarity_score: number;
+    overlap_reason: string;
+  }>;
+}

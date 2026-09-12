@@ -74,6 +74,17 @@ export const PERMISSIONS = {
 
   // Settings
   SETTINGS_MANAGE: 'settings.manage',
+
+  // AI Newsroom
+  AI_USE: 'ai.use',
+  AI_TRANSCRIBE: 'ai.transcribe',
+  AI_DOCUMENT_ANALYZE: 'ai.document_analyze',
+  AI_GENERATE_HEADLINE: 'ai.generate_headline',
+  AI_GENERATE_SUMMARY: 'ai.generate_summary',
+  AI_TRANSLATE: 'ai.translate',
+  AI_GENERATE_SEO: 'ai.generate_seo',
+  AI_DETECT_DUPLICATES: 'ai.detect_duplicates',
+  AI_REVIEW_ARTICLE: 'ai.review_article',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -90,6 +101,11 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, Permission[]> = {
     PERMISSIONS.CATEGORY_READ,
     PERMISSIONS.TIP_READ,
     PERMISSIONS.POLL_CREATE,
+    // AI Newsroom permissions for Reporter
+    PERMISSIONS.AI_USE,
+    PERMISSIONS.AI_TRANSCRIBE,
+    PERMISSIONS.AI_GENERATE_HEADLINE,
+    PERMISSIONS.AI_GENERATE_SUMMARY,
   ],
   editor: [
     // Everything reporter has
@@ -112,6 +128,16 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, Permission[]> = {
     PERMISSIONS.POLL_CREATE,
     PERMISSIONS.POLL_EDIT,
     PERMISSIONS.TIP_ASSIGN,
+    // AI Newsroom permissions for Editor
+    PERMISSIONS.AI_USE,
+    PERMISSIONS.AI_TRANSCRIBE,
+    PERMISSIONS.AI_GENERATE_HEADLINE,
+    PERMISSIONS.AI_GENERATE_SUMMARY,
+    PERMISSIONS.AI_DOCUMENT_ANALYZE,
+    PERMISSIONS.AI_TRANSLATE,
+    PERMISSIONS.AI_GENERATE_SEO,
+    PERMISSIONS.AI_DETECT_DUPLICATES,
+    PERMISSIONS.AI_REVIEW_ARTICLE,
   ],
   chief_editor: Object.values({
     ARTICLE_CREATE: 'article.create',

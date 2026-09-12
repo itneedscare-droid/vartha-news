@@ -85,6 +85,84 @@ export const AUDIT_EVENTS = {
   POLL_CREATED: 'POLL_CREATED',
   POLL_PUBLISHED: 'POLL_PUBLISHED',
   TIP_RECEIVED: 'TIP_RECEIVED',
+  // Phase 5 AI Newsroom Audit Events
+  AI_JOB_CREATED: 'AI_JOB_CREATED',
+  AI_JOB_STARTED: 'AI_JOB_STARTED',
+  AI_JOB_COMPLETED: 'AI_JOB_COMPLETED',
+  AI_JOB_FAILED: 'AI_JOB_FAILED',
+  AI_OUTPUT_ACCEPTED: 'AI_OUTPUT_ACCEPTED',
+  AI_OUTPUT_REJECTED: 'AI_OUTPUT_REJECTED',
+  AI_OUTPUT_APPLIED: 'AI_OUTPUT_APPLIED',
 } as const;
 
 export type AuditEvent = (typeof AUDIT_EVENTS)[keyof typeof AUDIT_EVENTS];
+
+/**
+ * Phase 5 AI Job Types
+ */
+export const AI_JOB_TYPES = {
+  TRANSCRIPTION: 'transcription',
+  TRANSLATION: 'translation',
+  HEADLINE: 'headline',
+  SUMMARY: 'summary',
+  ARTICLE_DRAFT: 'article_draft',
+  SEO_METADATA: 'seo_metadata',
+  SOCIAL_CAPTION_SUGGESTION: 'social_caption_suggestion',
+  TAGS: 'tags',
+  KEYWORDS: 'keywords',
+  DOCUMENT_FACTS: 'document_facts',
+  OCR_TEXT: 'ocr_text',
+  REVIEW_WARNINGS: 'review_warnings',
+  DUPLICATE_SIMILARITY: 'duplicate_similarity',
+  STRUCTURED_EXTRACTION: 'structured_extraction',
+} as const;
+
+export type AiJobType = (typeof AI_JOB_TYPES)[keyof typeof AI_JOB_TYPES];
+
+/**
+ * Phase 5 AI Job Statuses
+ */
+export const AI_JOB_STATUSES = {
+  QUEUED: 'QUEUED',
+  PROCESSING: 'PROCESSING',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export type AiJobStatus = (typeof AI_JOB_STATUSES)[keyof typeof AI_JOB_STATUSES];
+
+/**
+ * Phase 5 AI Human Review States
+ */
+export const AI_REVIEW_STATUSES = {
+  PENDING_REVIEW: 'PENDING_REVIEW',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
+  PARTIALLY_APPLIED: 'PARTIALLY_APPLIED',
+} as const;
+
+export type AiReviewStatus = (typeof AI_REVIEW_STATUSES)[keyof typeof AI_REVIEW_STATUSES];
+
+/**
+ * Phase 5 Qualitative Confidence Levels (No fake numeric precision)
+ */
+export const AI_CONFIDENCE_LEVELS = {
+  HIGH: 'HIGH',
+  MEDIUM: 'MEDIUM',
+  LOW: 'LOW',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export type AiConfidenceLevel = (typeof AI_CONFIDENCE_LEVELS)[keyof typeof AI_CONFIDENCE_LEVELS];
+
+/**
+ * Duplicate / Similarity Detection Result Categories
+ */
+export const AI_SIMILARITY_CATEGORIES = {
+  LIKELY_DUPLICATE: 'LIKELY_DUPLICATE',
+  POSSIBLY_RELATED: 'POSSIBLY_RELATED',
+  NO_STRONG_MATCH: 'NO_STRONG_MATCH',
+} as const;
+
+export type AiSimilarityCategory = (typeof AI_SIMILARITY_CATEGORIES)[keyof typeof AI_SIMILARITY_CATEGORIES];

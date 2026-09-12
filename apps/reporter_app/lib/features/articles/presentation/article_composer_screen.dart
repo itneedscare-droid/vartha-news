@@ -10,6 +10,9 @@ import '../../media/services/audio_recorder_service.dart';
 import '../../media/services/camera_service.dart';
 import '../../media/services/document_service.dart';
 import '../../media/services/media_pipeline_service.dart';
+import '../../../core/di/injection_container.dart';
+import '../../ai/services/ai_newsroom_service.dart';
+import '../../ai/presentation/widgets/ai_assist_bottom_sheet.dart';
 
 class ArticleComposerScreen extends StatefulWidget {
   final IAppDatabase database;
@@ -402,6 +405,34 @@ class _ArticleComposerScreenState extends State<ArticleComposerScreen> {
                 ),
               ),
             ),
+          IconButton(
+            icon: const Icon(Icons.auto_awesome),
+            tooltip: 'AI ಸುದ್ದಿ ಸಹಾಯಕ (AI Assist)',
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => AIAssistBottomSheet(
+                  aiService: sl<AINewsroomService>(),
+                  currentTitle: _titleController.text,
+                  currentContent: _contentController.text,
+                  recordedAudio: _recordedAudioFile,
+                  attachedDocument: _attachedDocuments.isNotEmpty ? _attachedDocuments.first : null,
+                  onApplyTitle: (t) => setState(() => _titleController.text = t),
+                  onApplySubtitle: (s) {},
+                  onAppendContent: (c) {
+                    setState(() {
+                      if (_contentController.text.trim().isEmpty) {
+                        _contentController.text = c;
+                      } else {
+                        _contentController.text += '\n\n$c';
+                      }
+                    });
+                  },
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.send),
             tooltip: 'ಸುದ್ದಿಮನೆಗೆ ಸಲ್ಲಿಸಿ',
