@@ -588,54 +588,6 @@ export interface Database {
         };
         Relationships: [];
       };
-      social_posts: {
-        Row: {
-          id: string;
-          article_id: string;
-          platform: 'facebook' | 'instagram' | 'twitter' | 'youtube';
-          status: 'pending' | 'publishing' | 'success' | 'failed';
-          platform_post_id: string | null;
-          platform_url: string | null;
-          caption: string | null;
-          image_url: string | null;
-          error_message: string | null;
-          retry_count: number;
-          published_by: string | null;
-          published_at: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          article_id: string;
-          platform: 'facebook' | 'instagram' | 'twitter' | 'youtube';
-          status?: 'pending' | 'publishing' | 'success' | 'failed';
-          platform_post_id?: string | null;
-          platform_url?: string | null;
-          caption?: string | null;
-          image_url?: string | null;
-          error_message?: string | null;
-          retry_count?: number;
-          published_by?: string | null;
-          published_at?: string | null;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          article_id?: string;
-          platform?: 'facebook' | 'instagram' | 'twitter' | 'youtube';
-          status?: 'pending' | 'publishing' | 'success' | 'failed';
-          platform_post_id?: string | null;
-          platform_url?: string | null;
-          caption?: string | null;
-          image_url?: string | null;
-          error_message?: string | null;
-          retry_count?: number;
-          published_by?: string | null;
-          published_at?: string | null;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
       ad_placements: {
         Row: {
           id: string;
@@ -1533,6 +1485,327 @@ export interface Database {
         };
         Relationships: [];
       };
+      social_accounts: {
+        Row: {
+          id: string;
+          platform: 'facebook' | 'instagram' | 'x' | 'youtube';
+          account_type: 'facebook_page' | 'instagram_business' | 'x_user' | 'youtube_channel';
+          external_account_id: string;
+          display_name: string;
+          username: string | null;
+          status: 'ACTIVE' | 'REAUTH_REQUIRED' | 'DISCONNECTED' | 'ERROR';
+          provider: string;
+          scopes: string[];
+          token_expires_at: string | null;
+          metadata: Json;
+          connected_by: string | null;
+          created_at: string;
+          updated_at: string;
+          disconnected_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          platform: 'facebook' | 'instagram' | 'x' | 'youtube';
+          account_type: 'facebook_page' | 'instagram_business' | 'x_user' | 'youtube_channel';
+          external_account_id: string;
+          display_name: string;
+          username?: string | null;
+          status?: 'ACTIVE' | 'REAUTH_REQUIRED' | 'DISCONNECTED' | 'ERROR';
+          provider: string;
+          scopes?: string[];
+          token_expires_at?: string | null;
+          metadata?: Json;
+          connected_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          disconnected_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          platform?: 'facebook' | 'instagram' | 'x' | 'youtube';
+          account_type?: 'facebook_page' | 'instagram_business' | 'x_user' | 'youtube_channel';
+          external_account_id?: string;
+          display_name?: string;
+          username?: string | null;
+          status?: 'ACTIVE' | 'REAUTH_REQUIRED' | 'DISCONNECTED' | 'ERROR';
+          provider?: string;
+          scopes?: string[];
+          token_expires_at?: string | null;
+          metadata?: Json;
+          connected_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          disconnected_at?: string | null;
+        };
+        Relationships: [];
+      };
+      social_account_credentials: {
+        Row: {
+          id: string;
+          social_account_id: string;
+          encrypted_credentials: string;
+          key_version: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          social_account_id: string;
+          encrypted_credentials: string;
+          key_version?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          social_account_id?: string;
+          encrypted_credentials?: string;
+          key_version?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      social_posts: {
+        Row: {
+          id: string;
+          article_id: string | null;
+          social_account_id: string;
+          created_by: string;
+          approved_by: string | null;
+          approved_at: string | null;
+          status: 'DRAFT' | 'READY_FOR_REVIEW' | 'APPROVED' | 'SCHEDULED' | 'PUBLISHING' | 'PUBLISHED' | 'FAILED' | 'CANCELLED' | 'REJECTED';
+          caption: string;
+          title: string | null;
+          description: string | null;
+          hashtags: Json;
+          creative_id: string | null;
+          media_id: string | null;
+          external_post_id: string | null;
+          external_url: string | null;
+          scheduled_at: string | null;
+          published_at: string | null;
+          failed_at: string | null;
+          failure_code: string | null;
+          failure_message_safe: string | null;
+          attempt_count: number;
+          worker_claim_id: string | null;
+          claimed_at: string | null;
+          idempotency_key: string;
+          metadata: Json;
+          rejection_reason: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          article_id?: string | null;
+          social_account_id: string;
+          created_by: string;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          status?: 'DRAFT' | 'READY_FOR_REVIEW' | 'APPROVED' | 'SCHEDULED' | 'PUBLISHING' | 'PUBLISHED' | 'FAILED' | 'CANCELLED' | 'REJECTED';
+          caption: string;
+          title?: string | null;
+          description?: string | null;
+          hashtags?: Json;
+          creative_id?: string | null;
+          media_id?: string | null;
+          external_post_id?: string | null;
+          external_url?: string | null;
+          scheduled_at?: string | null;
+          published_at?: string | null;
+          failed_at?: string | null;
+          failure_code?: string | null;
+          failure_message_safe?: string | null;
+          attempt_count?: number;
+          worker_claim_id?: string | null;
+          claimed_at?: string | null;
+          idempotency_key: string;
+          metadata?: Json;
+          rejection_reason?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          article_id?: string | null;
+          social_account_id?: string;
+          created_by?: string;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          status?: 'DRAFT' | 'READY_FOR_REVIEW' | 'APPROVED' | 'SCHEDULED' | 'PUBLISHING' | 'PUBLISHED' | 'FAILED' | 'CANCELLED' | 'REJECTED';
+          caption?: string;
+          title?: string | null;
+          description?: string | null;
+          hashtags?: Json;
+          creative_id?: string | null;
+          media_id?: string | null;
+          external_post_id?: string | null;
+          external_url?: string | null;
+          scheduled_at?: string | null;
+          published_at?: string | null;
+          failed_at?: string | null;
+          failure_code?: string | null;
+          failure_message_safe?: string | null;
+          attempt_count?: number;
+          worker_claim_id?: string | null;
+          claimed_at?: string | null;
+          idempotency_key?: string;
+          metadata?: Json;
+          rejection_reason?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      social_post_attempts: {
+        Row: {
+          id: string;
+          social_post_id: string;
+          attempt_number: number;
+          started_at: string;
+          completed_at: string | null;
+          result: 'SUCCESS' | 'FAILED' | 'RATE_LIMITED' | 'TIMEOUT' | 'UNKNOWN' | 'RECONCILED_SUCCESS';
+          provider: string;
+          provider_request_id: string | null;
+          external_post_id: string | null;
+          safe_error_code: string | null;
+          safe_error_message: string | null;
+        };
+        Insert: {
+          id?: string;
+          social_post_id: string;
+          attempt_number: number;
+          started_at?: string;
+          completed_at?: string | null;
+          result: 'SUCCESS' | 'FAILED' | 'RATE_LIMITED' | 'TIMEOUT' | 'UNKNOWN' | 'RECONCILED_SUCCESS';
+          provider: string;
+          provider_request_id?: string | null;
+          external_post_id?: string | null;
+          safe_error_code?: string | null;
+          safe_error_message?: string | null;
+        };
+        Update: {
+          id?: string;
+          social_post_id?: string;
+          attempt_number?: number;
+          started_at?: string;
+          completed_at?: string | null;
+          result?: 'SUCCESS' | 'FAILED' | 'RATE_LIMITED' | 'TIMEOUT' | 'UNKNOWN' | 'RECONCILED_SUCCESS';
+          provider?: string;
+          provider_request_id?: string | null;
+          external_post_id?: string | null;
+          safe_error_code?: string | null;
+          safe_error_message?: string | null;
+        };
+        Relationships: [];
+      };
+      social_post_execution_state: {
+        Row: {
+          id: string;
+          social_post_id: string;
+          attempt_id: string | null;
+          provider: string;
+          execution_state: string;
+          resumable_upload_uri: string | null;
+          provider_session_id: string | null;
+          provider_request_id: string | null;
+          last_known_offset: number | null;
+          expires_at: string | null;
+          metadata: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          social_post_id: string;
+          attempt_id?: string | null;
+          provider: string;
+          execution_state: string;
+          resumable_upload_uri?: string | null;
+          provider_session_id?: string | null;
+          provider_request_id?: string | null;
+          last_known_offset?: number | null;
+          expires_at?: string | null;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          social_post_id?: string;
+          attempt_id?: string | null;
+          provider?: string;
+          execution_state?: string;
+          resumable_upload_uri?: string | null;
+          provider_session_id?: string | null;
+          provider_request_id?: string | null;
+          last_known_offset?: number | null;
+          expires_at?: string | null;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      social_account_permissions: {
+        Row: {
+          id: string;
+          social_account_id: string;
+          permission_code: string;
+          granted: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          social_account_id: string;
+          permission_code: string;
+          granted?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          social_account_id?: string;
+          permission_code?: string;
+          granted?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      oauth_states: {
+        Row: {
+          state: string;
+          platform: string;
+          user_id: string;
+          redirect_uri: string;
+          code_verifier: string | null;
+          expires_at: string;
+          used_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          state: string;
+          platform: string;
+          user_id: string;
+          redirect_uri: string;
+          code_verifier?: string | null;
+          expires_at: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          state?: string;
+          platform?: string;
+          user_id?: string;
+          redirect_uri?: string;
+          code_verifier?: string | null;
+          expires_at?: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1572,6 +1845,121 @@ export interface Database {
           p_metadata?: Json;
         };
         Returns: string;
+      };
+      create_social_post_draft: {
+        Args: {
+          p_social_account_id: string;
+          p_caption: string;
+          p_title?: string | null;
+          p_description?: string | null;
+          p_hashtags?: Json;
+          p_article_id?: string | null;
+          p_creative_id?: string | null;
+          p_media_id?: string | null;
+          p_metadata?: Json;
+          p_idempotency_key: string;
+        };
+        Returns: string;
+      };
+      update_social_post_content: {
+        Args: {
+          p_post_id: string;
+          p_caption: string;
+          p_title?: string | null;
+          p_description?: string | null;
+          p_hashtags?: Json;
+          p_creative_id?: string | null;
+          p_media_id?: string | null;
+          p_metadata?: Json;
+        };
+        Returns: undefined;
+      };
+      submit_social_post_for_review: {
+        Args: {
+          p_post_id: string;
+        };
+        Returns: undefined;
+      };
+      approve_social_post: {
+        Args: {
+          p_post_id: string;
+        };
+        Returns: undefined;
+      };
+      reject_social_post: {
+        Args: {
+          p_post_id: string;
+          p_reason: string;
+        };
+        Returns: undefined;
+      };
+      schedule_social_post: {
+        Args: {
+          p_post_id: string;
+          p_scheduled_at: string;
+        };
+        Returns: undefined;
+      };
+      cancel_scheduled_social_post: {
+        Args: {
+          p_post_id: string;
+        };
+        Returns: undefined;
+      };
+      retry_social_post: {
+        Args: {
+          p_post_id: string;
+        };
+        Returns: undefined;
+      };
+      claim_due_scheduled_social_posts: {
+        Args: {
+          p_batch_size: number;
+        };
+        Returns: Json;
+      };
+      claim_social_post_for_immediate_publish: {
+        Args: {
+          p_post_id: string;
+        };
+        Returns: Json;
+      };
+      mark_social_post_publishing: {
+        Args: {
+          p_post_id: string;
+          p_claim_id: string;
+        };
+        Returns: undefined;
+      };
+      mark_social_post_published: {
+        Args: {
+          p_post_id: string;
+          p_claim_id: string;
+          p_external_post_id: string;
+          p_external_url: string;
+        };
+        Returns: undefined;
+      };
+      mark_social_post_failed: {
+        Args: {
+          p_post_id: string;
+          p_claim_id: string;
+          p_failure_code: string;
+          p_failure_message_safe: string;
+        };
+        Returns: undefined;
+      };
+      recover_stale_social_post_claims: {
+        Args: {
+          p_lease_seconds: number;
+        };
+        Returns: Json;
+      };
+      invalidate_social_account_credentials: {
+        Args: {
+          p_social_account_id: string;
+        };
+        Returns: undefined;
       };
     };
     Enums: {

@@ -32,13 +32,17 @@ export const PERMISSIONS = {
   CATEGORY_READ: 'category.read',
   CATEGORY_MANAGE: 'category.manage',
 
-  // Social
-  SOCIAL_CREATE: 'social.create',
-  SOCIAL_EDIT: 'social.edit',
-  SOCIAL_APPROVE: 'social.approve',
-  SOCIAL_PUBLISH: 'social.publish',
-  SOCIAL_SCHEDULE: 'social.schedule',
-  SOCIAL_DELETE: 'social.delete',
+  // Social Media Integrations (Phase 7)
+  SOCIAL_POST_CREATE: 'social.post.create',
+  SOCIAL_POST_EDIT: 'social.post.edit',
+  SOCIAL_POST_REVIEW: 'social.post.review',
+  SOCIAL_POST_APPROVE: 'social.post.approve',
+  SOCIAL_POST_SCHEDULE: 'social.post.schedule',
+  SOCIAL_POST_PUBLISH: 'social.post.publish',
+  SOCIAL_POST_RETRY: 'social.post.retry',
+  SOCIAL_ACCOUNT_READ: 'social.account.read',
+  SOCIAL_ACCOUNT_CONNECT: 'social.account.connect',
+  SOCIAL_ACCOUNT_DISCONNECT: 'social.account.disconnect',
 
   // Ads
   AD_CREATE: 'ad.create',
@@ -116,6 +120,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, Permission[]> = {
     // AI Creative permissions for Reporter
     PERMISSIONS.AI_CREATIVE_USE,
     PERMISSIONS.AI_CREATIVE_GENERATE,
+    // Social permissions for Reporter
+    PERMISSIONS.SOCIAL_POST_CREATE,
   ],
   editor: [
     // Everything reporter has
@@ -133,8 +139,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, Permission[]> = {
     PERMISSIONS.ARTICLE_TRANSLATE,
     PERMISSIONS.MEDIA_EDIT,
     PERMISSIONS.USER_READ,
-    PERMISSIONS.SOCIAL_CREATE,
-    PERMISSIONS.SOCIAL_EDIT,
+    PERMISSIONS.SOCIAL_POST_CREATE,
+    PERMISSIONS.SOCIAL_POST_EDIT,
+    PERMISSIONS.SOCIAL_POST_REVIEW,
+    PERMISSIONS.SOCIAL_ACCOUNT_READ,
     PERMISSIONS.POLL_CREATE,
     PERMISSIONS.POLL_EDIT,
     PERMISSIONS.TIP_ASSIGN,
