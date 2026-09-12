@@ -1,4 +1,7 @@
-import React from 'react';
+'use client';
+
+import React, { useEffect } from 'react';
+import { trackAdImpression, trackAdClick } from '@/lib/ads/client-tracker';
 
 export interface AdData {
   id: string;
@@ -7,6 +10,7 @@ export interface AdData {
   destination_url: string;
   width?: number | null;
   height?: number | null;
+  alt_text?: string | null;
 }
 
 export interface AdSlotProps {
@@ -17,6 +21,12 @@ export interface AdSlotProps {
 }
 
 export function AdSlot({ placement, ad, className = '', locale = 'kn' }: AdSlotProps) {
+  useEffect(() => {
+    if (ad?.id) {
+      trackAdImpression({ adId: ad.id, placement, locale });
+    }
+  }, [ad?.id, placement, locale]);
+
   if (!ad) {
     return null;
   }
@@ -36,11 +46,14 @@ export function AdSlot({ placement, ad, className = '', locale = 'kn' }: AdSlotP
         title={ad.title}
         data-placement={placement}
         data-ad-id={ad.id}
+        onClick={() => {
+          trackAdClick({ adId: ad.id, placement, locale });
+        }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={ad.image_url}
-          alt={ad.title}
+          alt={ad.alt_text || ad.title}
           className="max-w-full h-auto object-cover"
           loading="lazy"
         />

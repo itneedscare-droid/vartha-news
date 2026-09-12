@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { AdData } from '@/components/public/AdSlot';
+import { trackAdImpression, trackAdClick } from '@/lib/ads/client-tracker';
 
 export interface HeaderCategory {
   name_kn: string;
@@ -35,6 +36,12 @@ export function Header({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (headerAd?.id) {
+      trackAdImpression({ adId: headerAd.id, placement: 'header_banner', locale });
+    }
+  }, [headerAd?.id, locale]);
 
   const siteName = locale === 'kn' ? branding.site_name_kn || 'ವಾರ್ತಾ' : branding.site_name_en || 'Vartha';
   const siteTagline = locale === 'kn' ? branding.site_tagline_kn || 'ಕೊಡಗಿನ ಧ್ವನಿ' : branding.site_tagline_en || 'The Voice of Kodagu';
@@ -204,6 +211,9 @@ export function Header({
                   title={headerAd.title}
                   data-placement="header_banner"
                   data-ad-id={headerAd.id}
+                  onClick={() => {
+                    trackAdClick({ adId: headerAd.id, placement: 'header_banner', locale });
+                  }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img

@@ -636,6 +636,13 @@ export interface Database {
           created_by: string | null;
           created_at: string;
           updated_at: string;
+          deleted_at: string | null;
+          updated_by: string | null;
+          advertiser_name: string | null;
+          advertiser_contact: string | null;
+          internal_notes: string | null;
+          alt_text: string | null;
+          size_code: string | null;
         };
         Insert: {
           id?: string;
@@ -651,6 +658,13 @@ export interface Database {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          deleted_at?: string | null;
+          updated_by?: string | null;
+          advertiser_name?: string | null;
+          advertiser_contact?: string | null;
+          internal_notes?: string | null;
+          alt_text?: string | null;
+          size_code?: string | null;
         };
         Update: {
           id?: string;
@@ -666,6 +680,13 @@ export interface Database {
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          deleted_at?: string | null;
+          updated_by?: string | null;
+          advertiser_name?: string | null;
+          advertiser_contact?: string | null;
+          internal_notes?: string | null;
+          alt_text?: string | null;
+          size_code?: string | null;
         };
         Relationships: [];
       };
@@ -677,6 +698,10 @@ export interface Database {
           ip_hash: string | null;
           user_agent: string | null;
           created_at: string;
+          session_id: string | null;
+          referrer: string | null;
+          locale: string | null;
+          device_type: string | null;
         };
         Insert: {
           id?: string;
@@ -685,6 +710,10 @@ export interface Database {
           ip_hash?: string | null;
           user_agent?: string | null;
           created_at?: string;
+          session_id?: string | null;
+          referrer?: string | null;
+          locale?: string | null;
+          device_type?: string | null;
         };
         Update: {
           id?: string;
@@ -693,6 +722,10 @@ export interface Database {
           ip_hash?: string | null;
           user_agent?: string | null;
           created_at?: string;
+          session_id?: string | null;
+          referrer?: string | null;
+          locale?: string | null;
+          device_type?: string | null;
         };
         Relationships: [];
       };
@@ -704,6 +737,10 @@ export interface Database {
           ip_hash: string | null;
           user_agent: string | null;
           created_at: string;
+          session_id: string | null;
+          referrer: string | null;
+          locale: string | null;
+          device_type: string | null;
         };
         Insert: {
           id?: string;
@@ -712,6 +749,10 @@ export interface Database {
           ip_hash?: string | null;
           user_agent?: string | null;
           created_at?: string;
+          session_id?: string | null;
+          referrer?: string | null;
+          locale?: string | null;
+          device_type?: string | null;
         };
         Update: {
           id?: string;
@@ -720,6 +761,10 @@ export interface Database {
           ip_hash?: string | null;
           user_agent?: string | null;
           created_at?: string;
+          session_id?: string | null;
+          referrer?: string | null;
+          locale?: string | null;
+          device_type?: string | null;
         };
         Relationships: [];
       };
