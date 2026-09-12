@@ -24,6 +24,7 @@ export function MediaLibraryView({
   const [mediaList, setMediaList] = useState<Media[]>(initialMedia);
   const [selectedItem, setSelectedItem] = useState<Media | null>(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [filterType, setFilterType] = useState<'ALL' | 'REAL' | 'AI'>('ALL');
 
   // Upload state
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -125,45 +126,103 @@ export function MediaLibraryView({
         </button>
       </div>
 
+      {/* Media Type / Source Filter Tabs */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setFilterType('ALL')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            filterType === 'ALL'
+              ? 'bg-gray-900 text-white'
+              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+          }`}
+        >
+          {locale === 'kn' ? 'ಎಲ್ಲಾ ಮೀಡಿಯಾ' : 'All Media'} ({mediaList.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilterType('REAL')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            filterType === 'REAL'
+              ? 'bg-gray-900 text-white'
+              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+          }`}
+        >
+          📷 {locale === 'kn' ? 'ನೈಜ ಛಾಯಾಚಿತ್ರಗಳು' : 'Real Photography'} (
+          {mediaList.filter((m) => !(m as any).is_ai_generated).length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilterType('AI')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            filterType === 'AI'
+              ? 'bg-purple-700 text-white'
+              : 'bg-purple-50 text-purple-700 hover:bg-purple-100'
+          }`}
+        >
+          ✨ {locale === 'kn' ? 'AI ಕ್ರಿಯೇಟಿವ್' : 'AI Generated / Creative'} (
+          {mediaList.filter((m) => (m as any).is_ai_generated).length})
+        </button>
+      </div>
+
       {/* Media Grid */}
-      {mediaList.length === 0 ? (
-        <div className="bg-white rounded-2xl p-12 text-center border border-gray-200">
-          <p className="text-xs text-gray-500">
-            {locale === 'kn' ? 'ಮೀಡಿಯಾ ಲೈಬ್ರರಿಯಲ್ಲಿ ಯಾವುದೇ ಕಡತಗಳಿಲ್ಲ.' : 'No media items found.'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {mediaList.map((item) => (
-            <div
-              key={item.id}
-              onClick={() => setSelectedItem(item)}
-              className="bg-white rounded-xl border border-gray-200 overflow-hidden group cursor-pointer hover:shadow-md transition-all relative flex flex-col"
-            >
-              <div className="aspect-video bg-gray-100 relative overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.storage_path_public || item.thumbnail_path || ''}
-                  alt={item.alt_text_kn || item.file_name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                />
-                <span className="absolute top-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">
-                  {item.media_type}
-                </span>
-              </div>
-              <div className="p-2.5 flex-1 flex flex-col justify-between">
-                <div className="text-xs font-bold text-gray-800 truncate" title={item.file_name}>
-                  {item.caption_kn || item.file_name}
-                </div>
-                <div className="text-[10px] text-gray-400 mt-1 flex items-center justify-between">
-                  <span>{item.credit || 'Vartha'}</span>
-                  <span>{new Date(item.created_at).toLocaleDateString()}</span>
-                </div>
-              </div>
+      {(() => {
+        const filteredList = mediaList.filter((m) => {
+          if (filterType === 'REAL') return !(m as any).is_ai_generated;
+          if (filterType === 'AI') return (m as any).is_ai_generated;
+          return true;
+        });
+
+        if (filteredList.length === 0) {
+          return (
+            <div className="bg-white rounded-2xl p-12 text-center border border-gray-200">
+              <p className="text-xs text-gray-500">
+                {locale === 'kn'
+                  ? 'ಆಯ್ಕೆಮಾಡಿದ ಫಿಲ್ಟರ್‌ನಲ್ಲಿ ಯಾವುದೇ ಕಡತಗಳಿಲ್ಲ.'
+                  : 'No media items match the selected filter.'}
+              </p>
             </div>
-          ))}
-        </div>
-      )}
+          );
+        }
+
+        return (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            {filteredList.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => setSelectedItem(item)}
+                className="bg-white rounded-xl border border-gray-200 overflow-hidden group cursor-pointer hover:shadow-md transition-all relative flex flex-col"
+              >
+                <div className="aspect-video bg-gray-100 relative overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.storage_path_public || item.thumbnail_path || ''}
+                    alt={item.alt_text_kn || item.file_name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  />
+                  <span className="absolute top-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">
+                    {item.media_type}
+                  </span>
+                  {(item as any).is_ai_generated && (
+                    <span className="absolute top-1 right-1 bg-purple-600/90 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shadow-xs">
+                      AI
+                    </span>
+                  )}
+                </div>
+                <div className="p-2.5 flex-1 flex flex-col justify-between">
+                  <div className="text-xs font-bold text-gray-800 truncate" title={item.file_name}>
+                    {item.caption_kn || item.file_name}
+                  </div>
+                  <div className="text-[10px] text-gray-400 mt-1 flex items-center justify-between">
+                    <span>{item.credit || 'Vartha'}</span>
+                    <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Media Detail & Action Drawer/Modal */}
       {selectedItem && (
@@ -196,7 +255,13 @@ export function MediaLibraryView({
               <div><strong>ಶೀರ್ಷಿಕೆ / Caption (KN):</strong> {selectedItem.caption_kn || '—'}</div>
               <div><strong>Alt Text:</strong> {selectedItem.alt_text_kn || '—'}</div>
               <div className="truncate"><strong>Public URL:</strong> {selectedItem.storage_path_public}</div>
+              {(selectedItem as any).is_ai_generated && (
+                <div className="mt-2 p-2 bg-purple-50 border border-purple-200 rounded-lg text-purple-900">
+                  <span className="font-bold">✨ AI Generated Asset:</span> {(selectedItem as any).ai_prompt || 'Generated via AI Creative Studio'}
+                </div>
+              )}
             </div>
+
 
             <div className="flex justify-between items-center pt-2 border-t border-gray-100">
               <button

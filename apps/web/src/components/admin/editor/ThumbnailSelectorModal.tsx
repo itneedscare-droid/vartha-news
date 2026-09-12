@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { listMediaItems, uploadMediaItem } from '@/lib/cms/media';
-import type { Media } from '@vartha/shared';
+import type { Media, AiCreativeVariant } from '@vartha/shared';
 
 interface ThumbnailSelectorModalProps {
   isOpen: boolean;
@@ -32,9 +32,15 @@ export function ThumbnailSelectorModal({
 
   // AI Generation State
   const [aiPrompt, setAiPrompt] = useState('');
+  const [aspectRatio, setAspectRatio] = useState<'16:9' | '1:1' | '4:5' | '9:16'>('16:9');
   const [isGenerating, setIsGenerating] = useState(false);
-  const [aiPreviewUrl, setAiPreviewUrl] = useState<string | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [generatedVariants, setGeneratedVariants] = useState<AiCreativeVariant[]>([]);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [creativeId, setCreativeId] = useState<string | null>(null);
+  const [sensitiveWarning, setSensitiveWarning] = useState<string | null>(null);
   const [sensitiveConfirmed, setSensitiveConfirmed] = useState(false);
+  const [showTextOverlayPreview, setShowTextOverlayPreview] = useState(false);
 
   // Upload State
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -52,11 +58,16 @@ export function ThumbnailSelectorModal({
   useEffect(() => {
     if (isOpen) {
       setStep('CHOICE');
-      setAiPreviewUrl(null);
+      setGeneratedVariants([]);
+      setSelectedVariantId(null);
+      setCreativeId(null);
+      setGenerationError(null);
+      setSensitiveWarning(null);
       setUploadFile(null);
       setUploadPreview(null);
       setSelectedMediaItem(null);
       setSensitiveConfirmed(false);
+      setShowTextOverlayPreview(false);
       setAiPrompt(
         articleHeadline
           ? `Editorial news visual concept for: ${articleHeadline}`
@@ -80,22 +91,80 @@ export function ThumbnailSelectorModal({
 
   if (!isOpen) return null;
 
-  // Handle AI Preview Generation
-  async function handleGenerateAiPreview() {
+  // Handle Real AI Generation via Phase 6 API
+  async function handleGenerateAiVariants() {
     if (!aiPrompt.trim()) return;
     setIsGenerating(true);
+    setGenerationError(null);
 
-    // Prepare simulated generation preview
-    // In Phase 3, this creates a high-definition editorial visual preview
-    // Actual generative AI backend connects in AI studio phase
-    setTimeout(() => {
-      // Use dynamic generative SVG or themed seed illustration
-      const seed = encodeURIComponent(aiPrompt.trim().slice(0, 30));
-      const simulatedUrl = `https://images.unsplash.com/photo-1588681664899-f142ff2dc9b1?w=1200&auto=format&fit=crop&q=80&sig=${seed}`;
-      setAiPreviewUrl(simulatedUrl);
+    try {
+      const res = await fetch('/api/ai/creatives', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: aiPrompt.trim(),
+          aspectRatio,
+          variantCount: 3,
+          creativeType: 'ARTICLE_THUMBNAIL',
+          categorySlug,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to generate AI creative assets');
+      }
+
+      const creative = data.creative;
+      setCreativeId(creative.id);
+      const variants = creative.ai_creative_variants || [];
+      setGeneratedVariants(variants);
+
+      if (variants.length > 0) {
+        setSelectedVariantId(variants[0].id);
+      }
+
+      if (creative.metadata?.sensitive_warning) {
+        setSensitiveWarning(creative.metadata.sensitive_warning);
+      }
+    } catch (err: any) {
+      setGenerationError(err.message || 'An error occurred during image generation.');
+    } finally {
       setIsGenerating(false);
-    }, 1200);
+    }
   }
+
+  // Handle selecting variant
+  async function handleSelectVariant(variantId: string) {
+    setSelectedVariantId(variantId);
+    if (creativeId) {
+      try {
+        await fetch(`/api/ai/creatives/${creativeId}/select`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ variantId }),
+        });
+      } catch (err) {
+        console.error('Failed to register variant selection:', err);
+      }
+    }
+  }
+
+  // Handle Confirming and using AI variant
+  function handleUseSelectedVariant() {
+    const selectedVariant = generatedVariants.find((v) => v.id === selectedVariantId);
+    if (!selectedVariant) return;
+
+    const is_ai_thumbnail = true;
+    const imageUrl =
+      (selectedVariant.generation_metadata as any)?.public_url ||
+      (selectedVariant as any).image_url ||
+      selectedVariant.storage_path;
+    onSelect(imageUrl, undefined, is_ai_thumbnail, aiPrompt);
+    onClose();
+  }
+
+
 
   // Handle Upload
   async function handleExecuteUpload() {
@@ -117,9 +186,11 @@ export function ThumbnailSelectorModal({
     }
   }
 
+  const selectedVariant = generatedVariants.find((v) => v.id === selectedVariantId);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
           <div>
@@ -127,7 +198,9 @@ export function ThumbnailSelectorModal({
               {locale === 'kn' ? 'ಲೇಖನದ ಥಂಬ್‌ನೇಲ್ ಆಯ್ಕೆ' : 'Select Article Thumbnail'}
             </h3>
             <p className="text-xs text-gray-500">
-              {locale === 'kn' ? 'ಮುಖ್ಯ ಚಿತ್ರವನ್ನು ಹೇಗೆ ಆಯ್ಕೆ ಮಾಡಲು ಬಯಸುತ್ತೀರಿ?' : 'How would you like to select the article thumbnail?'}
+              {locale === 'kn'
+                ? 'ಮುಖ್ಯ ಚಿತ್ರವನ್ನು ಹೇಗೆ ಆಯ್ಕೆ ಮಾಡಲು ಬಯಸುತ್ತೀರಿ?'
+                : 'How would you like to select the article thumbnail?'}
             </p>
           </div>
           <button
@@ -187,7 +260,7 @@ export function ThumbnailSelectorModal({
                       1. GENERATE WITH AI
                     </h5>
                     <p className="text-xs text-gray-500">
-                      {locale === 'kn' ? 'AI ಮೂಲಕ ಸೃಜನಾತ್ಮಕ ಚಿತ್ರ ರಚಿಸಿ' : 'Generate conceptual illustration'}
+                      {locale === 'kn' ? 'AI ಮೂಲಕ ಸೃಜನಾತ್ಮಕ ಚಿತ್ರ ರಚಿಸಿ' : 'Generate conceptual visual in studio'}
                     </p>
                   </div>
                 </button>
@@ -241,7 +314,7 @@ export function ThumbnailSelectorModal({
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <h4 className="font-bold text-gray-900 text-base flex items-center gap-2">
                   <span className="w-2.5 h-2.5 bg-primary-600 rounded-full" />
-                  <span>{locale === 'kn' ? 'AI ಥಂಬ್‌ನೇಲ್ ಪೂರ್ವವೀಕ್ಷಣೆ' : 'AI Thumbnail Staging & Preview'}</span>
+                  <span>{locale === 'kn' ? 'AI ಕ್ರಿಯೇಟಿವ್ ಸ್ಟುಡಿಯೋ' : 'AI Thumbnail Studio'}</span>
                 </h4>
                 <button
                   onClick={() => setStep('CHOICE')}
@@ -252,86 +325,206 @@ export function ThumbnailSelectorModal({
               </div>
 
               {/* Sensitive topic override warning */}
-              {isSensitive && (
-                <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
+              {(isSensitive || sensitiveWarning) && (
+                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
                   <strong className="block font-bold mb-1">
-                    {locale === 'kn' ? 'ಎಚ್ಚರಿಕೆ: ಸೂಕ್ಷ್ಮ ವರದಿಗಳಿಗೆ ಕೃತಕ ಚಿತ್ರ ನಿಷಿದ್ಧ' : 'Policy Warning: Fake Realism Prohibited'}
+                    {locale === 'kn' ? 'ಎಚ್ಚರಿಕೆ: ಸೂಕ್ಷ್ಮ ವರದಿಗಳಿಗೆ ಕೃತಕ ಚಿತ್ರ ನಿಷಿದ್ಧ' : 'Policy Notice: Sensitive Category'}
                   </strong>
-                  {locale === 'kn'
-                    ? 'ಅಪರಾಧ ಅಥವಾ ಅಪಘಾತ ವರದಿಗಳಿಗೆ ನೈಜವೆಂದು ಭಾಸವಾಗುವ ಕೃತಕ ಛಾಯಾಚಿತ್ರಗಳನ್ನು ಬಳಸಬಾರದು. ಮುಂದುವರಿಯಲು ದೃಢೀಕರಿಸಿ.'
-                    : 'Do not generate synthetic realistic photos that could be mistaken for real documentary events.'}
-                  <label className="flex items-center gap-2 mt-2 font-medium text-gray-800 cursor-pointer">
+                  <p className="mb-2">
+                    {sensitiveWarning ||
+                      (locale === 'kn'
+                        ? 'ಅಪರಾಧ ಅಥವಾ ಅಪಘಾತ ವರದಿಗಳಿಗೆ ನೈಜವೆಂದು ಭಾಸವಾಗುವ ಕೃತಕ ಛಾಯಾಚಿತ್ರಗಳನ್ನು ಬಳಸಬಾರದು. ಮುಂದುವರಿಯಲು ದೃಢೀಕರಿಸಿ.'
+                        : 'Do not generate synthetic realistic photos that could be mistaken for real documentary events.')}
+                  </p>
+                  <label className="flex items-center gap-2 font-medium text-gray-800 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={sensitiveConfirmed}
                       onChange={(e) => setSensitiveConfirmed(e.target.checked)}
                       className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                     />
-                    <span>{locale === 'kn' ? 'ಇದು ಸಾಂಕೇತಿಕ ಚಿತ್ರಣವೆಂದು ದೃಢೀಕರಿಸುತ್ತೇನೆ' : 'I confirm this is an explicit symbolic illustration'}</span>
+                    <span>{locale === 'kn' ? 'ಇದು ಸಾಂಕೇತಿಕ ಚಿತ್ರಣವೆಂದು ದೃಢೀಕರಿಸುತ್ತೇನೆ' : 'I confirm this is an illustrative conceptual asset'}</span>
                   </label>
                 </div>
               )}
 
-              {/* Prompt input */}
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase">
-                  {locale === 'kn' ? 'ಚಿತ್ರ ರಚನೆ ಪ್ರಾಂಪ್ಟ್ (AI Prompt)' : 'Creative Prompt'}
-                </label>
+              {/* Prompt & Aspect Ratio Controls */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-gray-700 uppercase">
+                    {locale === 'kn' ? 'ಚಿತ್ರ ರಚನೆ ಪ್ರಾಂಪ್ಟ್ (AI Prompt)' : 'Creative Visual Prompt'}
+                  </label>
+                  {/* Aspect Ratio Selector */}
+                  <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg text-xs font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setAspectRatio('16:9')}
+                      className={`px-2.5 py-1 rounded-md transition-colors ${
+                        aspectRatio === '16:9' ? 'bg-white shadow-xs text-primary-700 font-bold' : 'text-gray-600 hover:text-gray-900'
+                      }`}
+                    >
+                      16:9 Landscape
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAspectRatio('1:1')}
+                      className={`px-2.5 py-1 rounded-md transition-colors ${
+                        aspectRatio === '1:1' ? 'bg-white shadow-xs text-primary-700 font-bold' : 'text-gray-600 hover:text-gray-900'
+                      }`}
+                    >
+                      1:1 Square
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAspectRatio('4:5')}
+                      className={`px-2.5 py-1 rounded-md transition-colors ${
+                        aspectRatio === '4:5' ? 'bg-white shadow-xs text-primary-700 font-bold' : 'text-gray-600 hover:text-gray-900'
+                      }`}
+                    >
+                      4:5 Portrait
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAspectRatio('9:16')}
+                      className={`px-2.5 py-1 rounded-md transition-colors ${
+                        aspectRatio === '9:16' ? 'bg-white shadow-xs text-primary-700 font-bold' : 'text-gray-600 hover:text-gray-900'
+                      }`}
+                    >
+                      9:16 Story
+                    </button>
+                  </div>
+                </div>
+
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={aiPrompt}
                     onChange={(e) => setAiPrompt(e.target.value)}
-                    placeholder="Enter creative visual prompt..."
+                    placeholder="Enter visual composition prompt..."
                     className="flex-1 px-3.5 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                   />
                   <button
                     type="button"
-                    onClick={handleGenerateAiPreview}
+                    onClick={handleGenerateAiVariants}
                     disabled={isGenerating || (isSensitive && !sensitiveConfirmed)}
                     className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-2"
                   >
                     {isGenerating ? (
-                      <span>{locale === 'kn' ? 'ರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Generating...'}</span>
+                      <span>{locale === 'kn' ? 'ರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Generating 3 Variants...'}</span>
                     ) : (
-                      <span>{locale === 'kn' ? 'ಪೂರ್ವವೀಕ್ಷಣೆ ರಚಿಸಿ' : 'Generate Preview'}</span>
+                      <span>{locale === 'kn' ? '3 ರೂಪಾಂತರಗಳನ್ನು ರಚಿಸಿ' : 'Generate 3 Variants'}</span>
                     )}
                   </button>
                 </div>
               </div>
 
-              {/* Preview Staging Area */}
-              {aiPreviewUrl && (
-                <div className="mt-4 border-2 border-primary-200 rounded-xl p-4 bg-primary-50/20">
-                  <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-gray-100 shadow-sm mb-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={aiPreviewUrl}
-                      alt="AI Preview"
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase">
-                      AI Preview (Unsaved)
-                    </div>
+              {/* Error Alert */}
+              {generationError && (
+                <div className="p-3 bg-red-50 border border-red-200 text-red-800 text-xs rounded-lg">
+                  {generationError}
+                </div>
+              )}
+
+              {/* Multi-Variant Grid Staging */}
+              {generatedVariants.length > 0 && (
+                <div className="space-y-4 pt-2 border-t border-gray-100">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-800 uppercase tracking-wide">
+                      Select Variant ({generatedVariants.length} generated)
+                    </span>
+                    <label className="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showTextOverlayPreview}
+                        onChange={(e) => setShowTextOverlayPreview(e.target.checked)}
+                        className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                      />
+                      <span>Preview Non-Destructive Text Overlay</span>
+                    </label>
                   </div>
 
-                  {/* Required Action Buttons */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-primary-100">
+                  {/* Variants Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {generatedVariants.map((variant) => {
+                      const isSelected = variant.id === selectedVariantId;
+                      const variantImgUrl =
+                        (variant.generation_metadata as any)?.public_url ||
+                        (variant as any).image_url ||
+                        variant.storage_path;
+                      const variantNum =
+                        variant.variant_number || (variant as any).variant_index || 1;
+
+                      return (
+                        <div
+                          key={variant.id}
+                          onClick={() => handleSelectVariant(variant.id)}
+                          className={`cursor-pointer rounded-xl overflow-hidden border-2 transition-all relative bg-gray-900 group ${
+                            isSelected
+                              ? 'border-primary-600 ring-2 ring-primary-500/30 shadow-md'
+                              : 'border-gray-200 hover:border-gray-400'
+                          }`}
+                        >
+                          <div className="relative aspect-[16/9] w-full overflow-hidden bg-gray-950">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={variantImgUrl}
+                              alt={`Variant ${variantNum}`}
+                              className="w-full h-full object-contain"
+                            />
+
+                            {/* Non-destructive text overlay preview */}
+                            {showTextOverlayPreview && (
+                              <div className="absolute inset-0 p-2.5 flex flex-col justify-between bg-black/30 pointer-events-none">
+                                <span className="self-start px-2 py-0.5 rounded text-[9px] font-bold bg-primary-600 text-white shadow-xs">
+                                  {categorySlug.toUpperCase() || 'NEWS'}
+                                </span>
+                                <div className="bg-black/70 backdrop-blur-xs p-1.5 rounded text-white text-[11px] font-bold leading-snug line-clamp-2">
+                                  {articleHeadline || 'ಮುಖ್ಯ ಲೇಖನದ ಮುಖ್ಯಾಂಶ'}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Badge */}
+                            <div className="absolute top-1.5 right-1.5 bg-black/75 backdrop-blur-xs text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+                              V{variantNum}
+                            </div>
+
+
+                            {isSelected && (
+                              <div className="absolute bottom-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 shadow-sm">
+                                ✓ SELECTED
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="p-2 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-600">
+                            <span>{variant.width} × {variant.height}</span>
+                            <span className="font-semibold text-primary-700">
+                              {isSelected ? 'Ready to Apply' : 'Click to Select'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Actions Footer */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100">
                     <button
                       type="button"
-                      onClick={() => {
-                        const is_ai_thumbnail = true;
-                        onSelect(aiPreviewUrl, undefined, is_ai_thumbnail, aiPrompt);
-                        onClose();
-                      }}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors"
+                      onClick={handleUseSelectedVariant}
+                      disabled={!selectedVariant}
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors shadow-xs flex items-center gap-1.5"
                     >
-                      ✓ USE THIS
+                      <span>✓</span>
+                      <span>USE THIS (SELECTED VARIANT)</span>
                     </button>
+
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={handleGenerateAiPreview}
+                        onClick={handleGenerateAiVariants}
+                        disabled={isGenerating}
                         className="px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-semibold"
                       >
                         GENERATE ANOTHER
@@ -359,6 +552,7 @@ export function ThumbnailSelectorModal({
                       </button>
                     </div>
                   </div>
+
                 </div>
               )}
             </div>

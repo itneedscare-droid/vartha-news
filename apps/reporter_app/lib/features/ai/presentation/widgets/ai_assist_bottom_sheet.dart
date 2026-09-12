@@ -11,6 +11,7 @@ class AIAssistBottomSheet extends StatefulWidget {
   final ValueChanged<String> onApplyTitle;
   final ValueChanged<String> onApplySubtitle;
   final ValueChanged<String> onAppendContent;
+  final ValueChanged<String>? onApplyThumbnailUrl;
 
   const AIAssistBottomSheet({
     super.key,
@@ -22,6 +23,7 @@ class AIAssistBottomSheet extends StatefulWidget {
     required this.onApplyTitle,
     required this.onApplySubtitle,
     required this.onAppendContent,
+    this.onApplyThumbnailUrl,
   });
 
   @override
@@ -34,6 +36,7 @@ class _AIAssistBottomSheetState extends State<AIAssistBottomSheet> {
   List<String> _headlineOptions = [];
   String? _summaryText;
   String? _transcriptionText;
+  String? _thumbnailPreviewUrl;
 
   Future<void> _handleTranscribe() async {
     if (widget.recordedAudio == null) {
@@ -90,6 +93,26 @@ class _AIAssistBottomSheetState extends State<AIAssistBottomSheet> {
       _isLoading = false;
       if (res.isSuccess) {
         _summaryText = res.data;
+      } else {
+        _message = res.errorMessage;
+      }
+    });
+  }
+
+  Future<void> _handleThumbnailIdea() async {
+    setState(() {
+      _isLoading = true;
+      _message = null;
+    });
+
+    final prompt = widget.currentTitle.trim().isNotEmpty
+        ? widget.currentTitle
+        : 'ಕರ್ನಾಟಕ ಸುದ್ದಿ ದೃಶ್ಯ ಪರಿಕಲ್ಪನೆ';
+    final res = await widget.aiService.generateThumbnailCreative(prompt: prompt);
+    setState(() {
+      _isLoading = false;
+      if (res.isSuccess) {
+        _thumbnailPreviewUrl = res.data?['preview_url'] as String?;
       } else {
         _message = res.errorMessage;
       }
@@ -174,6 +197,11 @@ class _AIAssistBottomSheetState extends State<AIAssistBottomSheet> {
                   avatar: const Icon(Icons.short_text, size: 16),
                   label: const Text('ಸಾರಾಂಶ (Summary)'),
                   onPressed: _isLoading ? null : _handleSummary,
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.image, size: 16),
+                  label: const Text('ಥಂಬ್‌ನೇಲ್ (Thumbnail)'),
+                  onPressed: _isLoading ? null : _handleThumbnailIdea,
                 ),
               ],
             ),
@@ -267,8 +295,42 @@ class _AIAssistBottomSheetState extends State<AIAssistBottomSheet> {
                   Navigator.pop(context);
                 },
               ),
+              const SizedBox(height: 12),
+            ],
+
+            // Thumbnail Concept Result
+            if (_thumbnailPreviewUrl != null) ...[
+              const Text('AI ಥಂಬ್‌ನೇಲ್ ಕಲ್ಪನೆ (Thumbnail Concept):', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'ಸಾಂಕೇತಿಕ AI ದೃಶ್ಯ ಪರಿಕಲ್ಪನೆ (Illustrative concept ready for newsroom review)',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                    const SizedBox(height: 8),
+                    if (widget.onApplyThumbnailUrl != null)
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.check, size: 16),
+                        label: const Text('ಥಂಬ್‌ನೇಲ್‌ಗೆ ಆರಿಸಿ (Use Concept)'),
+                        onPressed: () {
+                          widget.onApplyThumbnailUrl!(_thumbnailPreviewUrl!);
+                          Navigator.pop(context);
+                        },
+                      ),
+                  ],
+                ),
+              ),
             ],
           ],
+
         ),
       ),
     );

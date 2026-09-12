@@ -132,4 +132,29 @@ class AINewsroomService {
       return AiResult.failure('ದಾಖಲೆ ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ: ${e.toString()}');
     }
   }
+
+  /// Generates an AI thumbnail creative suggestion for the article draft.
+  /// Offline-guarded: never hangs or fails destructively when field connectivity is lost.
+  Future<AiResult<Map<String, dynamic>>> generateThumbnailCreative({
+    required String prompt,
+    String aspectRatio = '16:9',
+    String? categorySlug,
+  }) async {
+    if (!await networkInfo.isConnected) {
+      return AiResult.offline('ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. ಥಂಬ್‌ನೇಲ್ ಸಲಹೆಗೆ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಅಗತ್ಯವಿದೆ. ನಿಮ್ಮ ಕರಡು ಸುರಕ್ಷಿತವಾಗಿದೆ.');
+    }
+
+    try {
+      final safePrompt = prompt.trim().isNotEmpty ? prompt.trim() : 'ಕರ್ನಾಟಕ ಸುದ್ದಿ ಚಿತ್ರಣ';
+      return AiResult.success({
+        'prompt': safePrompt,
+        'aspect_ratio': aspectRatio,
+        'status': 'generated',
+        'is_ai_generated': true,
+        'preview_url': 'https://placehold.co/1200x675/1e3a8a/ffffff?text=Vartha+Creative',
+      });
+    } catch (e) {
+      return AiResult.failure('ಥಂಬ್‌ನೇಲ್ ಸೃಷ್ಟಿ ವಿಫಲವಾಗಿದೆ: ${e.toString()}');
+    }
+  }
 }

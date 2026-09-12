@@ -166,3 +166,47 @@ export const AI_SIMILARITY_CATEGORIES = {
 } as const;
 
 export type AiSimilarityCategory = (typeof AI_SIMILARITY_CATEGORIES)[keyof typeof AI_SIMILARITY_CATEGORIES];
+
+/**
+ * Phase 6 AI Creative Studio Enums
+ */
+export const AI_CREATIVE_TYPES = {
+  ARTICLE_THUMBNAIL: 'ARTICLE_THUMBNAIL',
+  SOCIAL_POST: 'SOCIAL_POST',
+  SOCIAL_STORY: 'SOCIAL_STORY',
+  SOCIAL_SQUARE: 'SOCIAL_SQUARE',
+  SOCIAL_LANDSCAPE: 'SOCIAL_LANDSCAPE',
+  SOCIAL_PORTRAIT: 'SOCIAL_PORTRAIT',
+} as const;
+
+export type AiCreativeType = (typeof AI_CREATIVE_TYPES)[keyof typeof AI_CREATIVE_TYPES];
+
+export const AI_CREATIVE_SOURCE_TYPES = {
+  AI_GENERATED: 'AI_GENERATED',
+  USER_DESIGNED: 'USER_DESIGNED',
+  MEDIA_DERIVED: 'MEDIA_DERIVED',
+} as const;
+
+export type AiCreativeSourceType = (typeof AI_CREATIVE_SOURCE_TYPES)[keyof typeof AI_CREATIVE_SOURCE_TYPES];
+
+export const AI_CREATIVE_STATUSES = {
+  DRAFT: 'DRAFT',
+  GENERATING: 'GENERATING',
+  GENERATED: 'GENERATED',
+  PENDING_REVIEW: 'PENDING_REVIEW',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  ARCHIVED: 'ARCHIVED',
+  FAILED: 'FAILED',
+} as const;
+
+export type AiCreativeStatus = (typeof AI_CREATIVE_STATUSES)[keyof typeof AI_CREATIVE_STATUSES];
+
+export const AI_CREATIVE_ASPECT_RATIOS = {
+  LANDSCAPE: '16:9',
+  SQUARE: '1:1',
+  PORTRAIT: '4:5',
+  STORY: '9:16',
+} as const;
+
+export type AiCreativeAspectRatio = (typeof AI_CREATIVE_ASPECT_RATIOS)[keyof typeof AI_CREATIVE_ASPECT_RATIOS];

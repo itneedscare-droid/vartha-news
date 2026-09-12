@@ -142,3 +142,43 @@ export interface GenerateEmbeddingInput {
 export interface GenerateEmbeddingOutput {
   embedding: number[]; // 768 dimensions
 }
+
+export interface GenerateCreativeImageInput {
+  prompt: string;
+  negativePrompt?: string;
+  aspectRatio: '16:9' | '1:1' | '4:5' | '9:16';
+  style?: string;
+  variantCount: number;
+  seed?: number;
+  articleId?: string;
+  creativeType: string;
+  sourceType?: string;
+  categorySlug?: string;
+}
+
+export interface GeneratedImageVariant {
+  variantIndex: number;
+  imageBuffer: Buffer;
+  mimeType: string;
+  width: number;
+  height: number;
+  promptUsed: string;
+  negativePromptUsed?: string;
+  modelUsed: string;
+  seed?: number;
+}
+
+export interface GenerateCreativeImageOutput {
+  variants: GeneratedImageVariant[];
+  modelUsed: string;
+  provider: string;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+  metadata?: Record<string, unknown>;
+}
+
+export interface AIImageProvider {
+  readonly name: string;
+  readonly model: string;
+  isAvailable(): boolean;
+  generateImages(input: GenerateCreativeImageInput): Promise<GenerateCreativeImageOutput>;
+}

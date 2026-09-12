@@ -213,3 +213,55 @@ export interface DuplicateMatchResult {
     overlap_reason: string;
   }>;
 }
+
+/**
+ * Phase 6 AI Creative Studio Models
+ */
+export type AiCreative = Database['public']['Tables']['ai_creatives']['Row'];
+export type AiCreativeInsert = Database['public']['Tables']['ai_creatives']['Insert'];
+export type AiCreativeUpdate = Database['public']['Tables']['ai_creatives']['Update'];
+
+export type AiCreativeVariant = Database['public']['Tables']['ai_creative_variants']['Row'];
+export type AiCreativeVariantInsert = Database['public']['Tables']['ai_creative_variants']['Insert'];
+export type AiCreativeVariantUpdate = Database['public']['Tables']['ai_creative_variants']['Update'];
+
+export type AiCreativeTemplate = Database['public']['Tables']['ai_creative_templates']['Row'];
+export type AiCreativeTemplateInsert = Database['public']['Tables']['ai_creative_templates']['Insert'];
+export type AiCreativeTemplateUpdate = Database['public']['Tables']['ai_creative_templates']['Update'];
+
+export interface CreativeTextOverlay {
+  headlineText: string;
+  categoryLabel?: string;
+  brandName?: string;
+  logoUrl?: string;
+  fontFamily?: string;
+  headlineColor?: string;
+  backgroundColor?: string;
+  position?: 'bottom' | 'center' | 'top';
+  opacity?: number;
+}
+
+export interface CreativeProvenance {
+  isAiGenerated: true;
+  provider: string;
+  model: string;
+  promptHash: string;
+  generatedAt: string;
+  generatedBy: string;
+  sourceArticleId?: string;
+  sourceAssetId?: string;
+}
+
+export interface CreativeGenerationRequest {
+  articleId?: string;
+  creativeType: 'ARTICLE_THUMBNAIL' | 'SOCIAL_POST' | 'SOCIAL_STORY' | 'SOCIAL_SQUARE' | 'SOCIAL_LANDSCAPE' | 'SOCIAL_PORTRAIT';
+  templateId?: string;
+  prompt: string;
+  negativePrompt?: string;
+  sourceAssetId?: string;
+  parentCreativeId?: string;
+  variationCount?: number;
+  aspectRatio?: string;
+  idempotencyKey?: string;
+  overlayConfig?: CreativeTextOverlay;
+}
