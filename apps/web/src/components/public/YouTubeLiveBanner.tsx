@@ -81,31 +81,35 @@ export interface LiveNowBarProps {
 }
 
 export function LiveNowBar({ config, locale = 'kn' }: LiveNowBarProps) {
-  if (!config || !config.is_active) {
+  if (!config || !config.is_active || !config.youtube_video_id) {
+    return null;
+  }
+
+  const videoId = config.youtube_video_id.trim();
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
     return null;
   }
 
   const title =
     locale === 'kn'
-      ? config.title_kn || 'ನೇರ ಪ್ರಸಾರ'
-      : config.title_en || 'Live Broadcast';
+      ? config.title_kn?.trim() || 'ನೇರ ಪ್ರಸಾರ'
+      : config.title_en?.trim() || 'Live Broadcast';
 
-  const watchUrl =
-    config.youtube_url ||
-    (config.youtube_video_id
-      ? `https://www.youtube.com/watch?v=${config.youtube_video_id}`
-      : '#');
+  // Strictly canonical, trusted YouTube destination
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const watchText = locale === 'kn' ? 'ವೀಕ್ಷಿಸಿ' : 'Watch Live';
 
   return (
     <div
       id="live-now-bar"
+      data-testid="live-now-bar"
       className="bg-[#161718] text-white border-b border-[#2c2d30] shadow-xs"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 overflow-hidden">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xs bg-[#dc2626] text-white font-bold text-[10px] sm:text-xs uppercase tracking-wider shrink-0 shadow-xs">
             <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-            <span>{locale === 'kn' ? 'ಲೈವ್ ನೌ' : 'LIVE NOW'}</span>
+            <span>LIVE NOW</span>
           </span>
 
           <span className="font-serif-kn font-medium text-white truncate text-xs sm:text-sm">
@@ -117,12 +121,13 @@ export function LiveNowBar({ config, locale = 'kn' }: LiveNowBarProps) {
           href={watchUrl}
           target="_blank"
           rel="noopener noreferrer"
+          data-testid="watch-live-link"
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xs bg-[#dc2626] hover:bg-[#b91c1c] text-white font-bold text-[11px] sm:text-xs shrink-0 transition-colors shadow-xs"
         >
           <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
             <path d="M8 5v14l11-7z" />
           </svg>
-          <span>{locale === 'kn' ? 'ಲೈವ್ ವೀಕ್ಷಿಸಿ' : 'Watch Live'}</span>
+          <span>{watchText}</span>
         </a>
       </div>
     </div>

@@ -47,7 +47,7 @@ void main() {
       when(() => mockNetworkInfo.isConnected).thenAnswer((_) async => false);
 
       final res = await aiService.generateHeadlineSuggestions(
-        title: 'ತುರ್ತು ಸುದ್ದಿ',
+        title: 'ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್',
         content: 'ವಿವರಗಳು ಲಭ್ಯವಿಲ್ಲ',
       );
 

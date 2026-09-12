@@ -137,17 +137,6 @@ export function Header({
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Live TV Pulse */}
-            {liveActive && (
-              <a
-                href="#live-stream"
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs bg-[#dc2626] text-white font-bold text-[10px] uppercase tracking-wider hover:bg-[#b91c1c] transition-colors shadow-xs"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                {t('live_tv')}
-              </a>
-            )}
-
             {/* Language Switcher */}
             <Link
               href={getLanguageToggleUrl()}

@@ -241,18 +241,28 @@ export async function getPublicBreakingNews(): Promise<Array<{ id: string; title
 }
 
 /**
- * Fetches YouTube Live status.
+ * Fetches the authoritative active YouTube Live configuration for public rendering.
+ * Returns null if YouTube Live is inactive or unconfigured.
+ * Strictly exposes only the minimum fields required for public rendering:
+ * id, is_active, youtube_url, youtube_video_id, title_kn, title_en.
+ * Never exposes administrative metadata or internal flags.
  */
-export async function getPublicYouTubeLive(): Promise<YouTubeLiveConfigData | null> {
+export async function getActiveYouTubeLive(): Promise<YouTubeLiveConfigData | null> {
   try {
     const supabase = await createClient();
     const { data } = await supabase
       .from('youtube_live_config')
       .select('id, is_active, youtube_url, youtube_video_id, title_kn, title_en')
+      .eq('is_active', true)
       .maybeSingle();
 
     const liveData = (data as unknown) as YouTubeLiveConfigData | null;
     if (!liveData || !liveData.is_active) {
+      return null;
+    }
+
+    // Require a valid 11-character YouTube video ID
+    if (!liveData.youtube_video_id || !/^[a-zA-Z0-9_-]{11}$/.test(liveData.youtube_video_id.trim())) {
       return null;
     }
 
@@ -261,6 +271,11 @@ export async function getPublicYouTubeLive(): Promise<YouTubeLiveConfigData | nu
     return null;
   }
 }
+
+/**
+ * Backwards-compatible alias for getActiveYouTubeLive.
+ */
+export const getPublicYouTubeLive = getActiveYouTubeLive;
 
 /**
  * Fetches an active advertisement for a placement code.

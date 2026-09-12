@@ -3,7 +3,7 @@ import { getBranding } from '@/lib/branding/config';
 import {
   getPublicCategories,
   getPublicBreakingNews,
-  getPublicYouTubeLive,
+  getActiveYouTubeLive,
   getPublicActiveAd,
 } from '@/lib/public-data';
 import { formatDate } from '@vartha/shared';
@@ -26,7 +26,7 @@ export default async function PublicLayout({
     getBranding(),
     getPublicCategories(),
     getPublicBreakingNews(),
-    getPublicYouTubeLive(),
+    getActiveYouTubeLive(),
     getPublicActiveAd('header_banner'),
   ]);
 

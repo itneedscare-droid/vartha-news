@@ -778,6 +778,7 @@ export interface Database {
           title_en: string | null;
           updated_by: string | null;
           updated_at: string;
+          is_singleton: boolean;
         };
         Insert: {
           id?: string;
@@ -788,6 +789,7 @@ export interface Database {
           title_en?: string | null;
           updated_by?: string | null;
           updated_at?: string;
+          is_singleton?: boolean;
         };
         Update: {
           id?: string;
@@ -798,6 +800,7 @@ export interface Database {
           title_en?: string | null;
           updated_by?: string | null;
           updated_at?: string;
+          is_singleton?: boolean;
         };
         Relationships: [];
       };
