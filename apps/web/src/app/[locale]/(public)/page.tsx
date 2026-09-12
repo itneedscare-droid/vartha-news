@@ -4,11 +4,12 @@ import { getTranslations } from 'next-intl/server';
 import {
   getPublicArticles,
   getPublicActiveAd,
-  getPublicYouTubeLive,
 } from '@/lib/public-data';
 import { ArticleCard } from '@/components/public/ArticleCard';
 import { AdSlot } from '@/components/public/AdSlot';
-import { YouTubeLiveBanner } from '@/components/public/YouTubeLiveBanner';
+import { WeatherWidget } from '@/components/public/WeatherWidget';
+import { MultimediaDesk } from '@/components/public/MultimediaDesk';
+import { CitizenJournalismCTA } from '@/components/public/CitizenJournalismCTA';
 
 export default async function HomePage({
   params,
@@ -17,6 +18,7 @@ export default async function HomePage({
 }) {
   const { locale } = await params;
   const t = await getTranslations('common');
+  const isKn = locale === 'kn';
 
   // Parallel server-side fetch of public news sections
   const [
@@ -26,242 +28,299 @@ export default async function HomePage({
     karnatakaArticles,
     photoArticles,
     videoArticles,
-    headerAd,
     sidebarAd,
-    liveConfig,
   ] = await Promise.all([
     getPublicArticles({ isFeatured: true, limit: 1 }),
-    getPublicArticles({ limit: 6 }),
+    getPublicArticles({ limit: 12 }),
     getPublicArticles({ categorySlug: 'kodagu', limit: 4 }),
-    getPublicArticles({ categorySlug: 'karnataka', limit: 4 }),
-    getPublicArticles({ categorySlug: 'photo-news', limit: 3 }),
-    getPublicArticles({ categorySlug: 'video-news', limit: 3 }),
-    getPublicActiveAd('header_banner'),
+    getPublicArticles({ categorySlug: 'karnataka', limit: 3 }),
+    getPublicArticles({ categorySlug: 'photo-news', limit: 1 }),
+    getPublicArticles({ categorySlug: 'video-news', limit: 1 }),
     getPublicActiveAd('sidebar_top'),
-    getPublicYouTubeLive(),
   ]);
 
   const heroArticle = featuredArticles[0] || latestArticles[0];
-  const secondaryStories = heroArticle
-    ? latestArticles.filter((a) => a.id !== heroArticle.id).slice(0, 3)
+  const subStoryArticles = heroArticle
+    ? latestArticles.filter((a) => a.id !== heroArticle.id).slice(0, 2)
     : [];
-  const trendingStories = latestArticles.slice(3, 8);
+
+  const subStories = subStoryArticles.map((story, idx) => ({
+    ...story,
+    borderAccentColor: idx === 0 ? '#a1000c' : '#1e3a8a',
+  }));
+
+  const trendingStories = latestArticles
+    .filter((a) => a.id !== heroArticle?.id && !subStoryArticles.some((s) => s.id === a.id))
+    .slice(0, 4)
+    .map((story, idx) => ({
+      ...story,
+      rank: idx + 1,
+    }));
+
+  const talukTabs = [
+    { slug: 'kodagu', label: isKn ? 'ಎಲ್ಲಾ ತಾಲೂಕುಗಳು' : 'All Taluks' },
+    { slug: 'madikeri', label: isKn ? 'ಮಡಿಕೇರಿ' : 'Madikeri' },
+    { slug: 'virajpet', label: isKn ? 'ವಿರಾಜಪೇಟೆ' : 'Virajpet' },
+    { slug: 'somwarpet', label: isKn ? 'ಸೋಮವಾರಪೇಟೆ' : 'Somwarpet' },
+    { slug: 'kushalnagar', label: isKn ? 'ಕುಶಾಲನಗರ' : 'Kushalnagar' },
+    { slug: 'ponnampet', label: isKn ? 'ಪೊನ್ನಂಪೇಟೆ' : 'Ponnampet' },
+  ];
 
   const hasAnyArticles = Boolean(heroArticle || latestArticles.length > 0);
 
   return (
     <div className="space-y-10">
-      {/* 1. Header Banner Ad (if active) */}
-      {headerAd && (
-        <AdSlot placement="header_banner" ad={headerAd} locale={locale} />
-      )}
-
-      {/* 2. YouTube Live Banner (if active) */}
-      {liveConfig && (
-        <YouTubeLiveBanner config={liveConfig} locale={locale} embedPlayer />
-      )}
-
       {!hasAnyArticles ? (
-        /* Clean, professional empty state when newsroom has no published articles yet */
-        <div className="text-center py-20 bg-white rounded-2xl border border-gray-100 p-8 shadow-xs">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary-50 text-primary-600 mb-4">
+        /* Editorial empty state */
+        <div className="text-center py-20 bg-white rounded-xs border border-[#e5e2df] p-8 shadow-xs">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#a1000c]/10 text-[#a1000c] mb-4">
             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
             </svg>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            {locale === 'kn' ? 'ವಾರ್ತಾ — ಕೊಡಗಿನ ಧ್ವನಿ' : 'Vartha — The Voice of Kodagu'}
+          <h2 className="font-serif-kn text-2xl font-bold text-[#1a1a1a] mb-2">
+            {isKn ? 'ವಾರ್ತಾ — ಕೊಡಗಿನ ಧ್ವನಿ' : 'Vartha — The Voice of Kodagu'}
           </h2>
-          <p className="text-gray-500 max-w-md mx-auto text-base leading-relaxed mb-6">
-            {locale === 'kn'
+          <p className="font-serif-kn text-[#5c5b59] max-w-md mx-auto text-base leading-relaxed mb-6">
+            {isKn
               ? 'ಇತ್ತೀಚಿನ ಸುದ್ದಿಗಳು ಶೀಘ್ರದಲ್ಲೇ ಪ್ರಕಟವಾಗಲಿವೆ. ಸಂಪಾದಕೀಯ ವಿಭಾಗದಿಂದ ಪರಿಶೀಲಿಸಿದ ಅಧಿಕೃತ ವರದಿಗಳು ಇಲ್ಲಿ ಪ್ರಕಟಗೊಳ್ಳುತ್ತವೆ.'
               : 'Latest news will be published shortly. Verified editorial reports will appear here.'}
           </p>
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gray-100 text-gray-600 text-xs font-semibold">
-            <span>{locale === 'kn' ? 'ಲೈವ್ ಸುದ್ದಿ ವ್ಯವಸ್ಥೆ ಸಿದ್ಧವಾಗಿದೆ' : 'Live News System Ready'}</span>
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xs bg-[#f5f3f1] text-[#1a1a1a] text-xs font-semibold border border-[#e5e2df]">
+            <span>{isKn ? 'ಲೈವ್ ಸುದ್ದಿ ವ್ಯವಸ್ಥೆ ಸಿದ್ಧವಾಗಿದೆ' : 'Live News System Ready'}</span>
           </div>
         </div>
       ) : (
         <>
-          {/* 3. Hero & Secondary Stories Section */}
-          <section aria-label={t('top_stories')}>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Main Hero Story */}
+          {/* 3. Hero & Trending Rail 12-Column Grid */}
+          <section aria-label={t('top_stories')} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Left Column (8 cols): Dominant Lead Story + 2 Sub-Stories */}
+            <div className="lg:col-span-8 flex flex-col gap-4">
               {heroArticle && (
-                <div className="lg:col-span-8">
-                  <ArticleCard article={heroArticle} variant="hero" locale={locale} />
-                </div>
+                <ArticleCard article={heroArticle} variant="hero" locale={locale} />
               )}
 
-              {/* Secondary Lead Stories Column */}
-              <div className="lg:col-span-4 flex flex-col justify-between space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b-2 border-primary-500">
-                  <h3 className="text-base font-bold text-gray-900 uppercase tracking-wide">
-                    {t('top_stories')}
-                  </h3>
-                  <span className="text-xs font-medium text-primary-600">
-                    {t('latest_news')}
-                  </span>
-                </div>
-
-                <div className="space-y-4 flex-1">
-                  {secondaryStories.map((article) => (
+              {/* Sub-Stories Split Grid (2-columns) */}
+              {subStories.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {subStories.map((story) => (
                     <ArticleCard
-                      key={article.id}
-                      article={article}
-                      variant="horizontal"
+                      key={story.id}
+                      article={story}
+                      variant="lead"
                       locale={locale}
                     />
                   ))}
                 </div>
-              </div>
-            </div>
-          </section>
-
-          {/* 4. Kodagu Regional Focus Section ("ಕೊಡಗು ವಿಶೇಷ") */}
-          <section className="bg-white rounded-2xl p-6 sm:p-8 border border-gray-100 shadow-sm">
-            <div className="flex items-center justify-between pb-4 mb-6 border-b border-gray-100">
-              <div className="flex items-center gap-3">
-                <span className="w-2.5 h-6 bg-accent-500 rounded-sm inline-block" />
-                <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
-                  {t('kodagu_special')}
-                </h2>
-              </div>
-              <Link
-                href={locale === 'en' ? '/en/category/kodagu' : '/category/kodagu'}
-                className="text-xs sm:text-sm font-semibold text-primary-600 hover:text-primary-800 flex items-center gap-1"
-              >
-                <span>{t('view_all')}</span>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-            </div>
-
-            {/* Taluk Quick Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6 scrollbar-none text-xs">
-              {[
-                { slug: 'madikeri', label: locale === 'kn' ? 'ಮಡಿಕೇರಿ' : 'Madikeri' },
-                { slug: 'virajpet', label: locale === 'kn' ? 'ವಿರಾಜಪೇಟೆ' : 'Virajpet' },
-                { slug: 'somwarpet', label: locale === 'kn' ? 'ಸೋಮವಾರಪೇಟೆ' : 'Somwarpet' },
-                { slug: 'kushalnagar', label: locale === 'kn' ? 'ಕುಶಾಲನಗರ' : 'Kushalnagar' },
-                { slug: 'ponnampet', label: locale === 'kn' ? 'ಪೊನ್ನಂಪೇಟೆ' : 'Ponnampet' },
-              ].map((taluk) => (
-                <Link
-                  key={taluk.slug}
-                  href={locale === 'en' ? `/en/category/${taluk.slug}` : `/category/${taluk.slug}`}
-                  className="px-3 py-1 rounded-full bg-gray-100 hover:bg-primary-50 hover:text-primary-700 font-medium text-gray-700 transition-colors whitespace-nowrap"
-                >
-                  {taluk.label}
-                </Link>
-              ))}
-            </div>
-
-            {/* Kodagu Stories Grid */}
-            {kodaguArticles.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {kodaguArticles.map((article) => (
-                  <ArticleCard key={article.id} article={article} variant="grid" locale={locale} />
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-gray-500 italic py-4">
-                {locale === 'kn'
-                  ? 'ಕೊಡಗು ವಿಭಾಗದ ವಿಶೇಷ ವರದಿಗಳು ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿವೆ.'
-                  : 'Kodagu special reports will appear here.'}
-              </p>
-            )}
-          </section>
-
-          {/* 5. Two-Column News Beats Section (Karnataka News + Sidebar) */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* Left Column: Karnataka & General News (8 cols) */}
-            <div className="lg:col-span-8 space-y-8">
-              <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-                <div className="flex items-center justify-between pb-3 mb-5 border-b border-gray-100">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-2 h-5 bg-primary-600 rounded-xs inline-block" />
-                    <h3 className="text-xl font-bold text-gray-900">
-                      {t('karnataka_news')}
-                    </h3>
-                  </div>
-                  <Link
-                    href={locale === 'en' ? '/en/category/karnataka' : '/category/karnataka'}
-                    className="text-xs font-semibold text-primary-600 hover:underline"
-                  >
-                    {t('view_all')}
-                  </Link>
-                </div>
-
-                {karnatakaArticles.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                    {karnatakaArticles.map((article) => (
-                      <ArticleCard
-                        key={article.id}
-                        article={article}
-                        variant="lead"
-                        locale={locale}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500 italic py-2">
-                    {locale === 'kn' ? 'ವರದಿಗಳು ಲಭ್ಯವಿಲ್ಲ' : 'No articles available'}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Right Column: Sidebar (Trending & Ads) (4 cols) */}
-            <div className="lg:col-span-4 space-y-6">
-              {sidebarAd && (
-                <AdSlot placement="sidebar_top" ad={sidebarAd} locale={locale} />
               )}
+            </div>
 
-              {/* Trending Stories */}
-              <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
-                <div className="flex items-center gap-2 pb-3 mb-4 border-b border-gray-100">
-                  <span className="w-2 h-5 bg-accent-500 rounded-xs inline-block" />
-                  <h3 className="text-lg font-bold text-gray-900">
-                    {t('trending')}
-                  </h3>
+            {/* Right Column (4 cols): Trending Wire + Ad Slot + Weather */}
+            <aside className="lg:col-span-4 flex flex-col gap-4">
+              {/* Trending Wire Module */}
+              <div className="bg-white p-4 sm:p-5 rounded-xs shadow-xs border border-[#e5e2df]">
+                <div className="flex items-center justify-between pb-2 border-b-2 border-[#a1000c]">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#c81e1e] animate-pulse" />
+                    <h2 className="font-serif-kn text-[19px] sm:text-[20px] font-bold text-[#1a1a1a] tracking-tight">
+                      {isKn ? 'ತಾಜಾ & ಟ್ರೆಂಡಿಂಗ್ ಸುದ್ದಿ' : 'Trending Wire'}
+                    </h2>
+                  </div>
+                  <span className="text-[10px] text-[#5c5b59] font-sans font-bold tracking-widest uppercase">
+                    LATEST WIRE
+                  </span>
                 </div>
 
-                <div className="space-y-1">
-                  {trendingStories.map((article, idx) => (
-                    <div key={article.id} className="flex items-start gap-3 py-2 border-b border-gray-50 last:border-0">
-                      <span className="text-lg font-black text-primary-400 w-5 flex-shrink-0">
-                        {idx + 1}
-                      </span>
-                      <ArticleCard
-                        article={article}
-                        variant="compact"
-                        locale={locale}
-                      />
-                    </div>
+                {/* Trending Wire Ranked List */}
+                <div className="divide-y divide-[#e5e2df]">
+                  {trendingStories.map((item) => (
+                    <ArticleCard
+                      key={item.id}
+                      article={item}
+                      variant="compact"
+                      locale={locale}
+                    />
                   ))}
                 </div>
+
+                {/* Bottom Live Updates Pill */}
+                <div className="mt-3 pt-2.5 border-t border-[#e5e2df] flex items-center justify-between text-[11px]">
+                  <span className="text-[#5c5b59] flex items-center gap-1.5 font-medium">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#dc2626] opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-[#dc2626]" />
+                    </span>
+                    <span>{isKn ? 'ಲೈವ್ ನ್ಯೂಸ್‌ಫೀಡ್ ಆಟೋ-ಅಪ್‌ಡೇಟ್' : 'Live Auto-Updating Wire'}</span>
+                  </span>
+                  <Link
+                    href={locale === 'en' ? '/en/category/kodagu' : '/category/kodagu'}
+                    className="text-[#a1000c] hover:underline font-bold flex items-center gap-0.5"
+                  >
+                    <span>{isKn ? 'ಎಲ್ಲಾ ತಾಜಾ ಸುದ್ದಿ' : 'All Wire News'}</span>
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                  </Link>
+                </div>
               </div>
+
+              {/* Sidebar Ad Slot (300x250) */}
+              {sidebarAd ? (
+                <AdSlot placement="sidebar_top" ad={sidebarAd} locale={locale} />
+              ) : (
+                /* Stitch Editorial Fallback Ad Block */
+                <div className="w-full bg-[#f5f3f1] rounded-xs p-4 flex flex-col items-center justify-between text-center min-h-[290px] border border-[#e5e2df] shadow-xs">
+                  <div className="w-full flex items-center justify-between text-[10px] text-[#5c5b59] uppercase tracking-widest">
+                    <span>{isKn ? 'ಜಾಹೀರಾತು • ADVERTISEMENT' : 'ADVERTISEMENT'}</span>
+                    <svg className="w-3.5 h-3.5 text-[#5c5b59]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+
+                  <div className="w-full bg-white p-4 rounded-xs my-2 flex flex-col items-center border border-[#e5e2df] shadow-xs">
+                    <div className="w-12 h-12 rounded-full bg-[#94231d]/10 flex items-center justify-center text-[#94231d] mb-2">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3" />
+                      </svg>
+                    </div>
+                    <span className="text-[10px] font-bold text-[#5c5b59] uppercase tracking-wider">
+                      {isKn ? 'ಕೊಡಗು ಕಾಫಿ ಬೆಳೆಗಾರರ ಸಂಘ' : 'Kodagu Coffee Growers'}
+                    </span>
+                    <h4 className="font-serif-kn text-[16px] text-[#1a1a1a] font-bold mt-1 leading-snug">
+                      {isKn ? 'ಪ್ರಾಕೃತಿಕ ಶುದ್ಧ ಕೊಡಗು ಅರೇಬಿಕಾ ಕಾಫಿ' : 'Pure Estate Arabica Coffee From Kodagu'}
+                    </h4>
+                    <p className="font-serif-kn text-[12px] leading-relaxed text-[#5c5b59] mt-1">
+                      {isKn
+                        ? 'ತೋಟಗಳಿಂದ ನೇರವಾಗಿ ನಿಮ್ಮ ಮನೆಗೆ ತಾಜಾ ಪರಿಮಳದ ಅಸಲಿ ಕಾಫಿ ಪುಡಿ ಲಭ್ಯ.'
+                        : 'Fresh estate-roasted premium coffee delivered direct to your door.'}
+                    </p>
+                    <a
+                      href="tel:08272228899"
+                      className="mt-3 px-4 py-1.5 bg-[#94231d] text-white text-[11px] font-bold rounded-xs uppercase tracking-wider hover:bg-[#a1000c] active:scale-[0.98] transition-all shadow-xs"
+                    >
+                      {isKn ? 'ಆರ್ಡರ್ ಮಾಡಲು ಕರೆ ಮಾಡಿ' : 'Order Now'}
+                    </a>
+                  </div>
+
+                  <span className="text-[10px] text-[#8c8784] font-medium">
+                    {isKn ? 'ಸ್ಥಳೀಯ ರೈತರು & ಉದ್ಯಮಗಳಿಗೆ ಪ್ರೋತ್ಸಾಹ' : 'Supporting Local Growers & News'}
+                  </span>
+                </div>
+              )}
+
+              {/* Kodagu Weather Widget */}
+              <WeatherWidget locale={locale} />
+            </aside>
+          </section>
+
+          {/* 4. Kodagu Regional Focus & Local Taluks Section */}
+          <section id="kodagu-section" className="w-full pb-2 sm:pb-4" aria-label={t('kodagu_special')}>
+            <div className="bg-white p-4 sm:p-6 rounded-xs shadow-xs border border-[#e5e2df]">
+              {/* Section Header with Taluk Filter Tabs */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b-2 border-[#1a1a1a]">
+                <div className="flex items-center gap-3">
+                  <div className="w-2.5 h-7 bg-[#a1000c] rounded-xs shrink-0" />
+                  <div>
+                    <h2 className="font-serif-kn text-[22px] sm:text-[24px] text-[#1a1a1a] font-bold tracking-tight leading-none">
+                      {isKn ? 'ಕೊಡಗು ವಿಶೇಷ ವರದಿಗಳು' : 'Kodagu Regional Focus'}
+                    </h2>
+                    <span className="text-[10px] sm:text-[11px] text-[#5c5b59] font-medium block mt-1 uppercase tracking-wider">
+                      KODAGU DISTRICT REGIONAL FOCUS &amp; LOCAL TALUK NETWORK
+                    </span>
+                  </div>
+                </div>
+
+                {/* Taluk Filter Tabs */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+                  {talukTabs.map((tab) => {
+                    const href = locale === 'en' ? `/en/category/${tab.slug}` : `/category/${tab.slug}`;
+                    return (
+                      <Link
+                        key={tab.slug}
+                        href={href}
+                        className="px-3 py-1.5 rounded-xs text-[11px] font-bold transition-all shrink-0 bg-[#f5f3f1] hover:bg-[#ebe8e5] text-[#1a1a1a] border border-[#e5e2df]"
+                      >
+                        {tab.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 4-Column Local News Grid */}
+              {kodaguArticles.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-6">
+                  {kodaguArticles.map((article) => (
+                    <ArticleCard key={article.id} article={article} variant="grid" locale={locale} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm font-serif-kn text-[#5c5b59] italic py-6 text-center">
+                  {isKn
+                    ? 'ಕೊಡಗು ವಿಭಾಗದ ವಿಶೇಷ ವರದಿಗಳು ಶೀಘ್ರದಲ್ಲೇ ಬರಲಿವೆ.'
+                    : 'Kodagu special reports will appear here.'}
+                </p>
+              )}
             </div>
           </section>
 
-          {/* 6. Multimedia Section: Photo News & Video News */}
-          {(photoArticles.length > 0 || videoArticles.length > 0) && (
-            <section className="bg-gray-900 text-white rounded-2xl p-6 sm:p-8 shadow-md">
-              <div className="flex items-center gap-2.5 mb-6">
-                <span className="w-2 h-6 bg-accent-500 rounded-xs inline-block" />
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                  ಚಿತ್ರ & ವೀಡಿಯೊ ಸುದ್ದಿ / Multimedia
-                </h2>
+          {/* 5. Multimedia Desk (Dark Section) */}
+          <MultimediaDesk
+            videoArticle={videoArticles[0]}
+            photoArticle={photoArticles[0]}
+            locale={locale}
+          />
+
+          {/* 6. Karnataka & National Developments (3-Column Grid) */}
+          <section id="state-national-section" className="w-full pb-2 sm:pb-4" aria-label={t('karnataka_news')}>
+            <div className="bg-white p-4 sm:p-6 rounded-xs shadow-xs border border-[#e5e2df]">
+              {/* Section Header */}
+              <div className="flex items-center justify-between pb-4 border-b-2 border-[#a1000c] mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-2.5 h-7 bg-[#a1000c] rounded-xs shrink-0" />
+                  <div>
+                    <h2 className="font-serif-kn text-[22px] sm:text-[24px] text-[#1a1a1a] font-bold tracking-tight leading-none">
+                      {isKn ? 'ಕರ್ನಾಟಕ & ರಾಷ್ಟ್ರ' : 'Karnataka & National Developments'}
+                    </h2>
+                    <span className="text-[10px] sm:text-[11px] text-[#5c5b59] font-medium block mt-1 uppercase tracking-wider">
+                      STATE POLICY, INFRASTRUCTURE &amp; NATIONAL DEVELOPMENTS
+                    </span>
+                  </div>
+                </div>
+
+                <Link
+                  href={locale === 'en' ? '/en/category/karnataka' : '/category/karnataka'}
+                  className="text-[11px] text-[#a1000c] hover:underline font-bold uppercase tracking-wider flex items-center gap-1"
+                >
+                  <span>{isKn ? 'ರಾಜ್ಯದ ಎಲ್ಲಾ ಸುದ್ದಿಗಳು' : 'All State News'}</span>
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                  </svg>
+                </Link>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {[...photoArticles, ...videoArticles].slice(0, 3).map((article) => (
-                  <ArticleCard key={article.id} article={article} variant="grid" locale={locale} />
-                ))}
-              </div>
-            </section>
-          )}
+              {/* 3-Column Clean Card Grid */}
+              {karnatakaArticles.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+                  {karnatakaArticles.map((article) => (
+                    <ArticleCard
+                      key={article.id}
+                      article={article}
+                      variant="grid"
+                      locale={locale}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm font-serif-kn text-[#5c5b59] italic py-4 text-center">
+                  {isKn ? 'ವರದಿಗಳು ಶೀಘ್ರದಲ್ಲೇ ಲಭ್ಯವಾಗಲಿವೆ' : 'Articles will appear here shortly.'}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* 7. Citizen Journalism Callout Section */}
+          <CitizenJournalismCTA locale={locale} />
         </>
       )}
     </div>

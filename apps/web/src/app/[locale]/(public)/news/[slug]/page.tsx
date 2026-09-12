@@ -112,15 +112,19 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
     : 'ವಾರ್ತಾ ಬ್ಯೂರೋ';
 
   const publishedDateFormatted = article.published_at
-    ? formatDate(article.published_at, locale, { formatStyle: 'long', includeTime: true })
+    ? formatDate(article.published_at, locale, {
+        formatStyle: 'long',
+        includeTime: true,
+        useKannadaNumerals: false,
+      })
     : '';
 
   const timeAgo = article.published_at
-    ? formatTimeAgo(article.published_at, locale)
+    ? formatTimeAgo(article.published_at, locale, { useKannadaNumerals: false })
     : '';
 
   return (
-    <article className="max-w-4xl mx-auto py-4">
+    <article className="max-w-4xl mx-auto my-4 bg-white p-5 sm:p-8 md:p-10 rounded-xs shadow-xs border border-[#e5e2df]">
       {/* 1. SEO Structured Data JSON-LD */}
       <NewsArticleJsonLd
         url={articleCanonicalUrl}
@@ -137,57 +141,76 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         locale={locale}
       />
 
-      {/* 2. Category Breadcrumb */}
-      {categoryName && categoryUrl && (
-        <nav className="flex items-center gap-2 text-xs font-semibold text-gray-500 mb-4" aria-label="Breadcrumb">
-          <Link href={locale === 'en' ? '/en' : '/'} className="hover:text-primary-600">
-            {locale === 'kn' ? 'ಮುಖಪುಟ' : 'Home'}
-          </Link>
-          <span>/</span>
-          <Link href={categoryUrl} className="text-primary-700 hover:text-primary-900 uppercase tracking-wide">
-            {categoryName}
-          </Link>
-          {article.location_name && (
-            <>
-              <span>/</span>
-              <span className="text-gray-400 font-normal">{article.location_name}</span>
-            </>
+      {/* 2. Category Breadcrumb & Eyebrow */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#e5e2df]">
+        {categoryName && categoryUrl && (
+          <nav className="flex items-center gap-2 text-xs font-semibold text-[#5c5b59]" aria-label="Breadcrumb">
+            <Link href={locale === 'en' ? '/en' : '/'} className="hover:text-[#a1000c] transition-colors">
+              {locale === 'kn' ? 'ಮುಖಪುಟ' : 'Home'}
+            </Link>
+            <span>/</span>
+            <Link href={categoryUrl} className="text-[#a1000c] hover:underline uppercase tracking-wide font-bold">
+              {categoryName}
+            </Link>
+            {article.location_name && (
+              <>
+                <span>/</span>
+                <span className="text-[#5c5b59] font-normal">{article.location_name}</span>
+              </>
+            )}
+          </nav>
+        )}
+
+        <div className="flex items-center gap-2">
+          {article.is_breaking && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xs bg-[#dc2626] text-white text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+              {locale === 'kn' ? 'ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್' : 'BREAKING NEWS'}
+            </span>
           )}
-        </nav>
-      )}
+          <span className="px-2.5 py-0.5 rounded-xs bg-[#a1000c] text-white text-[10px] sm:text-[11px] font-bold uppercase tracking-wider">
+            {categoryName || (locale === 'kn' ? 'ವಿಶೇಷ ವರದಿ' : 'SPECIAL REPORT')}
+          </span>
+        </div>
+      </div>
 
       {/* 3. Article Title & Subtitle */}
       <header className="mb-6">
-        <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-gray-950 tracking-tight leading-tight mb-4 font-sans">
+        <h1 className="font-serif-kn text-2xl sm:text-4xl md:text-[42px] font-bold text-[#1a1a1a] tracking-tight leading-[1.28] mb-3">
           {article.title}
         </h1>
 
         {article.subtitle && (
-          <p className="text-lg sm:text-xl text-gray-600 font-medium leading-relaxed mb-4">
+          <p className="font-serif-kn text-base sm:text-lg text-[#5c5b59] font-medium leading-relaxed mb-4">
             {article.subtitle}
           </p>
         )}
 
-        {/* 4. Author Byline & Timestamps */}
-        <div className="flex flex-wrap items-center justify-between gap-4 py-3.5 border-y border-gray-100 text-sm text-gray-600">
+        {/* 4. Author Byline & Timestamps (Western Numerals Strictly Enforced) */}
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3.5 border-y border-[#e5e2df] text-xs sm:text-sm text-[#5c5b59]">
           <div className="flex items-center gap-3">
             {article.author?.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={article.author.avatar_url}
                 alt={authorName}
-                className="w-10 h-10 rounded-full object-cover border border-gray-200"
+                className="w-10 h-10 rounded-full object-cover border border-[#e5e2df]"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center text-sm">
+              <div className="w-10 h-10 rounded-full bg-[#a1000c]/10 text-[#a1000c] font-bold flex items-center justify-center text-sm border border-[#a1000c]/20">
                 {authorName.charAt(0)}
               </div>
             )}
             <div>
-              <div className="font-bold text-gray-900">{authorName}</div>
-              <div className="text-xs text-gray-500 flex items-center gap-2">
+              <div className="font-bold text-[#1a1a1a] text-sm sm:text-base">{authorName}</div>
+              <div className="text-[11px] sm:text-xs text-[#5c5b59] flex flex-wrap items-center gap-2 mt-0.5">
                 <span>{publishedDateFormatted}</span>
-                {timeAgo && <span>({timeAgo})</span>}
+                {timeAgo && (
+                  <>
+                    <span>•</span>
+                    <span className="text-[#a1000c] font-semibold">{timeAgo}</span>
+                  </>
+                )}
                 {article.read_time_minutes && (
                   <>
                     <span>•</span>
@@ -205,15 +228,15 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
 
       {/* 5. Bilingual Toggle Banner (if translation available) */}
       {article.has_translation && (
-        <div className="my-4 p-3.5 bg-primary-50 border border-primary-200 rounded-lg flex items-center justify-between text-sm">
-          <span className="text-primary-900 font-medium">
+        <div className="my-4 p-3.5 bg-[#f5f3f1] border border-[#e5e2df] rounded-xs flex items-center justify-between text-xs sm:text-sm">
+          <span className="text-[#1a1a1a] font-medium font-serif-kn">
             {locale === 'kn'
               ? 'ಈ ಲೇಖನವು ಇಂಗ್ಲಿಷ್ ಭಾಷೆಯಲ್ಲೂ ಲಭ್ಯವಿದೆ.'
               : 'This article is also available in Kannada.'}
           </span>
           <Link
             href={locale === 'kn' ? `/en/news/${slug}` : `/news/${slug}`}
-            className="px-3 py-1 bg-primary-600 text-white rounded text-xs font-semibold hover:bg-primary-700 transition-colors"
+            className="px-3 py-1 bg-[#a1000c] text-white rounded-xs text-xs font-semibold hover:bg-[#c81e1e] transition-colors shadow-xs"
           >
             {locale === 'kn' ? 'Read in English' : 'ಕನ್ನಡದಲ್ಲಿ ಓದಿ'}
           </Link>
@@ -223,7 +246,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
       {/* 6. Lead Media (Hero Image) */}
       {article.thumbnail_url && (
         <figure className="my-6">
-          <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-2xl overflow-hidden bg-gray-100 shadow-sm">
+          <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-xs overflow-hidden bg-[#ebe8e5] border border-[#e5e2df] shadow-xs">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={article.thumbnail_url}
@@ -233,32 +256,39 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
             />
           </div>
           {article.source && (
-            <figcaption className="mt-2 text-right text-xs text-gray-400">
-              ಚಿತ್ರ ಕೃಪೆ: {article.source}
+            <figcaption className="mt-2 text-right text-xs text-[#5c5b59] italic">
+              {locale === 'kn' ? 'ಚಿತ್ರ ಕೃಪೆ' : 'Photo Credit'}: {article.source}
             </figcaption>
           )}
         </figure>
       )}
 
-      {/* 7. Article Body Content */}
-      <div className="prose prose-lg max-w-none my-8">
+      {/* 7. Lead Paragraph Callout (if excerpt exists) */}
+      {article.excerpt && (
+        <div className="border-l-4 border-[#a1000c] pl-4 py-2.5 text-[16px] sm:text-[17px] font-serif-kn font-medium bg-[#f5f3f1] rounded-r-xs my-6 text-[#1a1a1a] leading-relaxed">
+          {article.excerpt}
+        </div>
+      )}
+
+      {/* 8. Article Body Content */}
+      <div className="prose prose-lg max-w-none my-8 font-serif-kn text-[#1a1a1a] leading-[1.85]">
         <TiptapContentRenderer
           content={article.content}
           plainTextFallback={article.content_plain || article.excerpt || ''}
         />
       </div>
 
-      {/* 8. In-Feed Ad Slot (if active) */}
+      {/* 9. In-Feed Ad Slot (if active) */}
       {inlineAd && (
         <AdSlot placement="in_feed" ad={inlineAd} locale={locale} className="my-8" />
       )}
 
-      {/* 9. Bottom Share & Return Action */}
-      <div className="pt-6 pb-8 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+      {/* 10. Bottom Share & Return Action */}
+      <div className="pt-6 pb-6 border-t border-[#e5e2df] flex flex-col sm:flex-row items-center justify-between gap-4">
         <SocialShareButtons url={articleCanonicalUrl} title={article.title} />
         <Link
           href={categoryUrl || (locale === 'en' ? '/en' : '/')}
-          className="text-sm font-semibold text-primary-600 hover:text-primary-800 flex items-center gap-1"
+          className="text-xs sm:text-sm font-bold text-[#a1000c] hover:underline flex items-center gap-1"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
@@ -267,17 +297,17 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         </Link>
       </div>
 
-      {/* 10. Related Articles Section */}
+      {/* 11. Related Articles Section */}
       {relatedArticles.length > 0 && (
-        <section className="mt-12 pt-8 border-t-2 border-gray-100" aria-label="Related News">
-          <div className="flex items-center gap-2 mb-6">
-            <span className="w-2 h-5 bg-accent-500 rounded-xs inline-block" />
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
-              {locale === 'kn' ? 'ಸಂಬಂಧಿತ ಸುದ್ದಿಗಳು' : 'Related News'}
+        <section className="mt-8 pt-6 border-t-2 border-[#1a1a1a]" aria-label="Related News">
+          <div className="flex items-center gap-2.5 mb-6">
+            <span className="w-2.5 h-6 bg-[#a1000c] rounded-xs inline-block" />
+            <h2 className="font-serif-kn text-xl sm:text-2xl font-bold text-[#1a1a1a] tracking-tight">
+              {locale === 'kn' ? 'ಸಂಬಂಧಿತ ವರದಿಗಳು' : 'Related Stories'}
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
             {relatedArticles.slice(0, 3).map((item) => (
               <ArticleCard key={item.id} article={item} variant="grid" locale={locale} />
             ))}

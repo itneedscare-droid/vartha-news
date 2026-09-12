@@ -36,12 +36,15 @@ export default async function SearchPage({ params, searchParams }: SearchPagePro
   const results = query ? await searchPublicArticles(query, { limit: 24 }) : [];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 py-4">
+    <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8 py-2">
       {/* Search Bar Header */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-gray-100 shadow-xs">
-        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 mb-4">
-          {locale === 'kn' ? 'ಸುದ್ದಿ ಹುಡುಕಿ' : 'Search News'}
-        </h1>
+      <div className="bg-white rounded-xs p-5 sm:p-8 border border-[#e5e2df] shadow-xs">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-2.5 h-7 bg-[#a1000c] rounded-xs shrink-0" />
+          <h1 className="font-serif-kn text-2xl sm:text-3xl font-bold text-[#1a1a1a]">
+            {locale === 'kn' ? 'ಸುದ್ದಿ ಹುಡುಕಿ' : 'Search News'}
+          </h1>
+        </div>
 
         <form action={locale === 'en' ? '/en/search' : '/search'} method="GET" className="relative">
           <input
@@ -49,11 +52,11 @@ export default async function SearchPage({ params, searchParams }: SearchPagePro
             name="q"
             defaultValue={query}
             placeholder={locale === 'kn' ? 'ಸುದ್ದಿ, ವಿಷಯ ಅಥವಾ ಸ್ಥಳದ ಹೆಸರು ನಮೂದಿಸಿ...' : 'Enter keywords, topic, or location...'}
-            className="w-full px-5 py-3.5 pl-12 pr-28 text-base border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 text-gray-900"
+            className="w-full px-5 py-3.5 pl-12 pr-28 text-sm sm:text-base border border-[#e5e2df] rounded-xs focus:outline-none focus:ring-2 focus:ring-[#a1000c] focus:border-transparent bg-[#f5f3f1] text-[#1a1a1a]"
             autoFocus
           />
           <svg
-            className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="w-5 h-5 text-[#5c5b59] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -62,7 +65,7 @@ export default async function SearchPage({ params, searchParams }: SearchPagePro
           </svg>
           <button
             type="submit"
-            className="absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2 bg-primary-600 text-white rounded-lg text-sm font-semibold hover:bg-primary-700 transition-colors shadow-xs"
+            className="absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2 bg-[#a1000c] text-white rounded-xs text-xs font-bold uppercase tracking-wider hover:bg-[#c81e1e] transition-colors shadow-xs"
           >
             {locale === 'kn' ? 'ಹುಡುಕಿ' : 'Search'}
           </button>
@@ -72,33 +75,33 @@ export default async function SearchPage({ params, searchParams }: SearchPagePro
       {/* Results Section */}
       {query && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-gray-200 text-sm text-gray-600">
+          <div className="flex items-center justify-between pb-2 border-b border-[#e5e2df] text-xs sm:text-sm text-[#5c5b59]">
             <span>
               {locale === 'kn' ? 'ಹುಡುಕಾಟದ ಫಲಿತಾಂಶಗಳು:' : 'Search results for:'}{' '}
-              <strong className="text-gray-900">&quot;{query}&quot;</strong>
+              <strong className="text-[#1a1a1a] font-bold">&quot;{query}&quot;</strong>
             </span>
-            <span className="font-medium text-xs bg-gray-100 px-2.5 py-1 rounded-full text-gray-700">
+            <span className="font-bold text-xs bg-[#f5f3f1] border border-[#e5e2df] px-2.5 py-1 rounded-xs text-[#a1000c]">
               {results.length} {locale === 'kn' ? 'ವರದಿಗಳು' : 'articles'}
             </span>
           </div>
 
           {results.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
               {results.map((article) => (
                 <ArticleCard key={article.id} article={article} variant="lead" locale={locale} />
               ))}
             </div>
           ) : (
-            <div className="bg-white rounded-2xl p-12 text-center border border-gray-100 shadow-xs">
-              <div className="w-12 h-12 mx-auto rounded-full bg-gray-100 text-gray-400 flex items-center justify-center mb-3">
+            <div className="bg-white rounded-xs p-12 text-center border border-[#e5e2df] shadow-xs">
+              <div className="w-12 h-12 mx-auto rounded-full bg-[#a1000c]/10 text-[#a1000c] flex items-center justify-center mb-3">
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </div>
-              <h3 className="text-lg font-bold text-gray-800 mb-1">
+              <h3 className="font-serif-kn text-lg font-bold text-[#1a1a1a] mb-1">
                 {locale === 'kn' ? 'ಯಾವುದೇ ಫಲಿತಾಂಶಗಳು ಕಂಡುಬಂದಿಲ್ಲ' : 'No articles matched your search'}
               </h3>
-              <p className="text-sm text-gray-500">
+              <p className="font-serif-kn text-sm text-[#5c5b59]">
                 {locale === 'kn'
                   ? 'ದಯವಿಟ್ಟು ಬೇರೆ ಪದಗಳನ್ನು ಬಳಸಿ ಅಥವಾ ಕಾಗುಣಿತವನ್ನು ಪರೀಕ್ಷಿಸಿ ಮತ್ತೊಮ್ಮೆ ಪ್ರಯತ್ನಿಸಿ.'
                   : 'Please check the spelling or try searching with different keywords.'}

@@ -34,22 +34,22 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
   ];
 
   return (
-    <footer className="bg-gray-950 text-gray-400 text-sm border-t-4 border-primary-500 mt-16">
+    <footer className="bg-[#161718] text-gray-300 text-sm border-t-4 border-[#a1000c] mt-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* Column 1 & 2: Brand & Mission */}
           <div className="lg:col-span-2 space-y-4">
             <div>
               <Link href={locale === 'en' ? '/en' : '/'} className="inline-block">
-                <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                <h3 className="font-serif-kn text-2xl sm:text-3xl font-black text-white tracking-tight">
                   {siteName}
                 </h3>
-                <p className="text-xs font-semibold text-accent-500 tracking-wider uppercase">
+                <p className="text-[11px] font-bold text-[#dc2626] tracking-widest uppercase mt-0.5">
                   {siteTagline}
                 </p>
               </Link>
             </div>
-            <p className="text-gray-400 text-sm leading-relaxed max-w-md">
+            <p className="text-gray-400 text-xs sm:text-sm leading-relaxed max-w-md">
               {t('editorial_mission')}
             </p>
 
@@ -59,7 +59,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                 href={branding.social_facebook || 'https://facebook.com'}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-8 h-8 rounded-full bg-gray-800 hover:bg-blue-600 text-white flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-full bg-[#202123] border border-[#2c2d30] hover:bg-[#a1000c] hover:border-[#a1000c] text-white flex items-center justify-center transition-colors shadow-xs"
                 aria-label="Facebook"
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
@@ -70,7 +70,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                 href={branding.social_instagram || 'https://instagram.com'}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-8 h-8 rounded-full bg-gray-800 hover:bg-pink-600 text-white flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-full bg-[#202123] border border-[#2c2d30] hover:bg-[#a1000c] hover:border-[#a1000c] text-white flex items-center justify-center transition-colors shadow-xs"
                 aria-label="Instagram"
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
@@ -81,7 +81,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                 href={branding.social_twitter || 'https://x.com'}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-8 h-8 rounded-full bg-gray-800 hover:bg-black text-white flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-full bg-[#202123] border border-[#2c2d30] hover:bg-[#a1000c] hover:border-[#a1000c] text-white flex items-center justify-center transition-colors shadow-xs"
                 aria-label="X (Twitter)"
               >
                 <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -92,7 +92,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                 href={branding.social_youtube || 'https://youtube.com'}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-8 h-8 rounded-full bg-gray-800 hover:bg-red-600 text-white flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-full bg-[#202123] border border-[#2c2d30] hover:bg-[#a1000c] hover:border-[#a1000c] text-white flex items-center justify-center transition-colors shadow-xs"
                 aria-label="YouTube"
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
@@ -104,8 +104,8 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
 
           {/* Column 3: Kodagu Taluks */}
           <div>
-            <h4 className="text-white font-bold uppercase tracking-wider text-xs mb-3">
-              {t('taluks')}
+            <h4 className="text-white font-serif-kn font-bold uppercase tracking-wider text-xs mb-3 pb-1 border-b border-[#2c2d30]">
+              {t('taluks')} (ಕೊಡಗು)
             </h4>
             <ul className="space-y-2">
               {taluks.map((tItem) => {
@@ -113,7 +113,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                 const href = locale === 'en' ? `/en/category/${tItem.slug}` : `/category/${tItem.slug}`;
                 return (
                   <li key={tItem.slug}>
-                    <Link href={href} className="hover:text-white transition-colors">
+                    <Link href={href} className="text-xs text-gray-400 hover:text-white transition-colors block">
                       {label}
                     </Link>
                   </li>
@@ -124,7 +124,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
 
           {/* Column 4: Key Categories */}
           <div>
-            <h4 className="text-white font-bold uppercase tracking-wider text-xs mb-3">
+            <h4 className="text-white font-serif-kn font-bold uppercase tracking-wider text-xs mb-3 pb-1 border-b border-[#2c2d30]">
               {t('quick_links')}
             </h4>
             <ul className="space-y-2">
@@ -133,7 +133,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                 const href = locale === 'en' ? `/en/category/${cItem.slug}` : `/category/${cItem.slug}`;
                 return (
                   <li key={cItem.slug}>
-                    <Link href={href} className="hover:text-white transition-colors">
+                    <Link href={href} className="text-xs text-gray-400 hover:text-white transition-colors block">
                       {label}
                     </Link>
                   </li>
@@ -144,7 +144,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
 
           {/* Column 5: Compliance & Legal */}
           <div>
-            <h4 className="text-white font-bold uppercase tracking-wider text-xs mb-3">
+            <h4 className="text-white font-serif-kn font-bold uppercase tracking-wider text-xs mb-3 pb-1 border-b border-[#2c2d30]">
               ಮಾಹಿತಿ / Legal
             </h4>
             <ul className="space-y-2 text-xs">
@@ -164,7 +164,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                 <span className="text-gray-400">{t('terms_of_service')}</span>
               </li>
               <li>
-                <a href="/feed.xml" className="text-primary-400 hover:text-primary-300 transition-colors inline-flex items-center gap-1">
+                <a href="/feed.xml" className="text-[#a1000c] hover:text-[#c81e1e] transition-colors inline-flex items-center gap-1 font-semibold">
                   <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
                     <circle cx="6.18" cy="17.82" r="2.18" />
                     <path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83c0-8.59-6.97-15.56-15.56-15.56zm0 5.66v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83c0-5.47-4.43-9.9-9.9-9.9z" />
@@ -177,9 +177,9 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
         </div>
 
         {/* Bottom Bar: Copyright & Rights */}
-        <div className="border-t border-gray-800 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500">
+        <div className="border-t border-[#2c2d30] mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500">
           <p>{copyright}. {t('all_rights_reserved')}</p>
-          <p className="mt-2 sm:mt-0">
+          <p className="mt-2 sm:mt-0 font-serif-kn">
             {siteName} Digital News Platform
           </p>
         </div>

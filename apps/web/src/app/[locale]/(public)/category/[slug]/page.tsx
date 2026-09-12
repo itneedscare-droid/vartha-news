@@ -102,9 +102,10 @@ export default async function CategoryArchivePage({
   const categoryName = locale === 'kn' ? category.name_kn : category.name_en || category.name_kn;
   const description = locale === 'kn' ? category.description_kn : category.description_en;
 
-  // Kodagu sub-taluks filter tabs if on kodagu category
-  const isKodaguMain = slug === 'kodagu';
+  // Kodagu sub-taluks filter tabs if on kodagu category or individual taluk
+  const isKodaguOrTaluk = ['kodagu', 'madikeri', 'virajpet', 'somwarpet', 'kushalnagar', 'ponnampet'].includes(slug);
   const taluks = [
+    { slug: 'kodagu', name_kn: 'ಎಲ್ಲಾ ತಾಲೂಕುಗಳು', name_en: 'All Taluks' },
     { slug: 'madikeri', name_kn: 'ಮಡಿಕೇರಿ', name_en: 'Madikeri' },
     { slug: 'virajpet', name_kn: 'ವಿರಾಜಪೇಟೆ', name_en: 'Virajpet' },
     { slug: 'somwarpet', name_kn: 'ಸೋಮವಾರಪೇಟೆ', name_en: 'Somwarpet' },
@@ -113,71 +114,82 @@ export default async function CategoryArchivePage({
   ];
 
   return (
-    <div className="space-y-8 py-2">
+    <div className="space-y-6 sm:space-y-8 py-2">
       {/* 1. Category Header & Breadcrumbs */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-gray-100 shadow-xs">
-        <nav className="flex items-center gap-2 text-xs font-semibold text-gray-400 mb-3" aria-label="Breadcrumb">
-          <Link href={locale === 'en' ? '/en' : '/'} className="hover:text-primary-600">
+      <div className="bg-white rounded-xs p-5 sm:p-8 border border-[#e5e2df] shadow-xs">
+        <nav className="flex items-center gap-2 text-xs font-semibold text-[#5c5b59] mb-3" aria-label="Breadcrumb">
+          <Link href={locale === 'en' ? '/en' : '/'} className="hover:text-[#a1000c] transition-colors">
             {locale === 'kn' ? 'ಮುಖಪುಟ' : 'Home'}
           </Link>
           <span>/</span>
-          <span className="text-primary-700">{categoryName}</span>
+          <span className="text-[#a1000c] font-bold uppercase tracking-wider">{categoryName}</span>
         </nav>
 
-        <h1 className="text-3xl sm:text-4xl font-black text-gray-950 tracking-tight leading-tight">
-          {categoryName}
-        </h1>
+        <div className="flex items-center gap-3">
+          <div className="w-2.5 h-8 bg-[#a1000c] rounded-xs shrink-0" />
+          <h1 className="font-serif-kn text-3xl sm:text-4xl font-bold text-[#1a1a1a] tracking-tight leading-tight">
+            {categoryName}
+          </h1>
+        </div>
 
         {description && (
-          <p className="mt-2 text-sm sm:text-base text-gray-600 max-w-2xl leading-relaxed">
+          <p className="mt-2 text-sm sm:text-base font-serif-kn text-[#5c5b59] max-w-2xl leading-relaxed">
             {description}
           </p>
         )}
 
-        {/* Subcategory / Taluks pills for Kodagu */}
-        {isKodaguMain && (
-          <div className="mt-5 pt-4 border-t border-gray-100 flex items-center gap-2 overflow-x-auto text-xs scrollbar-none">
-            <span className="text-gray-400 font-semibold uppercase tracking-wider flex-shrink-0">
-              ತಾಲೂಕುಗಳು:
+        {/* Subcategory / Taluks pills for Kodagu and its taluks */}
+        {isKodaguOrTaluk && (
+          <div className="mt-5 pt-4 border-t border-[#e5e2df] flex items-center gap-2 overflow-x-auto text-xs no-scrollbar">
+            <span className="text-[#5c5b59] font-bold uppercase tracking-wider flex-shrink-0">
+              {locale === 'kn' ? 'ತಾಲೂಕುಗಳು:' : 'Taluks:'}
             </span>
-            {taluks.map((t) => (
-              <Link
-                key={t.slug}
-                href={locale === 'en' ? `/en/category/${t.slug}` : `/category/${t.slug}`}
-                className="px-3 py-1 rounded-full bg-gray-100 hover:bg-primary-50 hover:text-primary-700 font-medium text-gray-700 transition-colors whitespace-nowrap"
-              >
-                {locale === 'kn' ? t.name_kn : t.name_en}
-              </Link>
-            ))}
+            {taluks.map((t) => {
+              const isActive = slug === t.slug;
+              const href = locale === 'en' ? `/en/category/${t.slug}` : `/category/${t.slug}`;
+              return (
+                <Link
+                  key={t.slug}
+                  href={href}
+                  className={`px-3 py-1.5 rounded-xs border font-bold transition-colors whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[#a1000c] text-white border-[#a1000c] shadow-xs'
+                      : 'bg-[#f5f3f1] hover:bg-[#ebe8e5] text-[#1a1a1a] border-[#e5e2df]'
+                  }`}
+                >
+                  {locale === 'kn' ? t.name_kn : t.name_en}
+                </Link>
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* 2. Article Grid */}
       {articles.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {articles.map((article) => (
             <ArticleCard key={article.id} article={article} variant="grid" locale={locale} />
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl p-12 text-center border border-gray-100 shadow-xs">
-          <div className="w-12 h-12 mx-auto rounded-full bg-gray-100 text-gray-400 flex items-center justify-center mb-3">
+        <div className="bg-white rounded-xs p-12 text-center border border-[#e5e2df] shadow-xs">
+          <div className="w-12 h-12 mx-auto rounded-full bg-[#a1000c]/10 text-[#a1000c] flex items-center justify-center mb-3">
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
             </svg>
           </div>
-          <h3 className="text-lg font-bold text-gray-800 mb-1">
+          <h3 className="font-serif-kn text-lg font-bold text-[#1a1a1a] mb-1">
             {locale === 'kn' ? 'ಈ ವಿಭಾಗದಲ್ಲಿ ಸದ್ಯಕ್ಕೆ ಲೇಖನಗಳಿಲ್ಲ' : 'No articles in this category yet'}
           </h3>
-          <p className="text-sm text-gray-500 mb-4">
+          <p className="font-serif-kn text-sm text-[#5c5b59] mb-4">
             {locale === 'kn'
               ? 'ಹೊಸ ಸುದ್ದಿಗಳು ಶೀಘ್ರದಲ್ಲೇ ಪ್ರಕಟವಾಗಲಿವೆ.'
               : 'New updates will be published soon.'}
           </p>
           <Link
             href={locale === 'en' ? '/en' : '/'}
-            className="inline-flex items-center px-4 py-2 rounded-lg bg-primary-600 text-white text-xs font-semibold hover:bg-primary-700 transition-colors"
+            className="inline-flex items-center px-4 py-2 rounded-xs bg-[#a1000c] text-white text-xs font-bold hover:bg-[#c81e1e] transition-colors shadow-xs"
           >
             {locale === 'kn' ? 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ' : 'Back to Home'}
           </Link>
@@ -190,17 +202,17 @@ export default async function CategoryArchivePage({
           {currentPage > 1 && (
             <Link
               href={`/category/${slug}?page=${currentPage - 1}`}
-              className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+              className="px-4 py-2 rounded-xs border border-[#e5e2df] bg-white text-xs font-bold text-[#1a1a1a] hover:bg-[#f5f3f1] shadow-xs"
             >
               {locale === 'kn' ? 'ಹಿಂದಿನ ಪುಟ' : 'Previous'}
             </Link>
           )}
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-[#5c5b59] font-medium">
             {locale === 'kn' ? `ಪುಟ ${currentPage}` : `Page ${currentPage}`}
           </span>
           <Link
             href={`/category/${slug}?page=${currentPage + 1}`}
-            className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            className="px-4 py-2 rounded-xs border border-[#e5e2df] bg-white text-xs font-bold text-[#1a1a1a] hover:bg-[#f5f3f1] shadow-xs"
           >
             {locale === 'kn' ? 'ಮುಂದಿನ ಪುಟ' : 'Next'}
           </Link>

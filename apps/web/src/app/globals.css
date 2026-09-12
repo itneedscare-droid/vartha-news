@@ -3,6 +3,18 @@
 @tailwind utilities;
 
 @layer base {
-  /* Import Noto Sans Kannada from Google Fonts */
-  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@300;400;500;600;700&family=Noto+Sans:wght@300;400;500;600;700&display=swap');
+  /* Import Noto Serif Kannada, Noto Sans Kannada, and Inter */
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&family=Noto+Serif+Kannada:wght@600;700;800;900&display=swap');
+}
+
+.font-serif-kn {
+  font-family: 'Noto Serif Kannada', Georgia, serif;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

@@ -51,8 +51,12 @@ export function formatDate(
  */
 export function formatTimeAgo(
   dateInput: string | Date | number,
-  locale: string = 'kn'
+  locale: string = 'kn',
+  options: {
+    useKannadaNumerals?: boolean;
+  } = {}
 ): string {
+  const { useKannadaNumerals = false } = options;
   const date = typeof dateInput === 'string' || typeof dateInput === 'number' ? new Date(dateInput) : dateInput;
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -68,11 +72,12 @@ export function formatTimeAgo(
 
   if (locale === 'kn') {
     if (diffSec < 60) return 'ಈಗಷ್ಟೇ';
-    if (diffMin < 60) return `${toKannadaNumerals(diffMin)} ನಿಮಿಷಗಳ ಹಿಂದೆ`;
-    if (diffHours < 24) return `${toKannadaNumerals(diffHours)} ಗಂಟೆಗಳ ಹಿಂದೆ`;
+    const num = (v: number) => (useKannadaNumerals ? toKannadaNumerals(v) : String(v));
+    if (diffMin < 60) return `${num(diffMin)} ನಿಮಿಷಗಳ ಹಿಂದೆ`;
+    if (diffHours < 24) return `${num(diffHours)} ಗಂಟೆಗಳ ಹಿಂದೆ`;
     if (diffDays === 1) return 'ನಿನ್ನೆ';
-    if (diffDays < 7) return `${toKannadaNumerals(diffDays)} ದಿನಗಳ ಹಿಂದೆ`;
-    return formatDate(date, 'kn', { formatStyle: 'medium' });
+    if (diffDays < 7) return `${num(diffDays)} ದಿನಗಳ ಹಿಂದೆ`;
+    return formatDate(date, 'kn', { formatStyle: 'medium', useKannadaNumerals });
   }
 
   // English fallback
@@ -83,7 +88,7 @@ export function formatTimeAgo(
   if (diffHours < 24) return `${diffHours} hours ago`;
   if (diffDays === 1) return 'yesterday';
   if (diffDays < 7) return `${diffDays} days ago`;
-  return formatDate(date, 'en', { formatStyle: 'medium' });
+  return formatDate(date, 'en', { formatStyle: 'medium', useKannadaNumerals: false });
 }
 
 /**

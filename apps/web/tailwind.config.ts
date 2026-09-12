@@ -7,7 +7,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Noto Sans Kannada', 'Noto Sans', 'system-ui', 'sans-serif'],
+        sans: ['Noto Sans Kannada', 'Noto Sans', 'Inter', 'system-ui', 'sans-serif'],
+        serif: ['Noto Serif Kannada', 'Noto Serif', 'Georgia', 'serif'],
       },
       colors: {
         primary: {
@@ -29,6 +30,26 @@ const config: Config = {
           600: '#dc2626',
           700: '#b91c1c',
         },
+        brand: {
+          red: '#a1000c',
+          redHover: '#c81e1e',
+          redDark: '#80000a',
+          redAlert: '#dc2626',
+        },
+        editorial: {
+          canvas: '#fbf9f8',
+          card: '#f5f3f1',
+          ink: '#1a1a1a',
+          muted: '#5c5b59',
+          hairline: '#e5e2df',
+        },
+        multimedia: {
+          bg: '#161718',
+          card: '#202123',
+          border: '#2c2d30',
+        },
+        blueAccent: '#1e3a8a',
+        wineAccent: '#94231d',
       },
     },
   },

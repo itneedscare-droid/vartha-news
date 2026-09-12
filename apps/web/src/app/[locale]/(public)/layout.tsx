@@ -4,9 +4,11 @@ import {
   getPublicCategories,
   getPublicBreakingNews,
   getPublicYouTubeLive,
+  getPublicActiveAd,
 } from '@/lib/public-data';
 import { formatDate } from '@vartha/shared';
 import { Header } from '@/components/public/Header';
+import { LiveNowBar } from '@/components/public/YouTubeLiveBanner';
 import { BreakingNewsTicker } from '@/components/public/BreakingNewsTicker';
 import { Footer } from '@/components/public/Footer';
 
@@ -20,27 +22,31 @@ export default async function PublicLayout({
   const { locale } = await params;
 
   // Server-side parallel fetch for public chrome
-  const [branding, categories, breakingItems, liveConfig] = await Promise.all([
+  const [branding, categories, breakingItems, liveConfig, headerAd] = await Promise.all([
     getBranding(),
     getPublicCategories(),
     getPublicBreakingNews(),
     getPublicYouTubeLive(),
+    getPublicActiveAd('header_banner'),
   ]);
 
   const todayFormatted = formatDate(new Date(), locale, {
     formatStyle: 'full',
-    useKannadaNumerals: true,
+    useKannadaNumerals: false,
   });
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#fafafa] text-gray-900 font-sans selection:bg-primary-100 selection:text-primary-900">
+    <div className="flex flex-col min-h-screen bg-[#fbf9f8] text-[#1a1a1a] font-sans selection:bg-[#a1000c]/10 selection:text-[#a1000c]">
       <Header
         branding={branding}
         categories={categories}
         todayFormatted={todayFormatted}
         liveActive={Boolean(liveConfig?.is_active)}
+        headerAd={headerAd}
         locale={locale}
       />
+
+      <LiveNowBar config={liveConfig} locale={locale} />
 
       <BreakingNewsTicker items={breakingItems} locale={locale} />
 
