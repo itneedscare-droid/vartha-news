@@ -5,6 +5,7 @@ import {
   getPublicArticles,
   getPublicActiveAd,
   getPublicActivePoll,
+  getPublicActiveLiveStories,
 } from '@/lib/public-data';
 import { ArticleCard } from '@/components/public/ArticleCard';
 import { AdSlot } from '@/components/public/AdSlot';
@@ -12,6 +13,7 @@ import { WeatherWidget } from '@/components/public/WeatherWidget';
 import { MultimediaDesk } from '@/components/public/MultimediaDesk';
 import { CitizenJournalismCTA } from '@/components/public/CitizenJournalismCTA';
 import { PublicPollCard } from '@/components/public/polls/PublicPollCard';
+import { ActiveLiveCoverageCard } from '@/components/public/live/ActiveLiveCoverageCard';
 
 export default async function HomePage({
   params,
@@ -32,6 +34,7 @@ export default async function HomePage({
     videoArticles,
     sidebarAd,
     activePoll,
+    activeLiveStories,
   ] = await Promise.all([
     getPublicArticles({ isFeatured: true, limit: 1 }),
     getPublicArticles({ limit: 12 }),
@@ -41,7 +44,10 @@ export default async function HomePage({
     getPublicArticles({ categorySlug: 'video-news', limit: 1 }),
     getPublicActiveAd('sidebar_top'),
     getPublicActivePoll(),
+    getPublicActiveLiveStories({ limit: 1 }),
   ]);
+
+  const activeLiveStory = activeLiveStories.find((s) => s.status === 'live') || null;
 
   const heroArticle = featuredArticles[0] || latestArticles[0];
   const subStoryArticles = heroArticle
@@ -96,6 +102,11 @@ export default async function HomePage({
         </div>
       ) : (
         <>
+          {/* Active Live Event Coverage Banner */}
+          {activeLiveStory && (
+            <ActiveLiveCoverageCard story={activeLiveStory} locale={locale} />
+          )}
+
           {/* 3. Hero & Trending Rail 12-Column Grid */}
           <section aria-label={t('top_stories')} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left Column (8 cols): Dominant Lead Story + 2 Sub-Stories */}

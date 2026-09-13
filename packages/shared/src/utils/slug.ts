@@ -18,6 +18,8 @@ export function normalizeSlug(raw: string): string {
     .replace(/^-+|-+$/g, ''); // strip leading and trailing hyphens
 }
 
+export const slugify = normalizeSlug;
+
 /**
  * Validates whether a slug conforms to URL standards (lowercase alphanumeric with hyphens).
  */
