@@ -66,6 +66,12 @@ export const PERMISSIONS = {
   LIVE_STORY_UPDATE_PUBLISH: 'live_story.update_publish',
   LIVE_STORY_RETRACT: 'live_story.retract',
 
+  // Duplicate Detection (Phase 11.4)
+  DUPLICATE_DETECTION_VIEW: 'duplicate_detection.view',
+  DUPLICATE_DETECTION_RUN: 'duplicate_detection.run',
+  DUPLICATE_DETECTION_REVIEW: 'duplicate_detection.review',
+  DUPLICATE_DETECTION_MANAGE: 'duplicate_detection.manage',
+
   // Polls
   POLL_VIEW: 'poll.view',
   POLL_CREATE: 'poll.create',
@@ -144,6 +150,9 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, Permission[]> = {
     PERMISSIONS.LIVE_STORY_VIEW,
     PERMISSIONS.LIVE_STORY_CREATE,
     PERMISSIONS.LIVE_STORY_UPDATE_CREATE,
+    // Duplicate Detection for Reporter (L1)
+    PERMISSIONS.DUPLICATE_DETECTION_VIEW,
+    PERMISSIONS.DUPLICATE_DETECTION_RUN,
   ],
   editor: [
     // Everything reporter has
@@ -162,6 +171,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, Permission[]> = {
     PERMISSIONS.LIVE_STORY_EDIT,
     PERMISSIONS.LIVE_STORY_UPDATE_EDIT,
     PERMISSIONS.LIVE_STORY_UPDATE_PUBLISH,
+    // Duplicate Detection for Editor (L2)
+    PERMISSIONS.DUPLICATE_DETECTION_VIEW,
+    PERMISSIONS.DUPLICATE_DETECTION_RUN,
+    PERMISSIONS.DUPLICATE_DETECTION_REVIEW,
     // Editor additions
     PERMISSIONS.ARTICLE_EDIT,
     PERMISSIONS.ARTICLE_REQUEST_CHANGES,

@@ -8,6 +8,7 @@ export * from './constants/assignments';
 export * from './types/enums';
 export * from './types/database';
 export * from './types/models';
+export * from './types/duplicate-detection';
 export * from './utils/date';
 export * from './utils/slug';
 export * from './utils/diff';
