@@ -6,6 +6,7 @@ import {
   getPublicArticleBySlug,
   getPublicArticles,
   getPublicActiveAd,
+  getPublicArticleCorrections,
 } from '@/lib/public-data';
 import { getBranding } from '@/lib/branding/config';
 import { formatDate, formatTimeAgo } from '@vartha/shared';
@@ -82,11 +83,12 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
   }
 
   const categorySlug = article.category?.slug;
-  const [relatedArticles, inlineAd] = await Promise.all([
+  const [relatedArticles, inlineAd, publicCorrections] = await Promise.all([
     categorySlug
       ? getPublicArticles({ categorySlug, limit: 4, excludeId: article.id })
       : Promise.resolve([]),
     getPublicActiveAd('in_feed'),
+    getPublicArticleCorrections(article.id),
   ]);
 
   const siteName = locale === 'kn' ? branding.site_name_kn || 'ವಾರ್ತಾ' : branding.site_name_en || 'Vartha';
@@ -268,6 +270,37 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         <div className="border-l-4 border-[#a1000c] pl-4 py-2.5 text-[16px] sm:text-[17px] font-serif-kn font-medium bg-[#f5f3f1] rounded-r-xs my-6 text-[#1a1a1a] leading-relaxed">
           {article.excerpt}
         </div>
+      )}
+
+      {/* Editorial Correction Notice (if published public corrections exist) */}
+      {publicCorrections.length > 0 && (
+        <section
+          aria-label={locale === 'kn' ? 'ಸಂಪಾದಕೀಯ ತಿದ್ದುಪಡಿ' : 'Editorial Correction'}
+          className="my-6 p-4 bg-[#fffbeb] border-l-4 border-amber-500 rounded-r-xs shadow-xs text-[#1a1a1a]"
+        >
+          <div className="flex items-center gap-2 mb-2 font-bold text-amber-900 text-sm sm:text-base font-serif-kn">
+            <span aria-hidden="true">📌</span>
+            <h3>{locale === 'kn' ? 'ಸಂಪಾದಕೀಯ ತಿದ್ದುಪಡಿ' : 'Editorial Correction'}</h3>
+          </div>
+          <div className="space-y-3">
+            {publicCorrections.map((corr) => (
+              <div key={corr.id} className="text-xs sm:text-sm font-serif-kn leading-relaxed text-[#2d2c2a]">
+                <p className="font-bold text-amber-950 mb-0.5">
+                  {locale === 'kn' ? corr.title_kn : corr.title_en || corr.title_kn}
+                </p>
+                <p className="whitespace-pre-wrap">
+                  {locale === 'kn' ? corr.correction_text_kn : corr.correction_text_en || corr.correction_text_kn}
+                </p>
+                {corr.published_at && (
+                  <div className="text-[11px] text-[#78716c] mt-1 font-sans">
+                    {locale === 'kn' ? 'ತಿದ್ದುಪಡಿ ದಿನಾಂಕ:' : 'Correction Date:'}{' '}
+                    {formatDate(corr.published_at, locale, { useKannadaNumerals: false, includeTime: false })}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* 8. Article Body Content */}

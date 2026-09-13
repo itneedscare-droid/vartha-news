@@ -249,6 +249,24 @@ export function ArticleForm({
     }
   }
 
+  // Handle version restoration
+  function handleVersionRestored(restoredVersion: ArticleVersion) {
+    if (restoredVersion.title) setTitle(restoredVersion.title);
+    if (restoredVersion.subtitle !== undefined) setSubtitle(restoredVersion.subtitle || '');
+    if (restoredVersion.slug) setSlug(restoredVersion.slug);
+    if (restoredVersion.category_id) setCategoryId(restoredVersion.category_id);
+    if (restoredVersion.content) setContentDoc(restoredVersion.content);
+    if (restoredVersion.content_plain) setContentPlain(restoredVersion.content_plain);
+    if (restoredVersion.thumbnail_url !== undefined) setThumbnailUrl(restoredVersion.thumbnail_url || '');
+    if (restoredVersion.source !== undefined) setSource(restoredVersion.source || '');
+    if (restoredVersion.seo_title !== undefined) setSeoTitle(restoredVersion.seo_title || '');
+    if (restoredVersion.seo_description !== undefined) setSeoDescription(restoredVersion.seo_description || '');
+    if (restoredVersion.is_breaking !== undefined) setIsBreaking(Boolean(restoredVersion.is_breaking));
+    if (restoredVersion.is_featured !== undefined) setIsFeatured(Boolean(restoredVersion.is_featured));
+    if (restoredVersion.priority !== undefined) setPriority((restoredVersion.priority as any) || 'normal');
+    router.refresh();
+  }
+
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-16">
       {/* Top action header */}
@@ -277,23 +295,21 @@ export function ArticleForm({
               <button
                 type="button"
                 onClick={() => setVersionModalOpen(true)}
-                className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-primary-500"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span>{locale === 'kn' ? 'ಇತಿಹಾಸ (v' + (initialArticle.version || 1) + ')' : 'History (v' + (initialArticle.version || 1) + ')'}</span>
+                <span>{locale === 'kn' ? 'ಆವೃತ್ತಿ ಇತಿಹಾಸ (v' + (initialArticle.version || 1) + ')' : 'Version History (v' + (initialArticle.version || 1) + ')'}</span>
               </button>
 
-              {initialArticle.status === 'published' && (
-                <button
-                  type="button"
-                  onClick={() => setCorrectionModalOpen(true)}
-                  className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg border border-amber-200 transition-colors flex items-center gap-1.5"
-                >
-                  <span>📝 {locale === 'kn' ? 'ತಿದ್ದುಪಡಿ ನಮೂದಿಸಿ' : 'Correction'}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setCorrectionModalOpen(true)}
+                className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg border border-amber-200 transition-colors flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              >
+                <span>📝 {locale === 'kn' ? 'ತಿದ್ದುಪಡಿಗಳು' : 'Corrections'}</span>
+              </button>
             </>
           )}
         </div>
@@ -618,20 +634,22 @@ export function ArticleForm({
       <VersionHistoryModal
         isOpen={versionModalOpen}
         onClose={() => setVersionModalOpen(false)}
-        versions={versions}
+        articleId={initialArticle?.id}
         currentVersion={initialArticle?.version || 1}
+        articleStatus={currentStatus}
+        role={role}
+        versions={versions}
+        onRestoreSuccess={handleVersionRestored}
         locale={locale}
       />
 
       <EditorialCorrectionModal
         isOpen={correctionModalOpen}
         onClose={() => setCorrectionModalOpen(false)}
-        onSave={(notice, reason) => {
-          setCorrectionNotice(notice);
-          setCorrectionReason(reason);
-        }}
-        existingNotice={correctionNotice}
-        existingReason={correctionReason}
+        articleId={initialArticle?.id}
+        articleTitle={title}
+        role={role}
+        versions={versions}
         locale={locale}
       />
     </div>

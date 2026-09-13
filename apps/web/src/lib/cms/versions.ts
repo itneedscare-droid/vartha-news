@@ -91,5 +91,3 @@ export async function restoreArticleVersionAction(
     new_version: result.new_version,
   };
 }
-
-export { diffArticleVersions } from '@vartha/shared';

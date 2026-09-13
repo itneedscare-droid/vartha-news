@@ -179,15 +179,7 @@ export async function getAdminArticleById(id: string) {
   const { data: versionsData } = await supabase
     .from('article_versions')
     .select(`
-      id,
-      version_number,
-      title,
-      content,
-      content_plain,
-      excerpt,
-      change_summary,
-      created_at,
-      created_by,
+      *,
       creator:profiles!article_versions_created_by_fkey(full_name, display_name_kn)
     `)
     .eq('article_id', id)
