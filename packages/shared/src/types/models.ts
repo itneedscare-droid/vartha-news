@@ -25,6 +25,24 @@ export type ArticleTranslationInsert = Database['public']['Tables']['article_tra
 export type ArticleTranslationUpdate = Database['public']['Tables']['article_translations']['Update'];
 
 export type ArticleVersion = Database['public']['Tables']['article_versions']['Row'];
+export type ArticleVersionInsert = Database['public']['Tables']['article_versions']['Insert'];
+export type ArticleVersionUpdate = Database['public']['Tables']['article_versions']['Update'];
+
+export type ArticleCorrection = Database['public']['Tables']['article_corrections']['Row'];
+export type ArticleCorrectionInsert = Database['public']['Tables']['article_corrections']['Insert'];
+export type ArticleCorrectionUpdate = Database['public']['Tables']['article_corrections']['Update'];
+
+export interface ArticleDiffField<T = unknown> {
+  field: string;
+  before: T;
+  after: T;
+  changed: boolean;
+}
+
+export interface ArticleDiffResult {
+  changedFieldsCount: number;
+  fields: Record<string, ArticleDiffField>;
+}
 
 export type Media = Database['public']['Tables']['media']['Row'];
 export type MediaInsert = Database['public']['Tables']['media']['Insert'];

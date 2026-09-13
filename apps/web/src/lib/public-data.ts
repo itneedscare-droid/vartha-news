@@ -440,3 +440,32 @@ export async function getPublicActivePoll(): Promise<PublicPollData | null> {
   return polls[0] || null;
 }
 
+/**
+ * Fetches published, public editorial corrections for an article.
+ * Strictly exposes only the approved public correction fields.
+ */
+export async function getPublicArticleCorrections(articleId: string): Promise<Array<{
+  id: string;
+  title_kn: string;
+  title_en: string | null;
+  correction_text_kn: string;
+  correction_text_en: string | null;
+  affected_field: string | null;
+  published_at: string | null;
+}>> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from('article_corrections')
+      .select('id, title_kn, title_en, correction_text_kn, correction_text_en, affected_field, published_at')
+      .eq('article_id', articleId)
+      .eq('status', 'published')
+      .eq('is_public', true)
+      .order('published_at', { ascending: false });
+
+    return (data || []) as any;
+  } catch {
+    return [];
+  }
+}
+

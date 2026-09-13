@@ -10,3 +10,4 @@ export * from './types/database';
 export * from './types/models';
 export * from './utils/date';
 export * from './utils/slug';
+export * from './utils/diff';
