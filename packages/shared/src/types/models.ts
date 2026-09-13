@@ -59,6 +59,8 @@ export type NotificationPreference = Database['public']['Tables']['notification_
 
 export type SiteSetting = Database['public']['Tables']['site_settings']['Row'];
 export type AuditLog = Database['public']['Tables']['audit_log']['Row'];
+export type AnalyticsEvent = Database['public']['Tables']['analytics_events']['Row'];
+export type AnalyticsEventInsert = Database['public']['Tables']['analytics_events']['Insert'];
 
 export type Assignment = Database['public']['Tables']['assignments']['Row'];
 export type AssignmentInsert = Database['public']['Tables']['assignments']['Insert'];

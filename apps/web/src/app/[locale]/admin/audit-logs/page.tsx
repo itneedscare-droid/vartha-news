@@ -9,6 +9,10 @@ interface AuditLogsPageProps {
   searchParams: Promise<{
     event?: string;
     entity?: string;
+    actor?: string;
+    entityId?: string;
+    startDate?: string;
+    endDate?: string;
     page?: string;
   }>;
 }
@@ -24,11 +28,19 @@ export default async function AuditLogsPage({ params, searchParams }: AuditLogsP
 
   const eventFilter = sParams.event || '';
   const entityFilter = sParams.entity || '';
+  const actorFilter = sParams.actor || '';
+  const entityIdFilter = sParams.entityId || '';
+  const startDateFilter = sParams.startDate || '';
+  const endDateFilter = sParams.endDate || '';
   const page = parseInt(sParams.page || '1', 10);
 
-  const { logs, total } = await listAuditLogsAction({
+  const { logs, total, totalPages } = await listAuditLogsAction({
     eventType: eventFilter || undefined,
     entityType: entityFilter || undefined,
+    actorId: actorFilter || undefined,
+    entityId: entityIdFilter || undefined,
+    startDate: startDateFilter || undefined,
+    endDate: endDateFilter || undefined,
     page,
     limit: 30,
   });
@@ -37,6 +49,8 @@ export default async function AuditLogsPage({ params, searchParams }: AuditLogsP
     <AuditLogTable
       logs={logs}
       total={total}
+      page={page}
+      totalPages={totalPages}
       locale={locale}
     />
   );

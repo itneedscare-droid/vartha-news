@@ -1216,9 +1216,13 @@ export interface Database {
           entity_type: string | null;
           entity_id: string | null;
           actor_id: string | null;
+          actor_role: string | null;
           old_data: Json | null;
           new_data: Json | null;
           metadata: Json;
+          status: string;
+          request_path: string | null;
+          occurred_at: string;
           created_at: string;
         };
         Insert: {
@@ -1227,9 +1231,13 @@ export interface Database {
           entity_type?: string | null;
           entity_id?: string | null;
           actor_id?: string | null;
+          actor_role?: string | null;
           old_data?: Json | null;
           new_data?: Json | null;
           metadata?: Json;
+          status?: string;
+          request_path?: string | null;
+          occurred_at?: string;
           created_at?: string;
         };
         Update: {
@@ -1238,12 +1246,63 @@ export interface Database {
           entity_type?: string | null;
           entity_id?: string | null;
           actor_id?: string | null;
+          actor_role?: string | null;
           old_data?: Json | null;
           new_data?: Json | null;
           metadata?: Json;
+          status?: string;
+          request_path?: string | null;
+          occurred_at?: string;
           created_at?: string;
         };
         Relationships: [];
+      };
+      analytics_events: {
+        Row: {
+          id: string;
+          occurred_at: string;
+          event_name: string;
+          entity_type: string | null;
+          entity_id: string | null;
+          session_id: string | null;
+          user_id: string | null;
+          locale: string;
+          metadata: Json;
+          source: string;
+        };
+        Insert: {
+          id?: string;
+          occurred_at?: string;
+          event_name: string;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          session_id?: string | null;
+          user_id?: string | null;
+          locale?: string;
+          metadata?: Json;
+          source?: string;
+        };
+        Update: {
+          id?: string;
+          occurred_at?: string;
+          event_name?: string;
+          entity_type?: string | null;
+          entity_id?: string | null;
+          session_id?: string | null;
+          user_id?: string | null;
+          locale?: string;
+          metadata?: Json;
+          source?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'analytics_events_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       assignments: {
         Row: {
@@ -2123,6 +2182,24 @@ export interface Database {
           p_is_anonymous?: boolean;
           p_consent_given?: boolean;
           p_source?: string;
+        };
+        Returns: Json;
+      };
+      record_analytics_event: {
+        Args: {
+          p_event_name: string;
+          p_entity_type?: string | null;
+          p_entity_id?: string | null;
+          p_session_id?: string | null;
+          p_locale?: string;
+          p_metadata?: Json;
+          p_source?: string;
+        };
+        Returns: Json;
+      };
+      sanitize_audit_metadata: {
+        Args: {
+          p_data: Json;
         };
         Returns: Json;
       };
