@@ -221,6 +221,24 @@ export function LiveUpdateStream({
                   )}
                 </div>
 
+                {/* Media Attachment Preview if present */}
+                {(update as any).media && (update as any).media.storage_path_public && (
+                  <div className="rounded-md overflow-hidden border border-gray-200 max-w-xs bg-gray-50">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={(update as any).media.storage_path_public}
+                      alt={(update as any).media.alt_text_kn || update.title_kn || 'Media'}
+                      className="w-full max-h-48 object-cover"
+                      loading="lazy"
+                    />
+                    {(update as any).media.caption_kn && (
+                      <p className="p-1.5 text-[10px] text-gray-500 bg-gray-50 border-t border-gray-100 font-serif-kn">
+                        {(update as any).media.caption_kn}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Retraction notice if retracted */}
                 {isRetracted && (update as any).retraction_reason && (
                   <div className="p-2.5 rounded-lg bg-red-50/80 border border-red-200 text-xs text-red-800 space-y-0.5">

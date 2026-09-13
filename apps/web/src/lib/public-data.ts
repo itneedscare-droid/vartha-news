@@ -476,12 +476,13 @@ export async function getPublicArticleCorrections(articleId: string): Promise<Ar
  */
 export async function getPublicActiveLiveStories(options: {
   limit?: number;
+  status?: 'live' | 'closed' | 'archived';
 } = {}): Promise<PublicLiveStory[]> {
-  const { limit = 10 } = options;
+  const { limit = 10, status } = options;
 
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from('live_stories')
       .select(`
         id,
@@ -508,11 +509,18 @@ export async function getPublicActiveLiveStories(options: {
           slug
         )
       `)
-      .in('status', ['live', 'closed', 'archived'])
       .is('deleted_at', null)
       .order('is_featured', { ascending: false })
       .order('published_at', { ascending: false })
       .limit(limit);
+
+    if (status) {
+      query = query.eq('status', status);
+    } else {
+      query = query.in('status', ['live', 'closed', 'archived']);
+    }
+
+    const { data, error } = await query;
 
     if (error || !data) {
       return [];

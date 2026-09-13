@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { createLiveStoryUpdateAction, type CreateLiveStoryUpdateInput } from '@/lib/cms/live-stories';
 import type { LiveStoryUpdateType, Role } from '@vartha/shared';
 import { ROLES } from '@vartha/shared';
@@ -45,6 +45,7 @@ export function LiveUpdateComposer({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   async function handleAddUpdate(e: React.FormEvent) {
     e.preventDefault();
@@ -59,8 +60,12 @@ export function LiveUpdateComposer({
 
     setSubmitting(true);
     try {
-      // Generate a unique client-side idempotency key for this submission attempt
-      const idempotencyKey = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;
+      // Ensure idempotency key remains stable across retries of the same compose attempt,
+      // but resets to a fresh key upon successful submission.
+      if (!idempotencyKeyRef.current && typeof crypto !== 'undefined' && crypto.randomUUID) {
+        idempotencyKeyRef.current = crypto.randomUUID();
+      }
+      const idempotencyKey = idempotencyKeyRef.current;
 
       const input: CreateLiveStoryUpdateInput = {
         body_kn: cleanBodyKn,
@@ -82,6 +87,9 @@ export function LiveUpdateComposer({
         setSubmitting(false);
         return;
       }
+
+      // Reset idempotency key for next fresh update
+      idempotencyKeyRef.current = null;
 
       // Reset fields
       setBodyKn('');

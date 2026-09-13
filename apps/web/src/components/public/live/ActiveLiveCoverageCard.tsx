@@ -11,6 +11,11 @@ export function ActiveLiveCoverageCard({
   story,
   locale = 'kn',
 }: ActiveLiveCoverageCardProps) {
+  // Strict guard: only live stories are permitted in active homepage coverage
+  if (!story || story.status !== 'live') {
+    return null;
+  }
+
   const isKn = locale !== 'en';
   const liveUrl = locale === 'en' ? `/en/live/${story.slug}` : `/live/${story.slug}`;
 

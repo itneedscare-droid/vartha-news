@@ -44,10 +44,10 @@ export default async function HomePage({
     getPublicArticles({ categorySlug: 'video-news', limit: 1 }),
     getPublicActiveAd('sidebar_top'),
     getPublicActivePoll(),
-    getPublicActiveLiveStories({ limit: 1 }),
+    getPublicActiveLiveStories({ status: 'live', limit: 1 }),
   ]);
 
-  const activeLiveStory = activeLiveStories.find((s) => s.status === 'live') || null;
+  const activeLiveStory = activeLiveStories[0] || null;
 
   const heroArticle = featuredArticles[0] || latestArticles[0];
   const subStoryArticles = heroArticle

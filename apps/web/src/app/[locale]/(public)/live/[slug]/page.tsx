@@ -7,6 +7,7 @@ import { getBranding } from '@/lib/branding/config';
 import { formatDate } from '@vartha/shared';
 import { SocialShareButtons } from '@/components/public/SocialShareButtons';
 import { PublicLiveTimeline } from '@/components/public/live/PublicLiveTimeline';
+import { LiveStoryJsonLd } from '@/components/public/live/LiveStoryJsonLd';
 
 interface LiveStoryPageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -101,9 +102,26 @@ export default async function PublicLiveStoryPage({ params }: LiveStoryPageProps
     : '';
 
   const isCurrentlyLive = story.status === 'live';
+  const siteName = isKn ? branding.site_name_kn || 'ವಾರ್ತಾ' : branding.site_name_en || 'Vartha';
 
   return (
-    <article className="max-w-4xl mx-auto my-4 bg-white p-5 sm:p-8 md:p-10 rounded-xs shadow-xs border border-[#e5e2df]">
+    <>
+      <LiveStoryJsonLd
+        url={canonicalUrl}
+        title={story.title_kn}
+        description={story.description_kn || story.title_kn}
+        images={story.thumbnail_url ? [story.thumbnail_url] : []}
+        startsAt={story.starts_at}
+        endsAt={story.ends_at || story.closed_at}
+        publishedAt={story.published_at || story.created_at}
+        updatedAt={story.updated_at}
+        publisherName={siteName}
+        locale={locale}
+        categoryName={categoryName}
+        categoryUrl={categoryUrl}
+        updates={updates}
+      />
+      <article className="max-w-4xl mx-auto my-4 bg-white p-5 sm:p-8 md:p-10 rounded-xs shadow-xs border border-[#e5e2df]">
       {/* 1. Category & Live Eyebrow */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-[#e5e2df]">
         <nav className="flex items-center gap-2 text-xs font-semibold text-[#5c5b59]" aria-label="Breadcrumb">
@@ -188,5 +206,6 @@ export default async function PublicLiveStoryPage({ params }: LiveStoryPageProps
         storyStatus={story.status}
       />
     </article>
+    </>
   );
 }

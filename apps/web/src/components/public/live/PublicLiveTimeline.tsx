@@ -268,9 +268,18 @@ interface TimelineUpdateCardProps {
   isPinnedView: boolean;
 }
 
+function isSafeMediaUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/');
+}
+
 function TimelineUpdateCard({ update, isKn, isPinnedView }: TimelineUpdateCardProps) {
   const timeFormatted = formatWesternTime(update.occurred_at || update.published_at || update.created_at);
   const typeConf = TYPE_LABELS[update.update_type] || TYPE_LABELS.text;
+  const mediaUrl = update.media?.storage_path_public;
+  const hasSafeMedia = mediaUrl && isSafeMediaUrl(mediaUrl);
+  const isVideo = update.update_type === 'video' || (mediaUrl ? /\.(mp4|webm|ogg)$/i.test(mediaUrl) : false);
 
   return (
     <article
@@ -313,7 +322,7 @@ function TimelineUpdateCard({ update, isKn, isPinnedView }: TimelineUpdateCardPr
 
           {/* Breaking News Label */}
           {update.is_breaking && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xs bg-[#dc2626] text-white text-[10px] font-bold uppercase tracking-wider shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs bg-[#dc2626] text-white text-[10px] font-bold uppercase tracking-wider shadow-xs">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
               {isKn ? '🔴 ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್' : '🔴 BREAKING NEWS'}
             </span>
@@ -345,16 +354,26 @@ function TimelineUpdateCard({ update, isKn, isPinnedView }: TimelineUpdateCardPr
         </div>
       )}
 
-      {/* Media Attachment Preview if present */}
-      {update.media && update.media.storage_path_public && (
-        <div className="mt-3.5 rounded-xs overflow-hidden border border-[#e5e2df]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={update.media.storage_path_public}
-            alt={update.media.alt_text_kn || update.title_kn || 'Live update media'}
-            className="w-full max-h-96 object-cover"
-          />
-          {update.media.caption_kn && (
+      {/* Media Attachment Preview if present & safe */}
+      {hasSafeMedia && (
+        <div className="mt-3.5 rounded-xs overflow-hidden border border-[#e5e2df] bg-black/5">
+          {isVideo ? (
+            <video
+              src={mediaUrl}
+              controls
+              preload="metadata"
+              className="w-full max-h-96 object-contain bg-black"
+            />
+          ) : (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={mediaUrl}
+              alt={update.media?.alt_text_kn || update.title_kn || 'Live update media'}
+              className="w-full max-h-96 object-cover"
+              loading="lazy"
+            />
+          )}
+          {update.media?.caption_kn && (
             <p className="p-2 text-[11px] text-[#5c5b59] bg-[#fdfbf9] border-t border-[#e5e2df] font-serif-kn">
               {update.media.caption_kn}
             </p>

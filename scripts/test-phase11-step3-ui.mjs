@@ -575,6 +575,7 @@ async function main() {
     'apps/web/src/components/admin/live-stories/LiveUpdateHistoryModal.tsx',
     'apps/web/src/components/public/live/PublicLiveTimeline.tsx',
     'apps/web/src/components/public/live/ActiveLiveCoverageCard.tsx',
+    'apps/web/src/components/public/live/LiveStoryJsonLd.tsx',
     'apps/web/src/app/[locale]/(public)/live/[slug]/page.tsx',
   ];
 
@@ -624,6 +625,50 @@ async function main() {
     if (!content.includes('error') && !content.includes('Error')) statesDefined = false;
   }
   assert(statesDefined, 'Loading, error, and empty state handlers are present across components', 'EMPTY-LOADING-ERR');
+
+  // -------------------------------------------------------------
+  // Test 27: [JSON-LD-HARDENING] Structured Data & Zero Private Metadata
+  // -------------------------------------------------------------
+  console.log('\n--- TEST 27: [JSON-LD-HARDENING] Structured Data & Zero Leak ---');
+  const jsonLdCode = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/components/public/live/LiveStoryJsonLd.tsx'), 'utf8');
+  assert(jsonLdCode.includes("'@type': 'LiveBlogPosting'"), 'LiveStoryJsonLd emits Schema.org LiveBlogPosting', 'JSON-LD-HARDENING');
+  assert(jsonLdCode.includes("'@type': 'BreadcrumbList'"), 'LiveStoryJsonLd emits BreadcrumbList', 'JSON-LD-HARDENING');
+  assert(!jsonLdCode.includes('created_by'), 'LiveStoryJsonLd strictly excludes created_by', 'JSON-LD-HARDENING');
+  assert(!jsonLdCode.includes('idempotency_key'), 'LiveStoryJsonLd strictly excludes idempotency_key', 'JSON-LD-HARDENING');
+  assert(!jsonLdCode.includes('retraction_reason'), 'LiveStoryJsonLd strictly excludes retraction_reason', 'JSON-LD-HARDENING');
+  assert(jsonLdCode.includes('safeJsonLdStringify'), 'LiveStoryJsonLd safely escapes script breakout characters', 'JSON-LD-HARDENING');
+
+  const livePageCode = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/app/[locale]/(public)/live/[slug]/page.tsx'), 'utf8');
+  assert(livePageCode.includes('LiveStoryJsonLd'), 'Public live story page embeds LiveStoryJsonLd', 'JSON-LD-HARDENING');
+
+  // -------------------------------------------------------------
+  // Test 28: [MEDIA-HARDENING] Safe Media URL & Video Support
+  // -------------------------------------------------------------
+  console.log('\n--- TEST 28: [MEDIA-HARDENING] Safe Media URL & Video Support ---');
+  assert(publicTimelineCode.includes('isSafeMediaUrl'), 'PublicLiveTimeline implements isSafeMediaUrl URL scheme validator', 'MEDIA-HARDENING');
+  assert(publicTimelineCode.includes('<video'), 'PublicLiveTimeline renders HTML5 video for video updates', 'MEDIA-HARDENING');
+  assert(publicTimelineCode.includes('loading="lazy"'), 'PublicLiveTimeline implements lazy loading for media images', 'MEDIA-HARDENING');
+
+  // -------------------------------------------------------------
+  // Test 29: [HOMEPAGE-HARDENING] Active Live Coverage Card Guard
+  // -------------------------------------------------------------
+  console.log('\n--- TEST 29: [HOMEPAGE-HARDENING] Homepage Card Status Guard ---');
+  const activeCardCode = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/components/public/live/ActiveLiveCoverageCard.tsx'), 'utf8');
+  assert(activeCardCode.includes("story.status !== 'live'"), 'ActiveLiveCoverageCard guards against non-live story rendering', 'HOMEPAGE-HARDENING');
+
+  const publicDataCode = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/lib/public-data.ts'), 'utf8');
+  assert(publicDataCode.includes("status?: 'live' | 'closed' | 'archived'"), 'getPublicActiveLiveStories supports explicit status filter', 'HOMEPAGE-HARDENING');
+
+  const homepageCode = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/app/[locale]/(public)/page.tsx'), 'utf8');
+  assert(homepageCode.includes("status: 'live'"), 'Homepage explicitly queries status: live for active coverage', 'HOMEPAGE-HARDENING');
+
+  // -------------------------------------------------------------
+  // Test 30: [COMPOSER-IDEMPOTENCY] Retry-Safe Idempotency
+  // -------------------------------------------------------------
+  console.log('\n--- TEST 30: [COMPOSER-IDEMPOTENCY] Retry-Safe Idempotency Key Handling ---');
+  const composerCode = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/components/admin/live-stories/LiveUpdateComposer.tsx'), 'utf8');
+  assert(composerCode.includes('idempotencyKeyRef'), 'LiveUpdateComposer tracks idempotency key across retries via useRef', 'COMPOSER-IDEMPOTENCY');
+  assert(composerCode.includes('idempotencyKeyRef.current = null'), 'LiveUpdateComposer resets idempotency key upon successful creation', 'COMPOSER-IDEMPOTENCY');
 
   // -------------------------------------------------------------
   // SUMMARY
