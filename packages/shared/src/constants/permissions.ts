@@ -55,14 +55,20 @@ export const PERMISSIONS = {
   LIVE_MANAGE: 'live.manage',
 
   // Polls
+  POLL_VIEW: 'poll.view',
   POLL_CREATE: 'poll.create',
   POLL_EDIT: 'poll.edit',
   POLL_APPROVE: 'poll.approve',
   POLL_PUBLISH: 'poll.publish',
+  POLL_ACTIVATE: 'poll.activate',
+  POLL_CLOSE: 'poll.close',
+  POLL_DELETE: 'poll.delete',
+  POLL_RESULTS: 'poll.results',
   POLL_MANAGE: 'poll.manage',
 
   // Tips
   TIP_READ: 'tip.read',
+  TIP_REVIEW: 'tip.review',
   TIP_ASSIGN: 'tip.assign',
   TIP_MANAGE: 'tip.manage',
 
