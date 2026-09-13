@@ -2126,6 +2126,213 @@ export interface Database {
         };
         Relationships: [];
       };
+      live_stories: {
+        Row: {
+          id: string;
+          article_id: string | null;
+          title_kn: string;
+          title_en: string | null;
+          slug: string;
+          description_kn: string;
+          description_en: string | null;
+          status: 'draft' | 'scheduled' | 'live' | 'closed' | 'archived' | 'deleted';
+          category_id: string | null;
+          thumbnail_url: string | null;
+          is_featured: boolean;
+          starts_at: string | null;
+          ends_at: string | null;
+          published_at: string | null;
+          closed_at: string | null;
+          archived_at: string | null;
+          deleted_at: string | null;
+          created_by: string;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          article_id?: string | null;
+          title_kn: string;
+          title_en?: string | null;
+          slug: string;
+          description_kn: string;
+          description_en?: string | null;
+          status?: 'draft' | 'scheduled' | 'live' | 'closed' | 'archived' | 'deleted';
+          category_id?: string | null;
+          thumbnail_url?: string | null;
+          is_featured?: boolean;
+          starts_at?: string | null;
+          ends_at?: string | null;
+          published_at?: string | null;
+          closed_at?: string | null;
+          archived_at?: string | null;
+          deleted_at?: string | null;
+          created_by: string;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          article_id?: string | null;
+          title_kn?: string;
+          title_en?: string | null;
+          slug?: string;
+          description_kn?: string;
+          description_en?: string | null;
+          status?: 'draft' | 'scheduled' | 'live' | 'closed' | 'archived' | 'deleted';
+          category_id?: string | null;
+          thumbnail_url?: string | null;
+          is_featured?: boolean;
+          starts_at?: string | null;
+          ends_at?: string | null;
+          published_at?: string | null;
+          closed_at?: string | null;
+          archived_at?: string | null;
+          deleted_at?: string | null;
+          created_by?: string;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      live_story_updates: {
+        Row: {
+          id: string;
+          live_story_id: string;
+          sequence_number: number;
+          title_kn: string | null;
+          title_en: string | null;
+          body_kn: string;
+          body_en: string | null;
+          update_type: 'text' | 'photo' | 'video' | 'quote' | 'alert' | 'fact_update' | 'correction';
+          status: 'draft' | 'published' | 'retracted';
+          is_breaking: boolean;
+          is_pinned: boolean;
+          occurred_at: string;
+          published_at: string | null;
+          retracted_at: string | null;
+          retracted_by: string | null;
+          retraction_reason: string | null;
+          created_by: string;
+          updated_by: string | null;
+          media_id: string | null;
+          metadata: Json;
+          idempotency_key: string | null;
+          public_metadata: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          live_story_id: string;
+          sequence_number: number;
+          title_kn?: string | null;
+          title_en?: string | null;
+          body_kn: string;
+          body_en?: string | null;
+          update_type?: 'text' | 'photo' | 'video' | 'quote' | 'alert' | 'fact_update' | 'correction';
+          status?: 'draft' | 'published' | 'retracted';
+          is_breaking?: boolean;
+          is_pinned?: boolean;
+          occurred_at?: string;
+          published_at?: string | null;
+          retracted_at?: string | null;
+          retracted_by?: string | null;
+          retraction_reason?: string | null;
+          created_by: string;
+          updated_by?: string | null;
+          media_id?: string | null;
+          metadata?: Json;
+          idempotency_key?: string | null;
+          public_metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          live_story_id?: string;
+          sequence_number?: number;
+          title_kn?: string | null;
+          title_en?: string | null;
+          body_kn?: string;
+          body_en?: string | null;
+          update_type?: 'text' | 'photo' | 'video' | 'quote' | 'alert' | 'fact_update' | 'correction';
+          status?: 'draft' | 'published' | 'retracted';
+          is_breaking?: boolean;
+          is_pinned?: boolean;
+          occurred_at?: string;
+          published_at?: string | null;
+          retracted_at?: string | null;
+          retracted_by?: string | null;
+          retraction_reason?: string | null;
+          created_by?: string;
+          updated_by?: string | null;
+          media_id?: string | null;
+          metadata?: Json;
+          idempotency_key?: string | null;
+          public_metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      live_story_update_versions: {
+        Row: {
+          id: string;
+          update_id: string;
+          live_story_id: string;
+          version_number: number;
+          title_kn: string | null;
+          title_en: string | null;
+          body_kn: string;
+          body_en: string | null;
+          update_type: string;
+          is_breaking: boolean;
+          is_pinned: boolean;
+          media_id: string | null;
+          edited_by: string;
+          change_reason: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          update_id: string;
+          live_story_id: string;
+          version_number: number;
+          title_kn?: string | null;
+          title_en?: string | null;
+          body_kn: string;
+          body_en?: string | null;
+          update_type: string;
+          is_breaking?: boolean;
+          is_pinned?: boolean;
+          media_id?: string | null;
+          edited_by: string;
+          change_reason?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          update_id?: string;
+          live_story_id?: string;
+          version_number?: number;
+          title_kn?: string | null;
+          title_en?: string | null;
+          body_kn?: string;
+          body_en?: string | null;
+          update_type?: string;
+          is_breaking?: boolean;
+          is_pinned?: boolean;
+          media_id?: string | null;
+          edited_by?: string;
+          change_reason?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -2375,6 +2582,92 @@ export interface Database {
           p_reason?: string | null;
         };
         Returns: Json;
+      };
+      create_live_story: {
+        Args: {
+          p_title_kn: string;
+          p_title_en?: string | null;
+          p_slug?: string | null;
+          p_description_kn?: string;
+          p_description_en?: string | null;
+          p_category_id?: string | null;
+          p_article_id?: string | null;
+          p_thumbnail_url?: string | null;
+          p_is_featured?: boolean;
+        };
+        Returns: string;
+      };
+      update_live_story: {
+        Args: {
+          p_live_story_id: string;
+          p_title_kn: string;
+          p_title_en?: string | null;
+          p_slug?: string | null;
+          p_description_kn?: string | null;
+          p_description_en?: string | null;
+          p_category_id?: string | null;
+          p_article_id?: string | null;
+          p_thumbnail_url?: string | null;
+          p_is_featured?: boolean | null;
+        };
+        Returns: boolean;
+      };
+      transition_live_story_status: {
+        Args: {
+          p_live_story_id: string;
+          p_new_status: string;
+        };
+        Returns: boolean;
+      };
+      create_live_story_update: {
+        Args: {
+          p_live_story_id: string;
+          p_body_kn: string;
+          p_body_en?: string | null;
+          p_title_kn?: string | null;
+          p_title_en?: string | null;
+          p_update_type?: string;
+          p_is_breaking?: boolean;
+          p_is_pinned?: boolean;
+          p_publish_immediately?: boolean;
+          p_media_id?: string | null;
+          p_idempotency_key?: string | null;
+        };
+        Returns: string;
+      };
+      update_live_story_update: {
+        Args: {
+          p_update_id: string;
+          p_body_kn: string;
+          p_body_en?: string | null;
+          p_title_kn?: string | null;
+          p_title_en?: string | null;
+          p_update_type?: string | null;
+          p_is_breaking?: boolean | null;
+          p_is_pinned?: boolean | null;
+          p_media_id?: string | null;
+          p_change_reason?: string | null;
+        };
+        Returns: boolean;
+      };
+      publish_live_story_update: {
+        Args: {
+          p_update_id: string;
+        };
+        Returns: boolean;
+      };
+      retract_live_story_update: {
+        Args: {
+          p_update_id: string;
+          p_retraction_reason: string;
+        };
+        Returns: boolean;
+      };
+      delete_live_story: {
+        Args: {
+          p_live_story_id: string;
+        };
+        Returns: boolean;
       };
     };
     Enums: {

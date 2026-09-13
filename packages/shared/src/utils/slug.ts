@@ -48,3 +48,16 @@ export function getCategoryUrl(categorySlug: string, locale: string = 'kn'): str
   }
   return `/category/${cleanSlug}`;
 }
+
+/**
+ * Constructs the canonical public URL for a live story / event coverage stream.
+ * Default preferred structure: /live/[slug] (or /en/live/[slug] for English).
+ */
+export function getLiveStoryUrl(slug: string, locale: string = 'kn'): string {
+  const cleanSlug = normalizeSlug(slug);
+  if (locale === 'en') {
+    return `/en/live/${cleanSlug}`;
+  }
+  return `/live/${cleanSlug}`;
+}
+

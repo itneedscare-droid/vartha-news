@@ -93,9 +93,55 @@ export const AUDIT_EVENTS = {
   AI_OUTPUT_ACCEPTED: 'AI_OUTPUT_ACCEPTED',
   AI_OUTPUT_REJECTED: 'AI_OUTPUT_REJECTED',
   AI_OUTPUT_APPLIED: 'AI_OUTPUT_APPLIED',
+  // Phase 11.3 Live Stories Audit Events
+  LIVE_STORY_CREATED: 'LIVE_STORY_CREATED',
+  LIVE_STORY_UPDATED: 'LIVE_STORY_UPDATED',
+  LIVE_STORY_STATUS_CHANGED: 'LIVE_STORY_STATUS_CHANGED',
+  LIVE_STORY_PUBLISHED: 'LIVE_STORY_PUBLISHED',
+  LIVE_STORY_CLOSED: 'LIVE_STORY_CLOSED',
+  LIVE_STORY_ARCHIVED: 'LIVE_STORY_ARCHIVED',
+  LIVE_STORY_DELETED: 'LIVE_STORY_DELETED',
+  LIVE_STORY_UPDATE_CREATED: 'LIVE_STORY_UPDATE_CREATED',
+  LIVE_STORY_UPDATE_UPDATED: 'LIVE_STORY_UPDATE_UPDATED',
+  LIVE_STORY_UPDATE_PUBLISHED: 'LIVE_STORY_UPDATE_PUBLISHED',
+  LIVE_STORY_UPDATE_RETRACTED: 'LIVE_STORY_UPDATE_RETRACTED',
 } as const;
 
 export type AuditEvent = (typeof AUDIT_EVENTS)[keyof typeof AUDIT_EVENTS];
+
+/**
+ * Phase 11.3 Live Story Enums
+ */
+export const LIVE_STORY_STATUSES = {
+  DRAFT: 'draft',
+  SCHEDULED: 'scheduled',
+  LIVE: 'live',
+  CLOSED: 'closed',
+  ARCHIVED: 'archived',
+  DELETED: 'deleted',
+} as const;
+
+export type LiveStoryStatus = (typeof LIVE_STORY_STATUSES)[keyof typeof LIVE_STORY_STATUSES];
+
+export const LIVE_STORY_UPDATE_TYPES = {
+  TEXT: 'text',
+  PHOTO: 'photo',
+  VIDEO: 'video',
+  QUOTE: 'quote',
+  ALERT: 'alert',
+  FACT_UPDATE: 'fact_update',
+  CORRECTION: 'correction',
+} as const;
+
+export type LiveStoryUpdateType = (typeof LIVE_STORY_UPDATE_TYPES)[keyof typeof LIVE_STORY_UPDATE_TYPES];
+
+export const LIVE_STORY_UPDATE_STATUSES = {
+  DRAFT: 'draft',
+  PUBLISHED: 'published',
+  RETRACTED: 'retracted',
+} as const;
+
+export type LiveStoryUpdateStatus = (typeof LIVE_STORY_UPDATE_STATUSES)[keyof typeof LIVE_STORY_UPDATE_STATUSES];
 
 /**
  * Phase 5 AI Job Types

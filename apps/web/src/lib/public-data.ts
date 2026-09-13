@@ -3,6 +3,7 @@ import type { ArticleCardData } from '@/components/public/ArticleCard';
 import type { HeaderCategory } from '@/components/public/Header';
 import type { YouTubeLiveConfigData } from '@/components/public/YouTubeLiveBanner';
 import type { AdData } from '@/components/public/AdSlot';
+import type { PublicLiveStory, PublicLiveStoryUpdate } from '@vartha/shared';
 
 /**
  * Public Data Access Layer.
@@ -468,4 +469,165 @@ export async function getPublicArticleCorrections(articleId: string): Promise<Ar
     return [];
   }
 }
+
+/**
+ * Fetches active public live stories (live, closed, or archived).
+ * Guaranteed RLS enforcement at kernel level.
+ */
+export async function getPublicActiveLiveStories(options: {
+  limit?: number;
+} = {}): Promise<PublicLiveStory[]> {
+  const { limit = 10 } = options;
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('live_stories')
+      .select(`
+        id,
+        article_id,
+        title_kn,
+        title_en,
+        slug,
+        description_kn,
+        description_en,
+        status,
+        category_id,
+        thumbnail_url,
+        is_featured,
+        starts_at,
+        ends_at,
+        published_at,
+        closed_at,
+        archived_at,
+        created_at,
+        updated_at,
+        category:categories (
+          name_kn,
+          name_en,
+          slug
+        )
+      `)
+      .in('status', ['live', 'closed', 'archived'])
+      .is('deleted_at', null)
+      .order('is_featured', { ascending: false })
+      .order('published_at', { ascending: false })
+      .limit(limit);
+
+    if (error || !data) {
+      return [];
+    }
+
+    return data as unknown as PublicLiveStory[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetches a single publicly visible live story by its unique slug.
+ */
+export async function getPublicLiveStoryBySlug(
+  slug: string
+): Promise<PublicLiveStory | null> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('live_stories')
+      .select(`
+        id,
+        article_id,
+        title_kn,
+        title_en,
+        slug,
+        description_kn,
+        description_en,
+        status,
+        category_id,
+        thumbnail_url,
+        is_featured,
+        starts_at,
+        ends_at,
+        published_at,
+        closed_at,
+        archived_at,
+        created_at,
+        updated_at,
+        category:categories (
+          name_kn,
+          name_en,
+          slug
+        )
+      `)
+      .eq('slug', slug)
+      .in('status', ['live', 'closed', 'archived'])
+      .is('deleted_at', null)
+      .maybeSingle();
+
+    if (error || !data) {
+      return null;
+    }
+
+    return data as unknown as PublicLiveStory;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches published timeline updates for a public live story.
+ */
+export async function getPublicLiveStoryUpdates(
+  storyId: string,
+  options: { limit?: number; offset?: number } = {}
+): Promise<PublicLiveStoryUpdate[]> {
+  const { limit = 100, offset = 0 } = options;
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('live_story_updates')
+      .select(`
+        id,
+        live_story_id,
+        sequence_number,
+        title_kn,
+        title_en,
+        body_kn,
+        body_en,
+        update_type,
+        status,
+        is_breaking,
+        is_pinned,
+        occurred_at,
+        published_at,
+        media_id,
+        public_metadata,
+        created_at,
+        updated_at,
+        media:media (
+          storage_path_public,
+          thumbnail_path,
+          caption_kn,
+          alt_text_kn,
+          width,
+          height
+        )
+      `)
+      .eq('live_story_id', storyId)
+      .eq('status', 'published')
+      .order('is_pinned', { ascending: false })
+      .order('sequence_number', { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (error || !data) {
+      return [];
+    }
+
+    return data as unknown as PublicLiveStoryUpdate[];
+  } catch {
+    return [];
+  }
+}
+
 

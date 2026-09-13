@@ -54,6 +54,18 @@ export const PERMISSIONS = {
   // Live
   LIVE_MANAGE: 'live.manage',
 
+  // Live Stories (Phase 11.3)
+  LIVE_STORY_VIEW: 'live_story.view',
+  LIVE_STORY_CREATE: 'live_story.create',
+  LIVE_STORY_EDIT: 'live_story.edit',
+  LIVE_STORY_PUBLISH: 'live_story.publish',
+  LIVE_STORY_DELETE: 'live_story.delete',
+  LIVE_STORY_MANAGE: 'live_story.manage',
+  LIVE_STORY_UPDATE_CREATE: 'live_story.update_create',
+  LIVE_STORY_UPDATE_EDIT: 'live_story.update_edit',
+  LIVE_STORY_UPDATE_PUBLISH: 'live_story.update_publish',
+  LIVE_STORY_RETRACT: 'live_story.retract',
+
   // Polls
   POLL_VIEW: 'poll.view',
   POLL_CREATE: 'poll.create',
@@ -128,6 +140,10 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, Permission[]> = {
     PERMISSIONS.AI_CREATIVE_GENERATE,
     // Social permissions for Reporter
     PERMISSIONS.SOCIAL_POST_CREATE,
+    // Live Stories for Reporter (L1)
+    PERMISSIONS.LIVE_STORY_VIEW,
+    PERMISSIONS.LIVE_STORY_CREATE,
+    PERMISSIONS.LIVE_STORY_UPDATE_CREATE,
   ],
   editor: [
     // Everything reporter has
@@ -139,6 +155,13 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<string, Permission[]> = {
     PERMISSIONS.MEDIA_READ,
     PERMISSIONS.CATEGORY_READ,
     PERMISSIONS.TIP_READ,
+    // Live Stories for Editor (L2)
+    PERMISSIONS.LIVE_STORY_VIEW,
+    PERMISSIONS.LIVE_STORY_CREATE,
+    PERMISSIONS.LIVE_STORY_UPDATE_CREATE,
+    PERMISSIONS.LIVE_STORY_EDIT,
+    PERMISSIONS.LIVE_STORY_UPDATE_EDIT,
+    PERMISSIONS.LIVE_STORY_UPDATE_PUBLISH,
     // Editor additions
     PERMISSIONS.ARTICLE_EDIT,
     PERMISSIONS.ARTICLE_REQUEST_CHANGES,

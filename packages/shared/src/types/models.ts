@@ -285,3 +285,73 @@ export interface CreativeGenerationRequest {
   idempotencyKey?: string;
   overlayConfig?: CreativeTextOverlay;
 }
+
+/**
+ * Phase 11.3 Live Stories Models
+ */
+export type LiveStory = Database['public']['Tables']['live_stories']['Row'];
+export type LiveStoryInsert = Database['public']['Tables']['live_stories']['Insert'];
+export type LiveStoryUpdate = Database['public']['Tables']['live_stories']['Update'];
+
+export type LiveStoryUpdateEntry = Database['public']['Tables']['live_story_updates']['Row'];
+export type LiveStoryUpdateEntryInsert = Database['public']['Tables']['live_story_updates']['Insert'];
+export type LiveStoryUpdateEntryUpdate = Database['public']['Tables']['live_story_updates']['Update'];
+
+export type LiveStoryUpdateVersion = Database['public']['Tables']['live_story_update_versions']['Row'];
+export type LiveStoryUpdateVersionInsert = Database['public']['Tables']['live_story_update_versions']['Insert'];
+export type LiveStoryUpdateVersionUpdate = Database['public']['Tables']['live_story_update_versions']['Update'];
+
+export interface PublicLiveStory {
+  id: string;
+  article_id: string | null;
+  title_kn: string;
+  title_en: string | null;
+  slug: string;
+  description_kn: string;
+  description_en: string | null;
+  status: string;
+  category_id: string | null;
+  category?: {
+    name_kn: string;
+    name_en: string | null;
+    slug: string;
+  } | null;
+  thumbnail_url: string | null;
+  is_featured: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  published_at: string | null;
+  closed_at: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicLiveStoryUpdate {
+  id: string;
+  live_story_id: string;
+  sequence_number: number;
+  title_kn: string | null;
+  title_en: string | null;
+  body_kn: string;
+  body_en: string | null;
+  update_type: string;
+  status: string;
+  is_breaking: boolean;
+  is_pinned: boolean;
+  occurred_at: string;
+  published_at: string | null;
+  media_id: string | null;
+  media?: {
+    storage_path_public: string | null;
+    thumbnail_path: string | null;
+    caption_kn: string | null;
+    alt_text_kn: string | null;
+    width: number | null;
+    height: number | null;
+  } | null;
+  public_metadata?: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+}
+
