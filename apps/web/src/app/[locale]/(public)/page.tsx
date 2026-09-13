@@ -4,12 +4,14 @@ import { getTranslations } from 'next-intl/server';
 import {
   getPublicArticles,
   getPublicActiveAd,
+  getPublicActivePoll,
 } from '@/lib/public-data';
 import { ArticleCard } from '@/components/public/ArticleCard';
 import { AdSlot } from '@/components/public/AdSlot';
 import { WeatherWidget } from '@/components/public/WeatherWidget';
 import { MultimediaDesk } from '@/components/public/MultimediaDesk';
 import { CitizenJournalismCTA } from '@/components/public/CitizenJournalismCTA';
+import { PublicPollCard } from '@/components/public/polls/PublicPollCard';
 
 export default async function HomePage({
   params,
@@ -29,6 +31,7 @@ export default async function HomePage({
     photoArticles,
     videoArticles,
     sidebarAd,
+    activePoll,
   ] = await Promise.all([
     getPublicArticles({ isFeatured: true, limit: 1 }),
     getPublicArticles({ limit: 12 }),
@@ -37,6 +40,7 @@ export default async function HomePage({
     getPublicArticles({ categorySlug: 'photo-news', limit: 1 }),
     getPublicArticles({ categorySlug: 'video-news', limit: 1 }),
     getPublicActiveAd('sidebar_top'),
+    getPublicActivePoll(),
   ]);
 
   const heroArticle = featuredArticles[0] || latestArticles[0];
@@ -206,6 +210,11 @@ export default async function HomePage({
                     {isKn ? 'ಸ್ಥಳೀಯ ರೈತರು & ಉದ್ಯಮಗಳಿಗೆ ಪ್ರೋತ್ಸಾಹ' : 'Supporting Local Growers & News'}
                   </span>
                 </div>
+              )}
+
+              {/* Active Public Opinion Poll Card */}
+              {activePoll && (
+                <PublicPollCard poll={activePoll} locale={locale} compact={true} />
               )}
 
               {/* Kodagu Weather Widget */}

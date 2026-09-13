@@ -356,3 +356,87 @@ export async function searchPublicArticles(
     return [];
   }
 }
+
+export interface PublicPollOptionData {
+  id: string;
+  poll_id: string;
+  label_kn: string;
+  label_en: string | null;
+  sort_order: number;
+}
+
+export interface PublicPollData {
+  id: string;
+  question_kn: string;
+  question_en: string | null;
+  description_kn: string | null;
+  description_en: string | null;
+  status: string;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  total_votes: number;
+  show_results_before_vote: boolean;
+  show_results_after_vote: boolean;
+  options: PublicPollOptionData[];
+}
+
+/**
+ * Fetches active, eligible public polls adhering strictly to public RLS and scheduling.
+ */
+export async function getPublicActivePolls(limit: number = 10): Promise<PublicPollData[]> {
+  try {
+    const supabase = await createClient();
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
+      .from('polls')
+      .select(`
+        id,
+        question_kn,
+        question_en,
+        description_kn,
+        description_en,
+        status,
+        is_active,
+        starts_at,
+        ends_at,
+        total_votes,
+        show_results_before_vote,
+        show_results_after_vote,
+        options:poll_options (
+          id,
+          poll_id,
+          label_kn,
+          label_en,
+          sort_order
+        )
+      `)
+      .in('status', ['active', 'published'])
+      .eq('is_active', true)
+      .is('deleted_at', null)
+      .or(`starts_at.is.null,starts_at.lte.${now}`)
+      .or(`ends_at.is.null,ends_at.gte.${now}`)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error || !data) {
+      return [];
+    }
+
+    return (data as any[]).map((poll) => ({
+      ...poll,
+      options: (poll.options || []).sort((a: any, b: any) => a.sort_order - b.sort_order),
+    })) as PublicPollData[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetches the primary active public poll for homepage or widget embedding.
+ */
+export async function getPublicActivePoll(): Promise<PublicPollData | null> {
+  const polls = await getPublicActivePolls(1);
+  return polls[0] || null;
+}
+

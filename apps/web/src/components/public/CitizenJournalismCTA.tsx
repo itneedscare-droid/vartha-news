@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import Link from 'next/link';
 
 export interface CitizenJournalismCTAProps {
   locale?: string;
@@ -6,6 +6,7 @@ export interface CitizenJournalismCTAProps {
 
 export function CitizenJournalismCTA({ locale = 'kn' }: CitizenJournalismCTAProps) {
   const isKn = locale === 'kn';
+  const sendNewsUrl = locale === 'en' ? '/en/send-news' : '/send-news';
 
   return (
     <section className="w-full pb-8 sm:pb-12" aria-label="Citizen Journalism">
@@ -37,17 +38,15 @@ export function CitizenJournalismCTA({ locale = 'kn' }: CitizenJournalismCTAProp
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-          <a
-            href="https://wa.me/918272200000"
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href={sendNewsUrl}
             className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 bg-[#a1000c] text-white text-[11px] font-bold uppercase tracking-wider rounded-xs hover:bg-[#c81e1e] active:scale-[0.98] transition-all shadow-xs group"
           >
             <svg className="w-4 h-4 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
             </svg>
-            <span>{isKn ? 'ಸುದ್ದಿ ಕಳುಹಿಸಿ (WhatsApp / ವೆಬ್)' : 'Send News (WhatsApp / Web)'}</span>
-          </a>
+            <span>{isKn ? '📰 ನಮಗೆ ಸುದ್ದಿ ಕಳುಹಿಸಿ' : '📰 Send Us News'}</span>
+          </Link>
           <a
             href="tel:08272228899"
             className="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 bg-[#f5f3f1] text-[#1a1a1a] text-[11px] font-bold uppercase tracking-wider rounded-xs hover:bg-[#ebe8e5] transition-colors border border-[#e5e2df]"

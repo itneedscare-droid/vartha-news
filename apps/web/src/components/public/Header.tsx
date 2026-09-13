@@ -319,6 +319,20 @@ export function Header({
                     </Link>
                   );
                 })}
+                <div className="border-t border-[#e5e2df] my-1 pt-1">
+                  <Link
+                    href={locale === 'en' ? '/en/polls' : '/polls'}
+                    className="block px-4 py-2 text-xs font-semibold text-[#a1000c] hover:bg-[#f5f3f1]"
+                  >
+                    📊 {locale === 'kn' ? 'ಸಮೀಕ್ಷೆಗಳು' : 'Polls'}
+                  </Link>
+                  <Link
+                    href={locale === 'en' ? '/en/send-news' : '/send-news'}
+                    className="block px-4 py-2 text-xs font-semibold text-[#a1000c] hover:bg-[#f5f3f1]"
+                  >
+                    📰 {locale === 'kn' ? 'ನಮಗೆ ಸುದ್ದಿ ಕಳುಹಿಸಿ' : 'Send Us News'}
+                  </Link>
+                </div>
               </div>
             </div>
           )}
@@ -349,6 +363,26 @@ export function Header({
                 title={locale === 'kn' ? 'Switch to English' : 'ಕನ್ನಡಕ್ಕೆ ಬದಲಿಸಿ'}
               >
                 <span>{t('switch_language')}</span>
+              </Link>
+            </div>
+
+            {/* Public Services: Polls & Citizen News Tips */}
+            <div className="pt-2 pb-2 border-b border-[#e5e2df] grid grid-cols-2 gap-2">
+              <Link
+                href={locale === 'en' ? '/en/polls' : '/polls'}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xs text-xs font-bold text-[#a1000c] bg-[#a1000c]/10 hover:bg-[#a1000c]/20 transition-colors"
+              >
+                <span>📊</span>
+                <span>{locale === 'kn' ? 'ಸಮೀಕ್ಷೆಗಳು' : 'Polls'}</span>
+              </Link>
+              <Link
+                href={locale === 'en' ? '/en/send-news' : '/send-news'}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xs text-xs font-bold text-[#a1000c] bg-[#a1000c]/10 hover:bg-[#a1000c]/20 transition-colors"
+              >
+                <span>📰</span>
+                <span>{locale === 'kn' ? 'ಸುದ್ದಿ ಕಳುಹಿಸಿ' : 'Send News'}</span>
               </Link>
             </div>
 

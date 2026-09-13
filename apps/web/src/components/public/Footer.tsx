@@ -139,6 +139,22 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                   </li>
                 );
               })}
+              <li className="pt-1 border-t border-[#2c2d30]/60">
+                <Link
+                  href={locale === 'en' ? '/en/polls' : '/polls'}
+                  className="text-xs text-[#a1000c] hover:text-[#c81e1e] font-semibold transition-colors block"
+                >
+                  📊 {locale === 'kn' ? 'ಸಮೀಕ್ಷೆಗಳು' : 'Public Polls'}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={locale === 'en' ? '/en/send-news' : '/send-news'}
+                  className="text-xs text-[#a1000c] hover:text-[#c81e1e] font-semibold transition-colors block"
+                >
+                  📰 {locale === 'kn' ? 'ಸುದ್ದಿ ಕಳುಹಿಸಿ' : 'Send Us News'}
+                </Link>
+              </li>
             </ul>
           </div>
 
