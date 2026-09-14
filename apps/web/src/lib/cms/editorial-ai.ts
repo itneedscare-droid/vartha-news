@@ -112,12 +112,14 @@ export async function requestEditorialSuggestionsAction(
     }
 
     // 5. Compute deterministic source hash
+    // Suggestions depend strictly on (title, content, locale).
+    // Editorial review additionally incorporates (subtitle, excerpt).
     const sourceHash = computeArticleContentHash(
       effectiveTitle,
       effectiveContent,
       effectiveLocale,
-      effectiveSubtitle,
-      effectiveExcerpt
+      input.operation === 'EDITORIAL_REVIEW' ? effectiveSubtitle : undefined,
+      input.operation === 'EDITORIAL_REVIEW' ? effectiveExcerpt : undefined
     );
 
     // 6. Resolve AI provider

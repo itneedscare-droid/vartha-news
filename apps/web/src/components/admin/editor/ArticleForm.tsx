@@ -413,6 +413,7 @@ export function ArticleForm({
             title={title}
             content={contentPlain}
             locale={locale}
+            slug={slug}
             sourceVersion={initialArticle?.version || 1}
             categories={categories}
             currentCategoryId={categoryId}
