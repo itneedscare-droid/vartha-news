@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { submitCitizenTipPublicAction } from '@/lib/public/tips';
 
@@ -61,6 +61,15 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
   // Success State
   const [submittedRefCode, setSubmittedRefCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const formatFileSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
@@ -250,7 +259,10 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
     if (!submittedRefCode) return;
     navigator.clipboard.writeText(submittedRefCode);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    if (copyTimeoutRef.current) {
+      clearTimeout(copyTimeoutRef.current);
+    }
+    copyTimeoutRef.current = setTimeout(() => setCopied(false), 2500);
   };
 
   // SUCCESS SCREEN

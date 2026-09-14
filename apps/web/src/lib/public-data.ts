@@ -572,8 +572,9 @@ export async function getPublicActiveLiveStories(options: {
 
 /**
  * Fetches a single publicly visible live story by its unique slug.
+ * Memoized per server-render request lifecycle with React cache().
  */
-export async function getPublicLiveStoryBySlug(
+export const getPublicLiveStoryBySlug = cache(async function getPublicLiveStoryBySlug(
   slug: string
 ): Promise<PublicLiveStory | null> {
   try {
@@ -618,7 +619,7 @@ export async function getPublicLiveStoryBySlug(
   } catch {
     return null;
   }
-}
+});
 
 /**
  * Fetches published timeline updates for a public live story.

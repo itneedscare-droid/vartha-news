@@ -62,12 +62,30 @@ export function PublicLiveTimeline({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Safe data refresh using public server action
+  const isFetchingRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Safe data refresh using public server action with in-flight overlap lock
   const fetchFreshUpdates = useCallback(async () => {
-    try {
+    if (isFetchingRef.current) {
+      return;
+    }
+    isFetchingRef.current = true;
+    if (isMountedRef.current) {
       setIsRefreshing(true);
       setError(null);
+    }
+
+    try {
       const fresh = await fetchPublicLiveUpdatesAction(storyId);
+      if (!isMountedRef.current) return;
       if (!Array.isArray(fresh)) {
         setError(isKn ? 'ಅಪ್ಡೇಟ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ' : 'Failed to load updates');
         return;
@@ -85,26 +103,71 @@ export function PublicLiveTimeline({
         }
         return fresh;
       });
-    } catch (err: any) {
+    } catch {
       // Safe fallback: preserve current updates and set subtle retry notice
-      setError(isKn ? 'ನೆಟ್‌ವರ್ಕ್ ದೋಷ: ತಾಜಾ ಅಪ್ಡೇಟ್ ಪಡೆಯಲು ವಿಫಲವಾಗಿದೆ' : 'Network error: could not fetch fresh updates');
+      if (isMountedRef.current) {
+        setError(isKn ? 'ನೆಟ್‌ವರ್ಕ್ ದೋಷ: ತಾಜಾ ಅಪ್ಡೇಟ್ ಪಡೆಯಲು ವಿಫಲವಾಗಿದೆ' : 'Network error: could not fetch fresh updates');
+      }
     } finally {
-      setIsRefreshing(false);
+      isFetchingRef.current = false;
+      if (isMountedRef.current) {
+        setIsRefreshing(false);
+      }
     }
   }, [storyId, isScrolledDown, isKn]);
 
-  // Option B: Secure 15s periodic server polling
-  // Public client NEVER subscribes to raw database table realtime events over websockets,
-  // ensuring zero exposure of internal columns (created_by, idempotency_key, metadata, retraction_reason).
+  // Option B: Secure, visibility-aware 15s periodic server polling
+  // - Only polls when story is actively 'live' (never on closed or archived stories)
+  // - Automatically pauses polling when the browser tab is hidden to conserve device battery & data
+  // - Immediately triggers a fresh update and resumes polling when the user returns to the tab
+  // - Public client NEVER subscribes to raw database table realtime events over websockets
   useEffect(() => {
-    const pollInterval = setInterval(() => {
-      fetchFreshUpdates();
-    }, 15000);
+    if (storyStatus !== 'live') {
+      return;
+    }
+
+    let pollInterval: NodeJS.Timeout | null = null;
+
+    const startPolling = () => {
+      if (!pollInterval) {
+        pollInterval = setInterval(() => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+            fetchFreshUpdates();
+          }
+        }, 15000);
+      }
+    };
+
+    const stopPolling = () => {
+      if (pollInterval) {
+        clearInterval(pollInterval);
+        pollInterval = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        fetchFreshUpdates();
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      if (document.visibilityState === 'visible') {
+        startPolling();
+      }
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
 
     return () => {
-      clearInterval(pollInterval);
+      stopPolling();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
     };
-  }, [fetchFreshUpdates]);
+  }, [storyStatus, fetchFreshUpdates]);
 
   function scrollToTop() {
     setNewUpdateCount(0);

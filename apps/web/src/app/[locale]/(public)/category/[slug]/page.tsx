@@ -170,7 +170,7 @@ export default async function CategoryArchivePage({
         <div className="flex items-center justify-center gap-3 pt-6">
           {currentPage > 1 && (
             <Link
-              href={`/category/${slug}?page=${currentPage - 1}`}
+              href={locale === 'en' ? `/en/category/${slug}?page=${currentPage - 1}` : `/category/${slug}?page=${currentPage - 1}`}
               className="px-4 py-2 rounded-xs border border-[#e5e2df] bg-white text-xs font-bold text-[#1a1a1a] hover:bg-[#f5f3f1] shadow-xs"
             >
               {locale === 'kn' ? 'ಹಿಂದಿನ ಪುಟ' : 'Previous'}
@@ -180,7 +180,7 @@ export default async function CategoryArchivePage({
             {locale === 'kn' ? `ಪುಟ ${currentPage}` : `Page ${currentPage}`}
           </span>
           <Link
-            href={`/category/${slug}?page=${currentPage + 1}`}
+            href={locale === 'en' ? `/en/category/${slug}?page=${currentPage + 1}` : `/category/${slug}?page=${currentPage + 1}`}
             className="px-4 py-2 rounded-xs border border-[#e5e2df] bg-white text-xs font-bold text-[#1a1a1a] hover:bg-[#f5f3f1] shadow-xs"
           >
             {locale === 'kn' ? 'ಮುಂದಿನ ಪುಟ' : 'Next'}

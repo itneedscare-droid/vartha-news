@@ -53,19 +53,19 @@ export function Header({
     const queryString = query ? `?${query}` : '';
 
     if (locale === 'en') {
-      // Switching from English to Kannada:
-      // /en                  -> /kn
-      // /en/category/photo-news -> /kn/category/photo-news
-      // /en/news/example-slug -> /kn/news/example-slug
-      // /en/search?q=test    -> /kn/search?q=test
+      // Switching from English to Kannada (canonical default locale with prefix 'as-needed'):
+      // /en                  -> /
+      // /en/category/photo-news -> /category/photo-news
+      // /en/news/example-slug -> /news/example-slug
+      // /en/search?q=test    -> /search?q=test
       if (pathname === '/en' || pathname === '/en/') {
-        return `/kn${queryString}`;
+        return `/${queryString}`;
       }
       if (pathname.startsWith('/en/')) {
-        return `/kn${pathname.slice(3)}${queryString}`;
+        return `${pathname.slice(3)}${queryString}`;
       }
       const cleanPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
-      return `/kn${cleanPath === '/' ? '' : cleanPath}${queryString}`;
+      return `${cleanPath === '/' ? '/' : cleanPath}${queryString}`;
     } else {
       // Switching from Kannada to English:
       // / or /kn             -> /en
