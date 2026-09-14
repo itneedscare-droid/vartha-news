@@ -28,7 +28,7 @@ export function BreakingNewsTicker({ items, locale = 'kn' }: BreakingNewsTickerP
             aria-label={locale === 'kn' ? '🔴 ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್' : '🔴 BREAKING NEWS'}
             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xs bg-white text-[#a1000c] font-bold text-[10px] sm:text-xs uppercase tracking-wider flex-shrink-0 shadow-xs"
           >
-            <span className="w-2 h-2 rounded-full bg-[#dc2626] animate-pulse" aria-hidden="true" />
+            <span className="w-2 h-2 rounded-full bg-[#dc2626] animate-pulse motion-reduce:animate-none" aria-hidden="true" />
             <span>{badgeText}</span>
           </span>
           <Link

@@ -7,8 +7,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Noto Sans Kannada', 'Noto Sans', 'Inter', 'system-ui', 'sans-serif'],
-        serif: ['Noto Serif Kannada', 'Noto Serif', 'Georgia', 'serif'],
+        sans: ['var(--font-noto-sans-kannada)', 'Noto Sans Kannada', 'var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-noto-serif-kannada)', 'Noto Serif Kannada', 'Georgia', 'serif'],
       },
       colors: {
         primary: {

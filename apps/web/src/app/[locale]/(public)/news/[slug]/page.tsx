@@ -167,7 +167,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         <div className="flex items-center gap-2">
           {article.is_breaking && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xs bg-[#dc2626] text-white text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
               {locale === 'kn' ? 'ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್' : 'BREAKING NEWS'}
             </span>
           )}

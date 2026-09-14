@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import type { ArticleCardData } from '@/components/public/ArticleCard';
 import type { HeaderCategory } from '@/components/public/Header';
@@ -12,8 +13,9 @@ import type { PublicLiveStory, PublicLiveStoryUpdate } from '@vartha/shared';
 
 /**
  * Fetches all active categories for navigation and filtering.
+ * Memoized per server-render request lifecycle with React cache().
  */
-export async function getPublicCategories(): Promise<HeaderCategory[]> {
+export const getPublicCategories = cache(async function getPublicCategories(): Promise<HeaderCategory[]> {
   try {
     const supabase = await createClient();
     const { data, error } = await supabase
@@ -30,7 +32,43 @@ export async function getPublicCategories(): Promise<HeaderCategory[]> {
   } catch {
     return [];
   }
+});
+
+export interface PublicCategoryDetail {
+  id: string;
+  name_kn: string;
+  name_en?: string | null;
+  slug: string;
+  description_kn?: string | null;
+  description_en?: string | null;
+  parent_id?: string | null;
 }
+
+/**
+ * Fetches category details by slug.
+ * Memoized per server-render request lifecycle with React cache().
+ */
+export const getPublicCategoryBySlug = cache(async function getPublicCategoryBySlug(
+  slug: string
+): Promise<PublicCategoryDetail | null> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('categories')
+      .select('id, name_kn, name_en, slug, description_kn, description_en, parent_id')
+      .eq('slug', slug)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (error || !data) {
+      return null;
+    }
+
+    return data as unknown as PublicCategoryDetail;
+  } catch {
+    return null;
+  }
+});
 
 /**
  * Fetches published articles with optional filtering and pagination.
@@ -130,7 +168,7 @@ export interface FullArticleData extends ArticleCardData {
  * Fetches a single published article by its transliterated English slug.
  * If locale === 'en', attempts to merge the translation from article_translations.
  */
-export async function getPublicArticleBySlug(
+export const getPublicArticleBySlug = cache(async function getPublicArticleBySlug(
   slug: string,
   locale: string = 'kn'
 ): Promise<FullArticleData | null> {
@@ -218,7 +256,7 @@ export async function getPublicArticleBySlug(
   } catch {
     return null;
   }
-}
+});
 
 /**
  * Fetches active breaking news items.

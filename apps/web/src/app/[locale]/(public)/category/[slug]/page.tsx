@@ -2,8 +2,7 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { createClient } from '@/lib/supabase/server';
-import { getPublicArticles } from '@/lib/public-data';
+import { getPublicArticles, getPublicCategoryBySlug } from '@/lib/public-data';
 import { getBranding } from '@/lib/branding/config';
 import { ArticleCard } from '@/components/public/ArticleCard';
 
@@ -14,23 +13,10 @@ interface CategoryPageProps {
 
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { locale, slug } = await params;
-  const supabase = await createClient();
-  const [branding, { data: categoryRaw }] = await Promise.all([
+  const [branding, category] = await Promise.all([
     getBranding(),
-    supabase
-      .from('categories')
-      .select('name_kn, name_en, description_kn, description_en')
-      .eq('slug', slug)
-      .eq('is_active', true)
-      .maybeSingle(),
+    getPublicCategoryBySlug(slug),
   ]);
-
-  const category = (categoryRaw as unknown) as {
-    name_kn: string;
-    name_en?: string | null;
-    description_kn?: string | null;
-    description_en?: string | null;
-  } | null;
 
   if (!category) {
     return {
@@ -68,25 +54,8 @@ export default async function CategoryArchivePage({
   const limit = 12;
   const offset = (currentPage - 1) * limit;
 
-  const supabase = await createClient();
-
-  // Fetch category details
-  const { data: categoryData } = await supabase
-    .from('categories')
-    .select('id, name_kn, name_en, slug, description_kn, description_en, parent_id')
-    .eq('slug', slug)
-    .eq('is_active', true)
-    .maybeSingle();
-
-  const category = (categoryData as unknown) as {
-    id: string;
-    name_kn: string;
-    name_en?: string | null;
-    slug: string;
-    description_kn?: string | null;
-    description_en?: string | null;
-    parent_id?: string | null;
-  } | null;
+  // Fetch category details (deduplicated with generateMetadata via React cache)
+  const category = await getPublicCategoryBySlug(slug);
 
   if (!category) {
     notFound();

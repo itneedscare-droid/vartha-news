@@ -32,7 +32,7 @@ export function YouTubeLiveBanner({
       <div className="bg-red-700 px-4 py-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="relative flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+            <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
             <span className="relative inline-flex rounded-full h-3 w-3 bg-white" />
           </span>
           <span className="font-bold text-xs uppercase tracking-wider text-white">
@@ -108,7 +108,7 @@ export function LiveNowBar({ config, locale = 'kn' }: LiveNowBarProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 overflow-hidden">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xs bg-[#dc2626] text-white font-bold text-[10px] sm:text-xs uppercase tracking-wider shrink-0 shadow-xs">
-            <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
             <span>LIVE NOW</span>
           </span>
 

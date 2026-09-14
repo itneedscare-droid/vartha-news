@@ -164,6 +164,7 @@ export function Header({
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="lg:hidden p-2 rounded-xs text-[#1a1a1a] hover:text-[#a1000c] hover:bg-[#f5f3f1] transition-colors shrink-0"
             aria-label="Toggle Navigation"
+            aria-expanded={mobileMenuOpen}
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {mobileMenuOpen ? (
@@ -227,6 +228,7 @@ export function Header({
               onClick={() => setSearchOpen(!searchOpen)}
               className="p-2.5 rounded-full text-[#5c5b59] hover:text-[#a1000c] hover:bg-[#f5f3f1] transition-colors"
               aria-label={t('search')}
+              aria-expanded={searchOpen}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -291,7 +293,7 @@ export function Header({
                         : 'text-white/90 hover:text-white hover:bg-[#80000a]'
                     }`}
                   >
-                    {isKodagu && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse mr-1.5" />}
+                    {isKodagu && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none mr-1.5" />}
                     {label}
                   </Link>
                 </li>

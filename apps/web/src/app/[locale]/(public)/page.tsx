@@ -136,7 +136,7 @@ export default async function HomePage({
               <div className="bg-white p-4 sm:p-5 rounded-xs shadow-xs border border-[#e5e2df]">
                 <div className="flex items-center justify-between pb-2 border-b-2 border-[#a1000c]">
                   <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#c81e1e] animate-pulse" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#c81e1e] animate-pulse motion-reduce:animate-none" />
                     <h2 className="font-serif-kn text-[19px] sm:text-[20px] font-bold text-[#1a1a1a] tracking-tight">
                       {isKn ? 'ತಾಜಾ & ಟ್ರೆಂಡಿಂಗ್ ಸುದ್ದಿ' : 'Trending Wire'}
                     </h2>
@@ -162,7 +162,7 @@ export default async function HomePage({
                 <div className="mt-3 pt-2.5 border-t border-[#e5e2df] flex items-center justify-between text-[11px]">
                   <span className="text-[#5c5b59] flex items-center gap-1.5 font-medium">
                     <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#dc2626] opacity-75" />
+                      <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-[#dc2626] opacity-75" />
                       <span className="relative inline-flex rounded-full h-2 w-2 bg-[#dc2626]" />
                     </span>
                     <span>{isKn ? 'ಲೈವ್ ನ್ಯೂಸ್‌ಫೀಡ್ ಆಟೋ-ಅಪ್‌ಡೇಟ್' : 'Live Auto-Updating Wire'}</span>
