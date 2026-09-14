@@ -160,3 +160,62 @@ export async function getArticleDuplicateResults(
 
   return (data || []) as unknown as DuplicateDetectionResult[];
 }
+
+/**
+ * Server action to fetch candidate article details for side-by-side comparison.
+ * Enforces staff authentication, view permission, and L1 author-privacy boundaries.
+ * Reporters (L1) cannot view unpublished candidates of other authors.
+ */
+export async function getCandidateComparisonAction(candidateId: string) {
+  const staff = await requireStaffUser();
+
+  if (!staff.hasPermission(PERMISSIONS.DUPLICATE_DETECTION_VIEW)) {
+    throw new Error('Forbidden: duplicate_detection.view permission required.');
+  }
+
+  // Validate candidateId UUID format
+  if (!candidateId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidateId)) {
+    throw new Error('Invalid candidate ID format.');
+  }
+
+  const supabase = await createClient();
+
+  const { data: article, error } = await (supabase
+    .from('articles') as any)
+    .select(`
+      id,
+      title,
+      excerpt,
+      content_plain,
+      status,
+      published_at,
+      created_at,
+      author_id,
+      author:profiles!articles_author_id_fkey(full_name, display_name_kn),
+      category:categories!articles_category_id_fkey(name_kn, name_en)
+    `)
+    .eq('id', candidateId)
+    .single();
+
+  if (error || !article) {
+    throw new Error('Candidate article not found or inaccessible.');
+  }
+
+  // Security boundary: L1 reporters cannot view unpublished candidates from other authors
+  const canReview = staff.hasPermission(PERMISSIONS.DUPLICATE_DETECTION_REVIEW);
+  if (!canReview && article.status !== 'published' && article.author_id !== staff.user.id) {
+    throw new Error('Forbidden: Reporters cannot inspect unpublished candidate articles from other authors.');
+  }
+
+  return {
+    id: article.id,
+    title: article.title,
+    excerpt: article.excerpt || '',
+    content_plain: article.content_plain || '',
+    status: article.status,
+    published_at: article.published_at,
+    created_at: article.created_at,
+    author_name: article.author?.display_name_kn || article.author?.full_name || 'Staff Writer',
+    category_name: article.category?.name_kn || article.category?.name_en || '',
+  };
+}

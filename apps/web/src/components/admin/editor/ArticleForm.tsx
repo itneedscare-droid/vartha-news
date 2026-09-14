@@ -9,6 +9,7 @@ import { ArticleWorkflowBar } from './ArticleWorkflowBar';
 import { VersionHistoryModal } from './VersionHistoryModal';
 import { EditorialCorrectionModal } from './EditorialCorrectionModal';
 import { AIAssistPanel } from './AIAssistPanel';
+import { DuplicateDetectionPanel } from './DuplicateDetectionPanel';
 import {
   saveArticleAction,
   transitionArticleStatusAction,
@@ -79,6 +80,7 @@ export function ArticleForm({
   );
   const [correctionNotice, setCorrectionNotice] = useState('');
   const [correctionReason, setCorrectionReason] = useState('');
+  const [duplicateMatchesCount, setDuplicateMatchesCount] = useState<number>(0);
 
   // Modals & Controls
   const [thumbnailModalOpen, setThumbnailModalOpen] = useState(false);
@@ -309,6 +311,25 @@ export function ArticleForm({
                 className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold rounded-lg border border-amber-200 transition-colors flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <span>📝 {locale === 'kn' ? 'ತಿದ್ದುಪಡಿಗಳು' : 'Corrections'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('duplicate-detection-section');
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <span>🔍</span>
+                <span>{locale === 'kn' ? 'ಡುಪ್ಲಿಕೇಟ್ ಪರಿಶೀಲನೆ' : 'Duplicate Check'}</span>
+                {duplicateMatchesCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900 font-mono">
+                    {duplicateMatchesCount}
+                  </span>
+                )}
               </button>
             </>
           )}
@@ -545,6 +566,18 @@ export function ArticleForm({
               </div>
             )}
           </div>
+
+          {/* Duplicate Detection (Editorial Intelligence) */}
+          <DuplicateDetectionPanel
+            articleId={initialArticle?.id}
+            role={role}
+            locale={locale}
+            title={title}
+            contentPlain={contentPlain}
+            excerpt={initialArticle?.excerpt || ''}
+            categoryName={categories.find((c) => c.id === categoryId)?.name_kn}
+            onMatchesCountChange={setDuplicateMatchesCount}
+          />
 
           {/* Source Attribution */}
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
