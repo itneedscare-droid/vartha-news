@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeJsonLdStringify } from '@vartha/shared';
 
 export interface NewsArticleJsonLdProps {
   url: string;
@@ -92,12 +93,12 @@ export function NewsArticleJsonLd({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaArticle) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(schemaArticle) }}
       />
       {schemaBreadcrumbs && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaBreadcrumbs) }}
+          dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(schemaBreadcrumbs) }}
         />
       )}
     </>

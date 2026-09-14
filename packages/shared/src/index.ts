@@ -14,3 +14,4 @@ export * from './types/editorial-ai';
 export * from './utils/date';
 export * from './utils/slug';
 export * from './utils/diff';
+export * from './utils/json-ld';

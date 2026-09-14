@@ -1,5 +1,5 @@
 import React from 'react';
-import type { PublicLiveStoryUpdate } from '@vartha/shared';
+import { safeJsonLdStringify, type PublicLiveStoryUpdate } from '@vartha/shared';
 
 export interface LiveStoryJsonLdProps {
   url: string;
@@ -16,16 +16,6 @@ export interface LiveStoryJsonLdProps {
   categoryName?: string | null;
   categoryUrl?: string | null;
   updates?: PublicLiveStoryUpdate[];
-}
-
-/**
- * Escapes characters that could break out of a `<script>` tag.
- */
-function safeJsonLdStringify(obj: any): string {
-  return JSON.stringify(obj)
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026');
 }
 
 export function LiveStoryJsonLd({
