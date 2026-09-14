@@ -1,6 +1,7 @@
-﻿import React from 'react';
+import React from 'react';
 import Link from 'next/link';
 import type { ArticleCardData } from '@/components/public/ArticleCard';
+import { NewsImage } from './NewsImage';
 
 export interface MultimediaDeskProps {
   videoArticle?: ArticleCardData | null;
@@ -77,16 +78,16 @@ export function MultimediaDesk({
             className="lg:col-span-7 flex flex-col bg-[#202123] rounded-xs overflow-hidden group cursor-pointer border border-[#2c2d30] shadow-sm hover:border-[#dc2626]/50 transition-all"
           >
             <div className="relative w-full aspect-video bg-[#1a1a1a] overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <NewsImage
                 src={videoImage}
                 alt={videoTitle}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 opacity-90 group-hover:opacity-100"
-                loading="lazy"
+                priority={false}
+                sizes="(max-width: 1024px) 100vw, 58vw"
+                className="object-cover transition-transform duration-700 group-hover:scale-105 opacity-90 group-hover:opacity-100"
               />
 
               {/* Video Badges */}
-              <div className="absolute top-3 left-3 flex items-center gap-2">
+              <div className="absolute top-3 left-3 flex items-center gap-2 z-10">
                 <span className="px-2.5 py-1 rounded-xs bg-[#c81e1e] text-white text-[10px] font-bold uppercase flex items-center gap-1 shadow-xs">
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -99,7 +100,7 @@ export function MultimediaDesk({
               </div>
 
               {/* Big Centered Play Button Overlay */}
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div className="w-14 sm:w-16 h-14 sm:h-16 rounded-full bg-[#c81e1e]/90 text-white flex items-center justify-center group-hover:scale-110 group-hover:bg-[#c81e1e] transition-all shadow-2xl">
                   <svg className="w-7 sm:w-8 h-7 sm:h-8 fill-current ml-1" viewBox="0 0 24 24">
                     <path d="M8 5v14l11-7z" />
@@ -108,7 +109,7 @@ export function MultimediaDesk({
               </div>
 
               {/* Viewership Tag */}
-              <div className="absolute bottom-3 right-3 bg-[#161718]/90 px-2.5 py-1 rounded-xs text-[#f0eeec] text-[11px] flex items-center gap-1 font-medium">
+              <div className="absolute bottom-3 right-3 bg-[#161718]/90 px-2.5 py-1 rounded-xs text-[#f0eeec] text-[11px] flex items-center gap-1 font-medium z-10">
                 <svg className="w-3.5 h-3.5 text-[#dc2626]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
@@ -136,12 +137,12 @@ export function MultimediaDesk({
             className="lg:col-span-5 flex flex-col bg-[#202123] rounded-xs overflow-hidden group cursor-pointer justify-between border border-[#2c2d30] shadow-sm hover:border-[#4c1d95]/50 transition-all"
           >
             <div className="relative w-full aspect-[4/3] bg-[#1a1a1a] overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <NewsImage
                 src={photoImage}
                 alt={photoTitle}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 opacity-90 group-hover:opacity-100"
-                loading="lazy"
+                priority={false}
+                sizes="(max-width: 1024px) 100vw, 42vw"
+                className="object-cover transition-transform duration-700 group-hover:scale-105 opacity-90 group-hover:opacity-100"
               />
               <div className="absolute top-3 left-3">
                 <span className="px-2.5 py-1 rounded-xs bg-[#4c1d95] text-white text-[10px] font-bold uppercase flex items-center gap-1 shadow-xs">

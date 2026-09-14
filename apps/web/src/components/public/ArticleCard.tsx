@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { formatTimeAgo } from '@vartha/shared';
+import { NewsImage } from './NewsImage';
 
 export interface ArticleCardData {
   id: string;
@@ -43,6 +44,7 @@ export function ArticleCard({
   article,
   locale = 'kn',
   variant = 'grid',
+  priorityImage,
 }: ArticleCardProps) {
   const articleUrl = locale === 'en' ? `/en/news/${article.slug}` : `/news/${article.slug}`;
 
@@ -150,18 +152,19 @@ export function ArticleCard({
           className="relative w-full aspect-[16/9] overflow-hidden rounded-xs bg-[#ebe8e5] group block my-3 shadow-xs"
         >
           {article.thumbnail_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <NewsImage
               src={article.thumbnail_url}
               alt={article.title}
-              className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
-              loading="eager"
+              priority={priorityImage ?? true}
+              sizes="(max-width: 1024px) 100vw, 66vw"
+              className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+              fallbackPlaceholder={imagePlaceholder}
             />
           ) : (
             imagePlaceholder
           )}
           {article.tag && (
-            <div className="absolute top-3 left-3 bg-[#161718]/90 text-white px-2.5 py-1 rounded-xs text-[10px] font-bold flex items-center gap-1.5 shadow-xs">
+            <div className="absolute top-3 left-3 bg-[#161718]/90 text-white px-2.5 py-1 rounded-xs text-[10px] font-bold flex items-center gap-1.5 shadow-xs z-10">
               <span>{article.tag}</span>
             </div>
           )}
@@ -178,12 +181,15 @@ export function ArticleCard({
         {authorName && (
           <div className="flex items-center gap-2 pt-3 mt-2 border-t border-[#e5e2df] text-xs text-[#5c5b59]">
             {article.author?.avatar_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={article.author.avatar_url}
-                alt={authorName}
-                className="w-6 h-6 rounded-full object-cover border border-[#e5e2df]"
-              />
+              <div className="relative w-6 h-6 rounded-full overflow-hidden shrink-0 border border-[#e5e2df]">
+                <NewsImage
+                  src={article.author.avatar_url}
+                  alt={authorName}
+                  width={24}
+                  height={24}
+                  className="w-full h-full object-cover"
+                />
+              </div>
             )}
             <span className="font-medium text-[#1a1a1a]">{authorName}</span>
           </div>
@@ -207,18 +213,19 @@ export function ArticleCard({
         {!hasAccent && (
           <Link href={articleUrl} className="block relative aspect-[16/10] w-full overflow-hidden bg-[#ebe8e5]">
             {article.thumbnail_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <NewsImage
                 src={article.thumbnail_url}
                 alt={article.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                loading="lazy"
+                priority={priorityImage ?? false}
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className="object-cover group-hover:scale-105 transition-transform duration-300"
+                fallbackPlaceholder={imagePlaceholder}
               />
             ) : (
               imagePlaceholder
             )}
             {categoryName && (
-              <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-xs text-[11px] font-bold bg-[#a1000c] text-white shadow-xs">
+              <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-xs text-[11px] font-bold bg-[#a1000c] text-white shadow-xs z-10">
                 {categoryName}
               </span>
             )}
@@ -270,12 +277,13 @@ export function ArticleCard({
           className="relative flex-shrink-0 w-24 sm:w-32 aspect-[4/3] rounded-xs overflow-hidden bg-[#ebe8e5] border border-[#e5e2df]/70 shadow-xs"
         >
           {article.thumbnail_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <NewsImage
               src={article.thumbnail_url}
               alt={article.title}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              loading="lazy"
+              priority={priorityImage ?? false}
+              sizes="128px"
+              className="object-cover group-hover:scale-105 transition-transform duration-300"
+              fallbackPlaceholder={imagePlaceholder}
             />
           ) : (
             imagePlaceholder
@@ -346,18 +354,19 @@ export function ArticleCard({
     <article className="group flex flex-col rounded-xs overflow-hidden bg-white border border-[#e5e2df] shadow-xs hover:shadow-sm transition-shadow">
       <Link href={articleUrl} className="block relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden bg-[#ebe8e5]">
         {article.thumbnail_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <NewsImage
             src={article.thumbnail_url}
             alt={article.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            loading="lazy"
+            priority={priorityImage ?? false}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            className="object-cover group-hover:scale-105 transition-transform duration-300"
+            fallbackPlaceholder={imagePlaceholder}
           />
         ) : (
           imagePlaceholder
         )}
         {categoryName && (
-          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-xs text-[10px] sm:text-[11px] font-bold bg-[#a1000c] text-white shadow-xs">
+          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-xs text-[10px] sm:text-[11px] font-bold bg-[#a1000c] text-white shadow-xs z-10">
             {categoryName}
           </span>
         )}

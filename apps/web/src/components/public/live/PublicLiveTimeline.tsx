@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchPublicLiveUpdatesAction } from '@/lib/actions/public-live';
 import type { PublicLiveStoryUpdate } from '@vartha/shared';
+import { isSafePublicImageUrl } from '@/lib/media/safety';
 
 interface PublicLiveTimelineProps {
   storyId: string;
@@ -269,9 +270,7 @@ interface TimelineUpdateCardProps {
 }
 
 function isSafeMediaUrl(url: string | null | undefined): boolean {
-  if (!url) return false;
-  const trimmed = url.trim();
-  return trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/');
+  return isSafePublicImageUrl(url);
 }
 
 function TimelineUpdateCard({ update, isKn, isPinnedView }: TimelineUpdateCardProps) {
@@ -369,8 +368,11 @@ function TimelineUpdateCard({ update, isKn, isPinnedView }: TimelineUpdateCardPr
             <img
               src={mediaUrl}
               alt={update.media?.alt_text_kn || update.title_kn || 'Live update media'}
+              width={update.media?.width || 800}
+              height={update.media?.height || 500}
               className="w-full max-h-96 object-cover"
               loading="lazy"
+              decoding="async"
             />
           )}
           {update.media?.caption_kn && (

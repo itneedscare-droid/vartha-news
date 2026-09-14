@@ -15,6 +15,7 @@ import { NewsArticleJsonLd } from '@/components/public/NewsArticleJsonLd';
 import { SocialShareButtons } from '@/components/public/SocialShareButtons';
 import { ArticleCard } from '@/components/public/ArticleCard';
 import { AdSlot } from '@/components/public/AdSlot';
+import { NewsImage } from '@/components/public/NewsImage';
 
 interface ArticlePageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -192,12 +193,15 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         <div className="flex flex-wrap items-center justify-between gap-4 py-3.5 border-y border-[#e5e2df] text-xs sm:text-sm text-[#5c5b59]">
           <div className="flex items-center gap-3">
             {article.author?.avatar_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={article.author.avatar_url}
-                alt={authorName}
-                className="w-10 h-10 rounded-full object-cover border border-[#e5e2df]"
-              />
+              <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 border border-[#e5e2df]">
+                <NewsImage
+                  src={article.author.avatar_url}
+                  alt={authorName}
+                  width={40}
+                  height={40}
+                  className="w-full h-full object-cover"
+                />
+              </div>
             ) : (
               <div className="w-10 h-10 rounded-full bg-[#a1000c]/10 text-[#a1000c] font-bold flex items-center justify-center text-sm border border-[#a1000c]/20">
                 {authorName.charAt(0)}
@@ -245,16 +249,16 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         </div>
       )}
 
-      {/* 6. Lead Media (Hero Image) */}
+      {/* 6. Lead Media (Hero Image - Primary LCP Candidate) */}
       {article.thumbnail_url && (
         <figure className="my-6">
           <div className="relative aspect-[16/10] sm:aspect-[16/9] rounded-xs overflow-hidden bg-[#ebe8e5] border border-[#e5e2df] shadow-xs">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <NewsImage
               src={article.thumbnail_url}
               alt={article.title}
-              className="w-full h-full object-cover"
-              loading="eager"
+              priority={true}
+              sizes="(max-width: 768px) 100vw, 768px"
+              className="object-cover"
             />
           </div>
           {article.source && (

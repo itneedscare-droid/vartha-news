@@ -112,7 +112,7 @@ export default async function HomePage({
             {/* Left Column (8 cols): Dominant Lead Story + 2 Sub-Stories */}
             <div className="lg:col-span-8 flex flex-col gap-4">
               {heroArticle && (
-                <ArticleCard article={heroArticle} variant="hero" locale={locale} />
+                <ArticleCard article={heroArticle} variant="hero" locale={locale} priorityImage={true} />
               )}
 
               {/* Sub-Stories Split Grid (2-columns) */}

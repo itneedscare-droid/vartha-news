@@ -30,9 +30,77 @@ const securityHeaders = [
   },
 ];
 
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+let customSupabasePattern: {
+  protocol: 'http' | 'https';
+  hostname: string;
+  port?: string;
+  pathname: string;
+} | null = null;
+
+if (supabaseUrl) {
+  try {
+    const parsed = new URL(supabaseUrl);
+    if (parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1' && !parsed.hostname.endsWith('.supabase.co')) {
+      customSupabasePattern = {
+        protocol: parsed.protocol.replace(':', '') as 'http' | 'https',
+        hostname: parsed.hostname,
+        port: parsed.port || undefined,
+        pathname: '/storage/v1/object/public/**',
+      };
+    }
+  } catch {
+    // Ignore malformed URL
+  }
+}
+
+const remotePatterns: Array<{
+  protocol: 'http' | 'https';
+  hostname: string;
+  port?: string;
+  pathname: string;
+}> = [
+  // Local development Supabase Storage
+  {
+    protocol: 'http',
+    hostname: 'localhost',
+    port: '54321',
+    pathname: '/storage/v1/object/public/**',
+  },
+  {
+    protocol: 'http',
+    hostname: '127.0.0.1',
+    port: '54321',
+    pathname: '/storage/v1/object/public/**',
+  },
+  // Production Supabase Storage (strictly public bucket paths only)
+  {
+    protocol: 'https',
+    hostname: '*.supabase.co',
+    pathname: '/storage/v1/object/public/**',
+  },
+  // Curated Unsplash fallback images for multimedia editorial previews
+  {
+    protocol: 'https',
+    hostname: 'images.unsplash.com',
+    pathname: '/**',
+  },
+];
+
+if (customSupabasePattern) {
+  remotePatterns.push(customSupabasePattern);
+}
+
 const nextConfig: NextConfig = {
   // Transpile the shared package
   transpilePackages: ['@vartha/shared'],
+  images: {
+    formats: ['image/avif', 'image/webp'],
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    minimumCacheTTL: 60,
+    remotePatterns,
+  },
   async headers() {
     return [
       {

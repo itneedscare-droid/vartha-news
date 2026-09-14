@@ -1,4 +1,5 @@
 import React from 'react';
+import { isSafePublicImageUrl } from '@/lib/media/safety';
 
 interface TiptapNode {
   type: string;
@@ -100,6 +101,9 @@ function renderNode(node: TiptapNode, index: number): React.ReactNode {
     case 'horizontalRule':
       return <hr key={key} className="my-8 border-gray-200" />;
     case 'image':
+      if (!isSafePublicImageUrl(node.attrs?.src)) {
+        return null;
+      }
       return (
         <figure key={key} className="my-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -108,6 +112,7 @@ function renderNode(node: TiptapNode, index: number): React.ReactNode {
             alt={node.attrs?.alt || ''}
             className="w-full h-auto rounded-lg shadow-sm max-h-[500px] object-cover"
             loading="lazy"
+            decoding="async"
           />
           {node.attrs?.title && (
             <figcaption className="mt-2 text-center text-sm text-gray-500 italic">

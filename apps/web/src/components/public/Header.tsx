@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { AdData } from '@/components/public/AdSlot';
 import { trackAdImpression, trackAdClick } from '@/lib/ads/client-tracker';
+import { isSafePublicImageUrl } from '@/lib/media/safety';
 
 export interface HeaderCategory {
   name_kn: string;
@@ -186,7 +187,7 @@ export function Header({
           </div>
 
           {/* Center: Desktop Header Advertisement Responsive Banner (Visual Slot) */}
-          {headerAd && (
+          {headerAd && isSafePublicImageUrl(headerAd.image_url) && (
             <div className="hidden lg:flex items-center justify-center flex-1 mx-4 max-w-[650px] xl:max-w-[728px]">
               <div className="flex flex-col items-center">
                 <span className="text-[9px] uppercase font-semibold text-[#8c8985] tracking-wider mb-0.5">
@@ -208,6 +209,10 @@ export function Header({
                   <img
                     src={headerAd.image_url}
                     alt={headerAd.title}
+                    width={headerAd.width || 728}
+                    height={headerAd.height || 90}
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-[80px] w-auto object-contain"
                   />
                 </a>

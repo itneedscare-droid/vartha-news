@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { trackAdImpression, trackAdClick } from '@/lib/ads/client-tracker';
+import { isSafePublicImageUrl } from '@/lib/media/safety';
 
 export interface AdData {
   id: string;
@@ -20,6 +21,22 @@ export interface AdSlotProps {
   locale?: string;
 }
 
+const PLACEMENT_DEFAULT_DIMENSIONS: Record<string, { width: number; height: number }> = {
+  header_banner: { width: 728, height: 90 },
+  homepage_top: { width: 970, height: 250 },
+  homepage_middle: { width: 728, height: 90 },
+  homepage_sidebar: { width: 300, height: 250 },
+  sidebar_top: { width: 300, height: 250 },
+  sidebar_bottom: { width: 300, height: 250 },
+  in_feed: { width: 300, height: 250 },
+  article_top: { width: 728, height: 90 },
+  article_middle: { width: 728, height: 90 },
+  article_bottom: { width: 728, height: 90 },
+  footer: { width: 728, height: 90 },
+  mobile_top: { width: 320, height: 100 },
+  mobile_middle: { width: 320, height: 250 },
+};
+
 export function AdSlot({ placement, ad, className = '', locale = 'kn' }: AdSlotProps) {
   useEffect(() => {
     if (ad?.id) {
@@ -27,10 +44,13 @@ export function AdSlot({ placement, ad, className = '', locale = 'kn' }: AdSlotP
     }
   }, [ad?.id, placement, locale]);
 
-  if (!ad) {
+  if (!ad || !isSafePublicImageUrl(ad.image_url)) {
     return null;
   }
 
+  const defaultDims = PLACEMENT_DEFAULT_DIMENSIONS[placement] || { width: 300, height: 250 };
+  const effectiveWidth = ad.width || defaultDims.width;
+  const effectiveHeight = ad.height || defaultDims.height;
   const label = locale === 'kn' ? 'ಜಾಹೀರಾತು' : 'ADVERTISEMENT';
 
   return (
@@ -54,8 +74,11 @@ export function AdSlot({ placement, ad, className = '', locale = 'kn' }: AdSlotP
         <img
           src={ad.image_url}
           alt={ad.alt_text || ad.title}
+          width={effectiveWidth}
+          height={effectiveHeight}
           className="max-w-full h-auto object-cover"
           loading="lazy"
+          decoding="async"
         />
       </a>
     </div>
