@@ -24,6 +24,11 @@ export async function runDuplicateDetectionAction(
     throw new Error('Forbidden: duplicate_detection.run permission required.');
   }
 
+  // Validate articleId UUID format
+  if (!articleId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(articleId)) {
+    throw new Error('Invalid article ID format.');
+  }
+
   const supabase = await createClient();
 
   // 1. Fetch target article to evaluate
@@ -42,8 +47,8 @@ export async function runDuplicateDetectionAction(
     throw new Error('Forbidden: Reporters may only run duplicate detection on their own articles.');
   }
 
-  // 3. Fetch candidate articles via secure candidate selection RPC
-  const limit = options?.candidateLimit || 50;
+  // 3. Fetch candidate articles via secure candidate selection RPC with sanitized limit [1, 100]
+  const limit = Math.min(Math.max(1, Number(options?.candidateLimit) || 50), 100);
   const { data: candidates, error: candError } = await (supabase as any).rpc(
     'get_duplicate_candidates',
     {
@@ -108,7 +113,24 @@ export async function reviewDuplicateDetectionAction(
     throw new Error('Forbidden: duplicate_detection.review permission required (Editors and Chief Editor only).');
   }
 
-  if (notes && notes.length > 2000) {
+  // Validate resultId UUID format
+  if (!resultId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resultId)) {
+    throw new Error('Invalid result ID format.');
+  }
+
+  // Validate decision enum
+  const VALID_DECISIONS: DuplicateReviewDecision[] = [
+    'unreviewed',
+    'not_duplicate',
+    'possible_duplicate',
+    'confirmed_duplicate',
+  ];
+  if (!VALID_DECISIONS.includes(decision)) {
+    throw new Error('Invalid review decision.');
+  }
+
+  const trimmedNotes = notes ? notes.trim() : null;
+  if (trimmedNotes && trimmedNotes.length > 2000) {
     throw new Error('Review notes cannot exceed 2000 characters.');
   }
 
@@ -119,7 +141,7 @@ export async function reviewDuplicateDetectionAction(
     {
       p_result_id: resultId,
       p_decision: decision,
-      p_notes: notes || null,
+      p_notes: trimmedNotes,
     }
   );
 
@@ -135,7 +157,7 @@ export async function reviewDuplicateDetectionAction(
 
 /**
  * Fetches existing duplicate detection results for an article.
- * Respects RLS (L1 reporters can only view their own; L2/L3 can view all).
+ * Respects RLS and server-side author boundary (L1 reporters can only view their own; L2/L3 can view all).
  */
 export async function getArticleDuplicateResults(
   articleId: string
@@ -146,7 +168,26 @@ export async function getArticleDuplicateResults(
     throw new Error('Forbidden: duplicate_detection.view permission required.');
   }
 
+  // Validate articleId UUID format
+  if (!articleId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(articleId)) {
+    throw new Error('Invalid article ID format.');
+  }
+
   const supabase = await createClient();
+
+  // Defense-in-depth: L1 reporters can only view results for their own authored articles
+  const canReview = staff.hasPermission(PERMISSIONS.DUPLICATE_DETECTION_REVIEW);
+  if (!canReview) {
+    const { data: art, error: artErr } = await (supabase
+      .from('articles') as any)
+      .select('author_id')
+      .eq('id', articleId)
+      .single();
+
+    if (artErr || !art || art.author_id !== staff.user.id) {
+      throw new Error('Forbidden: Reporters can only view duplicate detection results for their own articles.');
+    }
+  }
 
   const { data, error } = await (supabase
     .from('duplicate_detection_results') as any)

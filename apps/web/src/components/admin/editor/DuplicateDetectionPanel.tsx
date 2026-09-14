@@ -192,6 +192,7 @@ export function DuplicateDetectionPanel({
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
+          aria-expanded={isExpanded}
           aria-label={isExpanded ? 'Collapse panel' : 'Expand panel'}
           className="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-200/50 transition focus:outline-none focus:ring-2 focus:ring-primary-500"
         >
@@ -254,7 +255,11 @@ export function DuplicateDetectionPanel({
 
           {/* Checking / Loading State */}
           {status === 'checking' && (
-            <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs flex items-center gap-3 animate-pulse">
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs flex items-center gap-3 animate-pulse"
+            >
               <span className="inline-block w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
               <div>
                 <p className="font-bold">
@@ -271,7 +276,10 @@ export function DuplicateDetectionPanel({
 
           {/* Error State */}
           {status === 'error' && errorMessage && (
-            <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5">
+            <div
+              role="alert"
+              className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5"
+            >
               <span className="text-sm">⚠️</span>
               <div>
                 <p className="font-bold">{locale === 'kn' ? 'ಪರಿಶೀಲನಾ ದೋಷ' : 'Detection Error'}</p>
@@ -282,7 +290,11 @@ export function DuplicateDetectionPanel({
 
           {/* Completed with No Matches State */}
           {status === 'completed' && results.length === 0 && (
-            <div className="p-5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs text-center space-y-1">
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs text-center space-y-1"
+            >
               <div className="text-base" aria-hidden="true">✅</div>
               <p className="font-bold text-sm text-emerald-900">
                 {locale === 'kn'
