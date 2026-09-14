@@ -10,6 +10,7 @@ import { VersionHistoryModal } from './VersionHistoryModal';
 import { EditorialCorrectionModal } from './EditorialCorrectionModal';
 import { AIAssistPanel } from './AIAssistPanel';
 import { DuplicateDetectionPanel } from './DuplicateDetectionPanel';
+import { ArticleQualityPanel } from './ArticleQualityPanel';
 import {
   saveArticleAction,
   transitionArticleStatusAction,
@@ -24,6 +25,7 @@ import {
   type ArticleVersion,
   type Category,
   type ArticleStatus,
+  type ArticleQualityReport,
 } from '@vartha/shared';
 
 interface ArticleFormProps {
@@ -81,6 +83,7 @@ export function ArticleForm({
   const [correctionNotice, setCorrectionNotice] = useState('');
   const [correctionReason, setCorrectionReason] = useState('');
   const [duplicateMatchesCount, setDuplicateMatchesCount] = useState<number>(0);
+  const [qualityReport, setQualityReport] = useState<ArticleQualityReport | null>(null);
 
   // Modals & Controls
   const [thumbnailModalOpen, setThumbnailModalOpen] = useState(false);
@@ -331,6 +334,25 @@ export function ArticleForm({
                   </span>
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('quality-panel-section');
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+                className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold rounded-lg border border-blue-200 transition-colors flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <span>📊</span>
+                <span>{locale === 'kn' ? 'ಗುಣಮಟ್ಟ' : 'Quality'}</span>
+                {qualityReport && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-200 text-blue-900 font-mono">
+                    {qualityReport.score}
+                  </span>
+                )}
+              </button>
             </>
           )}
         </div>
@@ -568,16 +590,33 @@ export function ArticleForm({
           </div>
 
           {/* Duplicate Detection (Editorial Intelligence) */}
-          <DuplicateDetectionPanel
-            articleId={initialArticle?.id}
-            role={role}
-            locale={locale}
-            title={title}
-            contentPlain={contentPlain}
-            excerpt={initialArticle?.excerpt || ''}
-            categoryName={categories.find((c) => c.id === categoryId)?.name_kn}
-            onMatchesCountChange={setDuplicateMatchesCount}
-          />
+          <div id="duplicate-detection-section">
+            <DuplicateDetectionPanel
+              articleId={initialArticle?.id}
+              role={role}
+              locale={locale}
+              title={title}
+              contentPlain={contentPlain}
+              excerpt={initialArticle?.excerpt || ''}
+              categoryName={categories.find((c) => c.id === categoryId)?.name_kn}
+              onMatchesCountChange={setDuplicateMatchesCount}
+            />
+          </div>
+
+          {/* Article Quality & Review Warnings (Editorial Intelligence) */}
+          <div id="quality-panel-section">
+            <ArticleQualityPanel
+              articleId={initialArticle?.id}
+              role={role}
+              locale={locale}
+              title={title}
+              contentPlain={contentPlain}
+              excerpt={initialArticle?.excerpt || ''}
+              categoryId={categoryId}
+              slug={slug}
+              onReportChange={setQualityReport}
+            />
+          </div>
 
           {/* Source Attribution */}
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
