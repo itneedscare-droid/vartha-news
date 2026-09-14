@@ -10,6 +10,7 @@ export * from './types/database';
 export * from './types/models';
 export * from './types/duplicate-detection';
 export * from './types/editorial-quality';
+export * from './types/editorial-ai';
 export * from './utils/date';
 export * from './utils/slug';
 export * from './utils/diff';

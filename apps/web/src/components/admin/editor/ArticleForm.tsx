@@ -410,9 +410,14 @@ export function ArticleForm({
             articleId={initialArticle?.id}
             title={title}
             content={contentPlain}
+            locale={locale}
+            sourceVersion={initialArticle?.version || 1}
             categories={categories}
             currentCategoryId={categoryId}
             role={role}
+            existingSubtitle={subtitle}
+            existingSeoTitle={seoTitle}
+            existingSeoDescription={seoDescription}
             onApplyTitle={(newTitle) => setTitle(newTitle)}
             onApplySummary={(dek, excerpt) => {
               setSubtitle(dek);
@@ -422,10 +427,16 @@ export function ArticleForm({
               setSeoDescription(sDesc);
               if (sSlug) setSlug(sSlug);
             }}
+            onApplySocial={(caption, hashtags) => {
+              // Stored or feedback
+            }}
             onApplyCategory={(catId) => setCategoryId(catId)}
             onApplyTranslation={(tTitle, tPlain) => {
               setTitle(tTitle);
               setContentPlain(tPlain);
+            }}
+            onAiAssisted={(provenance) => {
+              setAiGeneratedFields((prev) => ({ ...prev, ...provenance }));
             }}
           />
 

@@ -55,6 +55,18 @@ export interface GenerateSeoOutput {
   confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
 }
 
+export interface GenerateSocialCopyInput {
+  title: string;
+  content: string;
+  locale?: string;
+}
+
+export interface GenerateSocialCopyOutput {
+  caption: string;
+  hashtags: string[];
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+}
+
 export interface SuggestTagsInput {
   title: string;
   content: string;
