@@ -8,6 +8,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ platform: string }> }
 ) {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
+
   try {
     const staff = await requireStaffUser();
     const { platform } = await params;
@@ -17,10 +19,10 @@ export async function GET(
     const errorParam = url.searchParams.get('error');
 
     if (errorParam) {
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/admin/social?error=${errorParam}`);
+      return NextResponse.redirect(`${baseUrl}/admin/social?error=${errorParam}`);
     }
     if (!code || !state) {
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/admin/social?error=missing_params`);
+      return NextResponse.redirect(`${baseUrl}/admin/social?error=missing_params`);
     }
 
     const admin = createSocialAdminClient();
@@ -37,7 +39,7 @@ export async function GET(
       .single();
 
     if (stateError || !oauthState) {
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/admin/social?error=invalid_state`);
+      return NextResponse.redirect(`${baseUrl}/admin/social?error=invalid_state`);
     }
 
     // Mark state as used (atomic)
@@ -47,7 +49,7 @@ export async function GET(
       .eq('state', state);
 
     const provider = getSocialProvider(platform as any);
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/social/oauth/${platform}/callback`;
+    const redirectUri = `${baseUrl}/api/social/oauth/${platform}/callback`;
     const result = await provider.handleOAuthCallback(code, redirectUri, oauthState.code_verifier ?? undefined);
 
     // Encrypt credentials
@@ -72,7 +74,7 @@ export async function GET(
       .single();
 
     if (accountError || !account) {
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/admin/social?error=account_save_failed`);
+      return NextResponse.redirect(`${baseUrl}/admin/social?error=account_save_failed`);
     }
 
     // Upsert credentials
@@ -93,9 +95,9 @@ export async function GET(
       p_metadata: { platform, displayName: result.accountInfo.displayName },
     } as any).maybeSingle();
 
-    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/admin/social?connected=true`);
+    return NextResponse.redirect(`${baseUrl}/admin/social?connected=true`);
   } catch (error) {
     console.error('OAuth callback error:', error);
-    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/admin/social?error=internal`);
+    return NextResponse.redirect(`${baseUrl}/admin/social?error=internal`);
   }
 }

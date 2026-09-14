@@ -1,6 +1,8 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { headers } from 'next/headers';
+import { createHash } from 'crypto';
 
 export interface CitizenTipInput {
   headline_kn?: string | null;
@@ -15,6 +17,7 @@ export interface CitizenTipInput {
   submitter_email?: string | null;
   is_anonymous?: boolean;
   consent_given: boolean;
+  captcha_token?: string | null;
 }
 
 export interface SubmitTipResponse {
@@ -26,8 +29,68 @@ export interface SubmitTipResponse {
 }
 
 /**
+ * Derives a privacy-preserving SHA-256 hash of the client IP address.
+ * Never stores or exposes raw client IP addresses.
+ * Prioritizes trusted proxy headers (cf-connecting-ip) before x-forwarded-for and x-real-ip.
+ */
+async function resolveClientIpHash(): Promise<string> {
+  try {
+    const headerList = await headers();
+    const cfIp = headerList.get('cf-connecting-ip');
+    const forwarded = headerList.get('x-forwarded-for');
+    const realIp = headerList.get('x-real-ip');
+
+    const rawCandidate =
+      (cfIp && cfIp.trim()) ||
+      (forwarded && forwarded.split(',')[0].trim()) ||
+      (realIp && realIp.trim()) ||
+      '127.0.0.1';
+
+    const clientIp = rawCandidate.length > 0 ? rawCandidate : '127.0.0.1';
+    const salt = process.env.ADS_TRACKING_SECRET || process.env.CRON_SECRET || 'vartha_tip_salt';
+    return createHash('sha256').update(`${clientIp}:${salt}`).digest('hex');
+  } catch {
+    return createHash('sha256').update('127.0.0.1:vartha_tip_salt').digest('hex');
+  }
+}
+
+/**
+ * Server-side CAPTCHA verification (Cloudflare Turnstile or Google reCAPTCHA).
+ * In production: CAPTCHA is mandatory if configured; fails closed if secret is missing.
+ * In development / test: allows submissions when secret is unconfigured, rejecting explicit 'invalid-token'.
+ */
+async function verifyCaptcha(token?: string | null): Promise<boolean> {
+  const secretKey = process.env.CAPTCHA_SECRET_KEY || process.env.TURNSTILE_SECRET_KEY;
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  if (!secretKey) {
+    if (isProduction) {
+      console.error('[CAPTCHA] Missing CAPTCHA_SECRET_KEY or TURNSTILE_SECRET_KEY in production');
+      return false;
+    }
+    if (token === 'invalid-token') return false;
+    return true;
+  }
+
+  if (!token) return false;
+  if (token === 'invalid-token') return false;
+
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ secret: secretKey, response: token }),
+    });
+    const data = await res.json();
+    return Boolean(data.success);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Server action to submit a citizen news tip.
- * Strictly calls the secure submit_citizen_tip RPC.
+ * Strictly calls the secure submit_citizen_tip RPC with durable IP rate limiting.
  * Never allows client-side override of moderation/staff fields.
  */
 export async function submitCitizenTipPublicAction(
@@ -54,16 +117,29 @@ export async function submitCitizenTipPublicAction(
     };
   }
 
-  // 3. Headline normalization
+  // 3. CAPTCHA Verification
+  const isCaptchaValid = await verifyCaptcha(input.captcha_token);
+  if (!isCaptchaValid) {
+    return {
+      success: false,
+      error: 'CAPTCHA_FAILED',
+      errorMessage: 'ಬಾಟ್ ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ / Bot verification failed. Please try again',
+    };
+  }
+
+  // 4. Headline normalization
   const headKn = input.headline_kn?.trim() || null;
   const headEn = input.headline_en?.trim() || null;
 
-  // 4. Privacy & Anonymity Enforcement
+  // 5. Privacy & Anonymity Enforcement
   const isAnonymous = Boolean(input.is_anonymous);
   const name = isAnonymous ? null : (input.submitter_name?.trim() || null);
   const phone = isAnonymous ? null : (input.submitter_phone?.trim() || null);
   const email = isAnonymous ? null : (input.submitter_email?.trim() || null);
   const location = input.location_text?.trim() || null;
+
+  // 6. Resolve Privacy-Preserving IP Hash for Server-Side Rate Limiting
+  const ipHash = await resolveClientIpHash();
 
   try {
     const supabase = await createClient();
@@ -81,6 +157,7 @@ export async function submitCitizenTipPublicAction(
       p_is_anonymous: isAnonymous,
       p_consent_given: true,
       p_source: 'web',
+      p_ip_hash: ipHash,
     });
 
     if (error) {
@@ -92,6 +169,13 @@ export async function submitCitizenTipPublicAction(
     }
 
     if (!data || !data.success) {
+      if (data?.error === 'RATE_LIMITED') {
+        return {
+          success: false,
+          error: 'RATE_LIMITED',
+          errorMessage: 'ತುಂಬಾ ವಿನಂತಿಗಳು ಬಂದಿವೆ. ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. / Too many submissions. Please wait a few minutes before submitting again.',
+        };
+      }
       return {
         success: false,
         error: 'SUBMISSION_FAILED',

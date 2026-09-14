@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { timingSafeEqual, createHash } from 'crypto';
 import { createSocialAdminClient } from '@/lib/social/admin-client';
 import {
   claimDueScheduledPosts,
@@ -11,18 +12,51 @@ import { decryptCredentials } from '@/lib/social/crypto';
 
 export const maxDuration = 60;
 
-function verifyCronSecret(request: NextRequest): boolean {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) return false;
-  const authHeader = request.headers.get('authorization');
-  const cronHeader = request.headers.get('x-cron-secret');
-  return (
-    authHeader === `Bearer ${cronSecret}` ||
-    cronHeader === cronSecret
-  );
+/**
+ * Timing-safe string comparison to prevent timing-attack vulnerability on cron secrets.
+ * Uses SHA-256 digest before timingSafeEqual to ensure constant-time execution regardless of input length.
+ */
+function safeCompare(a: string, b: string): boolean {
+  const hashA = createHash('sha256').update(a).digest();
+  const hashB = createHash('sha256').update(b).digest();
+  return timingSafeEqual(hashA, hashB);
 }
 
-export async function POST(request: NextRequest) {
+/**
+ * Validates CRON_SECRET from either:
+ * - Authorization: Bearer <CRON_SECRET> (standard Vercel Cron header)
+ * - x-cron-secret: <CRON_SECRET> (custom/worker header)
+ *
+ * Rejects if both headers are provided but conflict.
+ * Rejects if CRON_SECRET is missing or empty.
+ */
+function verifyCronSecret(request: NextRequest): boolean {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret || cronSecret.trim().length === 0) return false;
+
+  const authHeader = request.headers.get('authorization');
+  const cronHeader = request.headers.get('x-cron-secret');
+
+  if (!authHeader && !cronHeader) return false;
+
+  const bearerExpected = `Bearer ${cronSecret}`;
+  const isBearerValid = authHeader ? safeCompare(authHeader, bearerExpected) : false;
+  const isCronHeaderValid = cronHeader ? safeCompare(cronHeader, cronSecret) : false;
+
+  // Both headers present: strictly require both to match (reject conflicting headers)
+  if (authHeader && cronHeader) {
+    return isBearerValid && isCronHeaderValid;
+  }
+
+  return isBearerValid || isCronHeaderValid;
+}
+
+/**
+ * Shared worker handler for scheduled social post publishing.
+ * Invoked via GET (Vercel Cron) or POST (internal automated workers).
+ * Strictly requires verified CRON_SECRET.
+ */
+async function handlePublishScheduled(request: NextRequest) {
   if (!verifyCronSecret(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -34,7 +68,7 @@ export async function POST(request: NextRequest) {
   const results = { claimed: 0, published: 0, failed: 0, recovered: 0, errors: [] as string[] };
 
   try {
-    // Claim batch
+    // Claim batch atomically (database SKIP LOCKED guarantees idempotency and prevents double-publishing)
     const claimed = await claimDueScheduledPosts(admin, batchSize);
     results.claimed = claimed.length;
 
@@ -94,7 +128,7 @@ export async function POST(request: NextRequest) {
           if ((post.attempt_count ?? 0) >= 3) {
             await finalizeFailed(admin, post.post_id, post.claim_id, 'MAX_ATTEMPTS', 'Max retry attempts reached after stale recovery');
           } else {
-            // Reset to APPROVED for retry — call a reset RPC or mark failed and let retry_social_post handle it
+            // Reset to APPROVED for retry — mark failed and let retry_social_post handle it
             await finalizeFailed(admin, post.post_id, post.claim_id, 'STALE_TIMEOUT', 'Stale claim: not published, reset for retry');
           }
         }
@@ -106,4 +140,18 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json(results);
+}
+
+/**
+ * GET handler: invoked by Vercel Cron on configured schedule (* * * * *).
+ */
+export async function GET(request: NextRequest) {
+  return handlePublishScheduled(request);
+}
+
+/**
+ * POST handler: invoked by automated worker callers or manual test triggers.
+ */
+export async function POST(request: NextRequest) {
+  return handlePublishScheduled(request);
 }

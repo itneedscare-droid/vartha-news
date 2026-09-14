@@ -30,7 +30,8 @@ export async function GET(
       codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
     }
 
-    const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL}/api/social/oauth/${platform}/callback`;
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
+    const redirectUri = `${baseUrl}/api/social/oauth/${platform}/callback`;
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
     const { error } = await admin
