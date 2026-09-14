@@ -149,6 +149,31 @@ function domToTiptapDoc(container: HTMLElement): { doc: TiptapDoc; plainText: st
   };
 }
 
+function escapeHtml(str: unknown): string {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isSafeEditorImageSrc(src: unknown): boolean {
+  if (!src || typeof src !== 'string') return false;
+  const lower = src.trim().toLowerCase();
+  if (
+    lower.startsWith('javascript:') ||
+    lower.startsWith('data:') ||
+    lower.startsWith('vbscript:') ||
+    lower.startsWith('file:') ||
+    lower.startsWith('about:')
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Converts existing TiptapDoc to initial HTML for contentEditable.
  */
@@ -159,31 +184,35 @@ function tiptapDocToHtml(content: unknown, fallbackText?: string): string {
       return doc.content
         .map((node) => {
           if (node.type === 'heading') {
-            const level = node.attrs?.level || 2;
+            const rawLevel = Number(node.attrs?.level) || 2;
+            const level = Math.min(Math.max(rawLevel, 1), 6);
             const text = node.content?.map((c) => c.text).join('') || '';
-            return `<h${level}>${text}</h${level}>`;
+            return `<h${level}>${escapeHtml(text)}</h${level}>`;
           }
           if (node.type === 'blockquote') {
             const text = node.content?.[0]?.content?.map((c) => c.text).join('') || '';
-            return `<blockquote>${text}</blockquote>`;
+            return `<blockquote>${escapeHtml(text)}</blockquote>`;
           }
           if (node.type === 'bulletList') {
             const items = (node.content || [])
-              .map((li) => `<li>${li.content?.[0]?.content?.map((c) => c.text).join('') || ''}</li>`)
+              .map((li) => `<li>${escapeHtml(li.content?.[0]?.content?.map((c) => c.text).join('') || '')}</li>`)
               .join('');
             return `<ul>${items}</ul>`;
           }
           if (node.type === 'orderedList') {
             const items = (node.content || [])
-              .map((li) => `<li>${li.content?.[0]?.content?.map((c) => c.text).join('') || ''}</li>`)
+              .map((li) => `<li>${escapeHtml(li.content?.[0]?.content?.map((c) => c.text).join('') || '')}</li>`)
               .join('');
             return `<ol>${items}</ol>`;
           }
           if (node.type === 'image') {
-            return `<figure><img src="${node.attrs?.src}" alt="${node.attrs?.alt || ''}" /><figcaption>${node.attrs?.title || ''}</figcaption></figure>`;
+            if (!isSafeEditorImageSrc(node.attrs?.src)) {
+              return '';
+            }
+            return `<figure><img src="${escapeHtml(node.attrs?.src)}" alt="${escapeHtml(node.attrs?.alt || '')}" /><figcaption>${escapeHtml(node.attrs?.title || '')}</figcaption></figure>`;
           }
           const pText = node.content?.map((c) => c.text).join('') || '';
-          return `<p>${pText}</p>`;
+          return `<p>${escapeHtml(pText)}</p>`;
         })
         .join('');
     }
@@ -193,7 +222,7 @@ function tiptapDocToHtml(content: unknown, fallbackText?: string): string {
     return fallbackText
       .split(/\n\n+/)
       .filter(Boolean)
-      .map((p) => `<p>${p}</p>`)
+      .map((p) => `<p>${escapeHtml(p)}</p>`)
       .join('');
   }
 

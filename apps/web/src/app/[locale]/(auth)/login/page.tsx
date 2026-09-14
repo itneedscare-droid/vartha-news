@@ -31,8 +31,22 @@ export default function LoginPage() {
       return;
     }
 
-    const redirectTo = searchParams.get('redirectTo') || '/admin/dashboard';
-    router.push(redirectTo);
+    function getSafeRedirectUrl(raw: string | null): string {
+      if (!raw || typeof raw !== 'string') return '/admin/dashboard';
+      const trimmed = raw.trim();
+      // Must be a relative path starting with / and not //, /\, or containing @ or backslashes
+      if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\') || trimmed.includes('\\') || trimmed.includes('@')) {
+        return '/admin/dashboard';
+      }
+      // Disallow scheme prefixes (javascript:, data:, etc.)
+      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+        return '/admin/dashboard';
+      }
+      return trimmed;
+    }
+
+    const targetRedirect = getSafeRedirectUrl(searchParams.get('redirectTo'));
+    router.push(targetRedirect);
     router.refresh();
   };
 

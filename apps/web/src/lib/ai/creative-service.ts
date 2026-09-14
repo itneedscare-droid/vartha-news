@@ -273,6 +273,17 @@ export class CreativeService {
       throw new Error(`Variant not found or does not belong to creative ${creativeId}`);
     }
 
+    // Ownership check: reporter cannot modify other reporters' creatives
+    if (staff.role === 'reporter') {
+      const { data: creative } = await (admin.from('ai_creatives') as any)
+        .select('created_by')
+        .eq('id', creativeId)
+        .single();
+      if (creative && creative.created_by !== staff.user.id) {
+        throw new Error('Forbidden: You cannot modify other reporters AI creatives');
+      }
+    }
+
     // Reset all variants to not selected
     await (admin.from('ai_creative_variants') as any)
       .update({ is_selected: false })
@@ -408,6 +419,17 @@ export class CreativeService {
     const staff = await requireStaffUser();
     const admin = createAdminClient();
 
+    // Ownership check: reporter cannot modify other reporters' creatives
+    if (staff.role === 'reporter') {
+      const { data: creative } = await (admin.from('ai_creatives') as any)
+        .select('created_by')
+        .eq('id', creativeId)
+        .single();
+      if (creative && creative.created_by !== staff.user.id) {
+        throw new Error('Forbidden: You cannot modify other reporters AI creatives');
+      }
+    }
+
     const { data: updated, error } = await (admin.from('ai_creatives') as any)
       .update({
         text_overlay: overlay,
@@ -425,9 +447,10 @@ export class CreativeService {
   }
 
   /**
-   * Retrieves a creative asset by ID including variants.
+   * Retrieves a creative asset by ID including variants with strict authorization.
    */
   static async getCreativeById(creativeId: string) {
+    const staff = await requireStaffUser();
     const admin = createAdminClient();
     const { data, error } = await (admin.from('ai_creatives') as any)
       .select('*, ai_creative_variants(*), creator:profiles!created_by(id, full_name, email)')
@@ -437,6 +460,12 @@ export class CreativeService {
     if (error || !data) {
       return null;
     }
+
+    // IDOR protection: reporter can only view own creative assets
+    if (staff.role === 'reporter' && data.created_by !== staff.user.id) {
+      throw new Error('Forbidden: You cannot access other reporters AI creatives');
+    }
+
     return data;
   }
 
@@ -450,12 +479,18 @@ export class CreativeService {
     limit?: number;
     offset?: number;
   }) {
+    const staff = await requireStaffUser();
     const admin = createAdminClient();
     let query = (admin.from('ai_creatives') as any)
       .select('*, ai_creative_variants(*), creator:profiles!created_by(id, full_name, email)', {
         count: 'exact',
       })
       .order('created_at', { ascending: false });
+
+    // IDOR protection: reporter can only view their own creatives
+    if (staff.role === 'reporter') {
+      query = query.eq('created_by', staff.user.id);
+    }
 
     if (options.articleId) {
       query = query.eq('article_id', options.articleId);
@@ -467,8 +502,8 @@ export class CreativeService {
       query = query.eq('status', options.status);
     }
 
-    const limit = options.limit || 20;
-    const offset = options.offset || 0;
+    const limit = Math.min(Math.max(options.limit || 20, 1), 100);
+    const offset = Math.max(options.offset || 0, 0);
     query = query.range(offset, offset + limit - 1);
 
     const { data, count, error } = await query;
@@ -490,6 +525,17 @@ export class CreativeService {
     }
 
     const admin = createAdminClient();
+
+    // Ownership check: reporter cannot delete other reporters' creatives
+    if (staff.role === 'reporter') {
+      const { data: creative } = await (admin.from('ai_creatives') as any)
+        .select('created_by')
+        .eq('id', creativeId)
+        .single();
+      if (creative && creative.created_by !== staff.user.id) {
+        throw new Error('Forbidden: You cannot delete other reporters AI creatives');
+      }
+    }
 
     // Fetch storage paths
     const { data: variants } = await (admin.from('ai_creative_variants') as any)

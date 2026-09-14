@@ -99,15 +99,45 @@ export async function uploadMediaItem(formData: FormData) {
   const altTextKn = (formData.get('alt_text_kn') as string) || '';
   const credit = (formData.get('credit') as string) || '';
 
-  // Determine media type
-  let mediaType: 'image' | 'video' | 'audio' | 'document' = 'document';
-  if (file.type.startsWith('image/')) mediaType = 'image';
-  else if (file.type.startsWith('video/')) mediaType = 'video';
-  else if (file.type.startsWith('audio/')) mediaType = 'audio';
+  const fileExt = (file.name.split('.').pop() || '').toLowerCase();
+  const lowerMime = (file.type || '').toLowerCase();
 
-  const fileExt = file.name.split('.').pop() || 'dat';
+  // Reject executable, script, HTML, and SVG files to prevent server-side and client-side execution
+  const FORBIDDEN_EXTENSIONS = ['exe', 'bat', 'cmd', 'sh', 'php', 'py', 'pl', 'jsp', 'cgi', 'html', 'htm', 'svg', 'js', 'mjs', 'ts', 'vbs', 'ps1', 'jar', 'apk', 'war'];
+  if (FORBIDDEN_EXTENSIONS.includes(fileExt) || lowerMime === 'text/html' || lowerMime === 'image/svg+xml' || lowerMime.includes('javascript')) {
+    throw new Error('Unsafe file type detected. Executable, script, HTML, and SVG uploads are prohibited.');
+  }
+
+  // Determine media type and enforce production size boundaries
+  let mediaType: 'image' | 'video' | 'audio' | 'document' = 'document';
+  if (lowerMime.startsWith('image/')) {
+    mediaType = 'image';
+    if (file.size > 15 * 1024 * 1024) {
+      throw new Error('Image file size exceeds maximum limit of 15MB');
+    }
+  } else if (lowerMime.startsWith('video/')) {
+    mediaType = 'video';
+    if (file.size > 100 * 1024 * 1024) {
+      throw new Error('Video file size exceeds maximum limit of 100MB');
+    }
+  } else if (lowerMime.startsWith('audio/')) {
+    mediaType = 'audio';
+    if (file.size > 25 * 1024 * 1024) {
+      throw new Error('Audio file size exceeds maximum limit of 25MB');
+    }
+  } else {
+    // Document
+    if (file.size > 25 * 1024 * 1024) {
+      throw new Error('Document file size exceeds maximum limit of 25MB');
+    }
+    const ALLOWED_DOC_EXTS = ['pdf', 'doc', 'docx', 'txt'];
+    if (!ALLOWED_DOC_EXTS.includes(fileExt)) {
+      throw new Error('Unsupported document format. Allowed: PDF, DOC, DOCX, TXT');
+    }
+  }
+
   const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-  const storageKey = `${Date.now()}-${cleanFileName}`;
+  const storageKey = `${Date.now()}-${crypto.randomUUID()}-${cleanFileName}`;
 
   const supabase = await createClient();
 

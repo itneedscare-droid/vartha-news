@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { CreativeService } from '@/lib/ai/creative-service';
+import { getCurrentStaffUser } from '@/lib/cms/auth';
 
 export async function POST(req: Request) {
   try {
+    const staff = await getCurrentStaffUser();
+    if (!staff) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
     const body = await req.json();
     const result = await CreativeService.generateCreative(body);
     return NextResponse.json({ success: true, creative: result });
@@ -20,6 +25,10 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
+    const staff = await getCurrentStaffUser();
+    if (!staff) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const articleId = searchParams.get('articleId') || undefined;
     const creativeType = searchParams.get('creativeType') || undefined;

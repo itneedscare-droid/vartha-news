@@ -62,6 +62,11 @@ export function isSafePublicImageUrl(url: unknown): boolean {
     }
   }
 
+  // Reject query-based signed storage access tokens
+  if (lower.includes('/storage/v1/object/') && (lower.includes('token=') || lower.includes('apikey='))) {
+    return false;
+  }
+
   // 5. If absolute URL, verify parseability
   if (lower.startsWith('http://') || lower.startsWith('https://')) {
     try {

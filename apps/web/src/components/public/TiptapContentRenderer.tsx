@@ -19,6 +19,21 @@ export interface TiptapContentRendererProps {
   plainTextFallback?: string;
 }
 
+function isSafeLinkHref(href: unknown): boolean {
+  if (!href || typeof href !== 'string') return false;
+  const trimmed = href.trim().toLowerCase();
+  if (
+    trimmed.startsWith('javascript:') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('vbscript:') ||
+    trimmed.startsWith('file:') ||
+    trimmed.startsWith('about:')
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function renderMarks(text: string, marks?: Array<{ type: string; attrs?: Record<string, any> }>): React.ReactNode {
   if (!marks || marks.length === 0) return text;
 
@@ -28,7 +43,7 @@ function renderMarks(text: string, marks?: Array<{ type: string; attrs?: Record<
       current = <strong className="font-semibold text-gray-900">{current}</strong>;
     } else if (mark.type === 'italic') {
       current = <em className="italic">{current}</em>;
-    } else if (mark.type === 'link' && mark.attrs?.href) {
+    } else if (mark.type === 'link' && mark.attrs?.href && isSafeLinkHref(mark.attrs.href)) {
       current = (
         <a
           href={mark.attrs.href}

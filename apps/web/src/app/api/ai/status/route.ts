@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
+import { getCurrentStaffUser } from '@/lib/cms/auth';
 import { getAIProvider, isProductionOrStagingEnvironment } from '@/lib/ai/provider';
 import { getAIImageProvider } from '@/lib/ai/image-provider';
 
 export async function GET() {
+  const staff = await getCurrentStaffUser();
+  if (!staff) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const provider = getAIProvider();
   const imageProvider = getAIImageProvider();
   const isProdOrStaging = isProductionOrStagingEnvironment();

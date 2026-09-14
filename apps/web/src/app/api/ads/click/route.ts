@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import {
   processTrackingEvent,
   validateAdEligibility,
@@ -8,6 +8,7 @@ import {
   isRateLimited,
   isDuplicateEvent,
 } from '@/lib/ads/tracking';
+import { validateDestinationUrl } from '@/lib/ads/validation';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export async function POST(req: Request) {
@@ -64,6 +65,12 @@ export async function GET(req: Request) {
         referrer: referrer,
         device_type: deviceType,
       });
+    }
+
+    // Strictly validate destination URL before redirecting
+    const destValidation = validateDestinationUrl(eligibility.ad.destination_url);
+    if (!destValidation.valid) {
+      return NextResponse.json({ error: destValidation.error || 'Invalid destination URL configuration' }, { status: 400 });
     }
 
     // Strictly redirect to the database destination_url

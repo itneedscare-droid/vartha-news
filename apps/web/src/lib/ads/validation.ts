@@ -34,8 +34,21 @@ export function validateDestinationUrl(url: string): { valid: boolean; error?: s
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return { valid: false, error: 'Destination URL must use http:// or https:// protocol' };
     }
-    if (!parsed.hostname || parsed.hostname.length < 3) {
+    const host = parsed.hostname.toLowerCase();
+    if (!host || host.length < 3) {
       return { valid: false, error: 'Invalid destination URL hostname' };
+    }
+    // Reject loopback addresses
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || /^127\./.test(host)) {
+      return { valid: false, error: 'Destination URL cannot point to loopback address' };
+    }
+    // Reject cloud metadata service endpoints
+    if (host === '169.254.169.254' || host === 'metadata.google.internal' || /^169\.254\./.test(host)) {
+      return { valid: false, error: 'Destination URL cannot point to cloud metadata service' };
+    }
+    // Reject private RFC1918 network addresses
+    if (/^10\./.test(host) || /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) || /^192\.168\./.test(host)) {
+      return { valid: false, error: 'Destination URL cannot point to private network address' };
     }
     return { valid: true };
   } catch {
