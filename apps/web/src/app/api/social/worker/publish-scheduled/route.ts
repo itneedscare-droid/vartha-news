@@ -52,6 +52,16 @@ function verifyCronSecret(request: NextRequest): boolean {
 }
 
 /**
+ * Sanitizes worker error messages to prevent accidental leakage of access tokens or secrets.
+ */
+function sanitizeWorkerError(msg: string): string {
+  if (!msg) return 'Unknown error';
+  return msg
+    .replace(/(access_token|token|secret|key|bearer|authorization)=[^&\s]+/gi, '$1=[REDACTED]')
+    .replace(/bearer\s+[a-zA-Z0-9_\-\.]+/gi, 'Bearer [REDACTED]');
+}
+
+/**
  * Shared worker handler for scheduled social post publishing.
  * Invoked via GET (Vercel Cron) or POST (internal automated workers).
  * Strictly requires verified CRON_SECRET.
@@ -100,9 +110,10 @@ async function handlePublishScheduled(request: NextRequest) {
           results.failed++;
         }
       } catch (err: any) {
-        results.errors.push(`post ${post.post_id}: ${err.message}`);
+        const safeMsg = sanitizeWorkerError(err.message || 'Worker error');
+        results.errors.push(`post ${post.post_id}: ${safeMsg}`);
         try {
-          await finalizeFailed(admin, post.post_id, post.claim_id, 'WORKER_ERROR', 'Internal worker error');
+          await finalizeFailed(admin, post.post_id, post.claim_id, 'WORKER_ERROR', safeMsg.slice(0, 200));
         } catch { /* best effort */ }
         results.failed++;
       }
@@ -136,7 +147,7 @@ async function handlePublishScheduled(request: NextRequest) {
       } catch { /* best effort per post */ }
     }
   } catch (err: any) {
-    results.errors.push(`Worker error: ${err.message}`);
+    results.errors.push(`Worker error: ${sanitizeWorkerError(err.message || 'Fatal worker error')}`);
   }
 
   return NextResponse.json(results);
