@@ -15,13 +15,17 @@ function normalizeHashInput(str?: string | null): string {
 export function computeArticleContentHash(
   title?: string | null,
   contentPlain?: string | null,
-  locale?: string | null
+  locale?: string | null,
+  subtitle?: string | null,
+  excerpt?: string | null
 ): string {
   const normTitle = normalizeHashInput(title);
   const normContent = normalizeHashInput(contentPlain);
   const normLocale = (locale || 'kn').trim().toLowerCase();
+  const normSubtitle = normalizeHashInput(subtitle);
+  const normExcerpt = normalizeHashInput(excerpt);
 
-  const payload = `${normLocale}::${normTitle}::${normContent}`;
+  const payload = `${normLocale}::${normTitle}::${normSubtitle}::${normExcerpt}::${normContent}`;
   return crypto.createHash('sha256').update(payload, 'utf8').digest('hex');
 }
 

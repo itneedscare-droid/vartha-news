@@ -130,6 +130,31 @@ export interface ReviewArticleWarningsOutput {
   overallStatus: 'CLEAR' | 'REVIEW_SUGGESTED' | 'ATTENTION_REQUIRED';
 }
 
+export interface ReviewEditorialInput {
+  title: string;
+  content: string;
+  locale?: string;
+  subtitle?: string;
+  excerpt?: string;
+  source?: string;
+}
+
+export interface ReviewEditorialOutput {
+  items: Array<{
+    id: string;
+    category: string;
+    severity: 'INFO' | 'WARNING' | 'HIGH';
+    field: 'title' | 'content' | 'excerpt' | 'subtitle' | 'general';
+    message: string;
+    messageEn?: string;
+    evidence?: string;
+    suggestedAction?: string;
+  }>;
+  summary: string;
+  summaryEn?: string;
+  confidence?: 'HIGH' | 'MEDIUM' | 'LOW';
+}
+
 export interface DetectDuplicatesInput {
   title: string;
   content: string;

@@ -12,6 +12,8 @@ import type {
   EditorialAiProviderMode,
   EditorialAiSuggestionsResult,
   EditorialAiProvenance,
+  EditorialReviewItem,
+  EditorialReviewField,
 } from '@vartha/shared';
 import {
   requestEditorialSuggestionsAction,
@@ -29,6 +31,7 @@ export interface AIAssistPanelProps {
   currentCategoryId?: string;
   role: Role;
   existingSubtitle?: string;
+  existingExcerpt?: string;
   existingSeoTitle?: string;
   existingSeoDescription?: string;
   onApplyTitle: (newTitle: string) => void;
@@ -41,10 +44,10 @@ export interface AIAssistPanelProps {
 }
 
 type LegacyAIAction =
-  | 'headline'
-  | 'summary'
   | 'translation'
-  | 'seo_metadata'
+  | 'summary'
+  | 'headlines'
+  | 'seo'
   | 'tags'
   | 'review_warnings'
   | 'duplicate_similarity';
@@ -59,6 +62,7 @@ export function AIAssistPanel({
   currentCategoryId,
   role,
   existingSubtitle = '',
+  existingExcerpt = '',
   existingSeoTitle = '',
   existingSeoDescription = '',
   onApplyTitle,
@@ -78,6 +82,9 @@ export function AIAssistPanel({
   // Phase 11.5 Step 2 suggestions state
   const [editorialResult, setEditorialResult] = useState<EditorialAiSuggestionsResult | null>(null);
 
+  // Phase 11.5 Step 3: Local session state for acknowledged review items (ephemeral human notice)
+  const [acknowledgedReviewIds, setAcknowledgedReviewIds] = useState<Set<string>>(new Set());
+
   // Legacy Phase 5 state (kept for backward compatibility & test suites)
   const [legacyResult, setLegacyResult] = useState<any>(null);
   const [legacyAction, setLegacyAction] = useState<LegacyAIAction | null>(null);
@@ -91,6 +98,16 @@ export function AIAssistPanel({
     message?: string;
     isAvailable?: boolean;
   } | null>(null);
+
+  // Reset all suggestions, reviews, acknowledgements, and error states when articleId changes (concurrency guard)
+  useEffect(() => {
+    setEditorialResult(null);
+    setAcknowledgedReviewIds(new Set());
+    setLegacyResult(null);
+    setErrorMessage(null);
+    setStatusNotice(null);
+    activeRequestIdRef.current++;
+  }, [articleId]);
 
   // Fetch provider status on mount
   useEffect(() => {
@@ -115,8 +132,8 @@ export function AIAssistPanel({
 
   // Compute live current source hash to detect stale suggestions
   const currentContentHash = useMemo(() => {
-    return computeArticleContentHash(title, content, locale);
-  }, [title, content, locale]);
+    return computeArticleContentHash(title, content, locale, existingSubtitle, existingExcerpt);
+  }, [title, content, locale, existingSubtitle, existingExcerpt]);
 
   // Check if current editorial result is stale compared to user changes
   const isResultStale = useMemo(() => {
@@ -157,6 +174,79 @@ export function AIAssistPanel({
     return true;
   };
 
+  // Toggle human acknowledgement of an editorial review item (ephemeral local state only)
+  const toggleAcknowledgeReviewItem = (itemId: string) => {
+    setAcknowledgedReviewIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) {
+        next.delete(itemId);
+      } else {
+        next.add(itemId);
+      }
+      return next;
+    });
+  };
+
+  // Focus relevant editor input without modifying any article content
+  const handleFocusField = (field?: EditorialReviewField) => {
+    let targetId = '';
+    if (field === 'title') targetId = 'article-title-input';
+    else if (field === 'subtitle' || field === 'excerpt') targetId = 'article-subtitle-input';
+    else if (field === 'content') targetId = 'article-body-editor';
+
+    if (targetId) {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus?.();
+      }
+    }
+  };
+
+  // Category labels in Kannada and English
+  const getCategoryLabel = (category: string) => {
+    switch (category) {
+      case 'CLAIM_VERIFICATION':
+        return 'ಹಕ್ಕು / ಹೇಳಿಕೆ ಪರಿಶೀಲನೆ (Claim Verification)';
+      case 'ATTRIBUTION':
+        return 'ಮೂಲ ಉಲ್ಲೇಖ (Attribution)';
+      case 'QUOTE':
+        return 'ಉಲ್ಲೇಖ (Quote)';
+      case 'NUMBER':
+        return 'ಸಂಖ್ಯೆ / ಅಂಕಿ-ಅಂಶ (Number / Statistics)';
+      case 'DATE_TIME':
+        return 'ದಿನಾಂಕ / ಸಮಯ (Date / Time)';
+      case 'NAME_ENTITY':
+        return 'ವ್ಯಕ್ತಿ / ಸಂಸ್ಥೆ ಹೆಸರು (Name / Entity)';
+      case 'CONTRADICTION':
+        return 'ವಿರೋಧಾಭಾಸ (Contradiction)';
+      case 'HEADLINE_SUPPORT':
+        return 'ಶೀರ್ಷಿಕೆ ಹೊಂದಾಣಿಕೆ (Headline Support)';
+      case 'LANGUAGE_CERTAINTY':
+        return 'ಭಾಷಾ ನಿಖರತೆ (Language Certainty)';
+      case 'CONTEXT':
+        return 'ಸಂದರ್ಭ ವಿವರಣೆ (Context)';
+      default:
+        return category;
+    }
+  };
+
+  // Field labels in Kannada and English
+  const getFieldLabel = (field: string) => {
+    switch (field) {
+      case 'title':
+        return 'ಶೀರ್ಷಿಕೆ (Title)';
+      case 'content':
+        return 'ಲೇಖನ (Body)';
+      case 'subtitle':
+        return 'ಉಪಶೀರ್ಷಿಕೆ (Subtitle)';
+      case 'excerpt':
+        return 'ಸಾರಾಂಶ (Excerpt)';
+      default:
+        return 'ಸಾಮಾನ್ಯ (General)';
+    }
+  };
+
   // Request sequence guard to prevent race conditions and out-of-order response overwrites
   const activeRequestIdRef = useRef(0);
 
@@ -176,6 +266,8 @@ export function AIAssistPanel({
         title,
         contentPlain: content,
         locale,
+        subtitle: existingSubtitle,
+        excerpt: existingExcerpt,
         sourceVersion,
       });
 
@@ -392,6 +484,15 @@ export function AIAssistPanel({
                 className="text-xs bg-white border border-slate-300 hover:border-indigo-500 hover:text-indigo-600 px-3 py-1.5 rounded-lg font-medium shadow-xs transition disabled:opacity-50"
               >
                 📱 ಸಾಮಾಜಿಕ ಜಾಲತಾಣ ಮುಖ್ಯಾಂಶ (Generate Social Copy)
+              </button>
+
+              <button
+                type="button"
+                disabled={isLoading || (!title && !content) || providerStatus?.mode === 'UNAVAILABLE'}
+                onClick={() => runEditorialSuggestion('EDITORIAL_REVIEW')}
+                className="text-xs bg-white border border-amber-300 hover:border-amber-500 text-amber-900 px-3 py-1.5 rounded-lg font-medium shadow-xs transition disabled:opacity-50"
+              >
+                🔎 ಸಂಪಾದಕೀಯ ಪರಿಶೀಲನೆ (Editorial Review)
               </button>
             </div>
           </div>
@@ -647,6 +748,171 @@ export function AIAssistPanel({
                         Use
                       </button>
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 5. Editorial Review & Fact-Safety Items */}
+              {editorialResult.review && (
+                <div
+                  className="space-y-3 pt-2 border-t border-indigo-100"
+                  role="region"
+                  aria-label="ಸಂಪಾದಕೀಯ ವಿಮರ್ಶೆ ಮತ್ತು ಎಚ್ಚರಿಕೆಗಳು (Editorial Review & Warnings - Assistive Only)"
+                >
+                  <div className="flex items-center justify-between border-b pb-2 flex-wrap gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        ಸಂಪಾದಕೀಯ ವಿಮರ್ಶೆ (Editorial Review & Warnings)
+                      </h4>
+                      {editorialResult.review.items.filter((i) => i.severity === 'HIGH').length > 0 && (
+                        <span className="text-[10px] bg-rose-100 text-rose-800 font-bold px-2 py-0.5 rounded-full border border-rose-300">
+                          {editorialResult.review.items.filter((i) => i.severity === 'HIGH').length} ಗಂಭೀರ ಗಮನಾರ್ಹತೆ (High Priority)
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-slate-500">
+                      ಒಟ್ಟು ಎಚ್ಚರಿಕೆಗಳು: {editorialResult.review.items.length}
+                    </span>
+                  </div>
+
+                  {/* Review Summary */}
+                  {editorialResult.review.summary && (
+                    <div className="p-2.5 bg-slate-50 border rounded-lg text-xs text-slate-700">
+                      <p className="font-semibold text-slate-800 mb-0.5">ಸಾರಾಂಶ (Review Summary):</p>
+                      <p>{editorialResult.review.summary}</p>
+                    </div>
+                  )}
+
+                  {/* Review Items */}
+                  {editorialResult.review.items.length === 0 ? (
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 font-medium">
+                      ✅ ಯಾವುದೇ ತುರ್ತು ಸಂಪಾದಕೀಯ ಎಚ್ಚರಿಕೆಗಳು ಪತ್ತೆಯಾಗಿಲ್ಲ (No immediate editorial warnings identified in this draft. Human verification is still required before publication.)
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {editorialResult.review.items.map((item: EditorialReviewItem, idx: number) => {
+                        const isAcknowledged = acknowledgedReviewIds.has(item.id);
+                        return (
+                          <div
+                            key={item.id || idx}
+                            className={`p-3 border rounded-xl space-y-2 transition ${
+                              isAcknowledged
+                                ? 'bg-slate-50/60 border-slate-200 opacity-80'
+                                : item.severity === 'HIGH'
+                                ? 'bg-rose-50/40 border-rose-200 shadow-2xs'
+                                : item.severity === 'WARNING'
+                                ? 'bg-amber-50/40 border-amber-200 shadow-2xs'
+                                : 'bg-sky-50/40 border-sky-200 shadow-2xs'
+                            }`}
+                          >
+                            {/* Badges Header */}
+                            <div className="flex items-center justify-between flex-wrap gap-2">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {/* Severity Badge */}
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                                    item.severity === 'HIGH'
+                                      ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                      : item.severity === 'WARNING'
+                                      ? 'bg-amber-100 text-amber-900 border-amber-300'
+                                      : 'bg-sky-100 text-sky-800 border-sky-300'
+                                  }`}
+                                >
+                                  {item.severity === 'HIGH'
+                                    ? 'HIGH — ಮಾನವ ಪರಿಶೀಲನೆ ಶಿಫಾರಸು'
+                                    : item.severity === 'WARNING'
+                                    ? 'WARNING — ಪರಿಶೀಲಿಸಿ'
+                                    : 'INFO — ಮಾಹಿತಿ'}
+                                </span>
+
+                                {/* Category Badge */}
+                                <span className="text-[10px] bg-white border border-slate-300 text-slate-700 px-2 py-0.5 rounded font-medium">
+                                  {getCategoryLabel(item.category)}
+                                </span>
+
+                                {/* Field Target Badge */}
+                                <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                                  {getFieldLabel(item.field)}
+                                </span>
+                              </div>
+
+                              {/* Acknowledged Status */}
+                              {isAcknowledged && (
+                                <span className="text-[10px] font-medium text-slate-500 bg-slate-200 px-2 py-0.5 rounded">
+                                  ✓ ಪತ್ರಕರ್ತರಿಂದ ಗಮನಿಸಲಾಗಿದೆ (Noted for editorial follow-up — not verified)
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Message */}
+                            <div className="text-xs space-y-1">
+                              <p className="font-semibold text-slate-900">{item.message}</p>
+                              {item.messageEn && item.messageEn !== item.message && (
+                                <p className="text-slate-600 text-[11px]">{item.messageEn}</p>
+                              )}
+                            </div>
+
+                            {/* Evidence Quote (Bounded to 300 chars) */}
+                            {item.evidence && (
+                              <div className="bg-white/80 border-l-2 border-slate-400 p-2 text-xs text-slate-700 rounded-r">
+                                <span className="font-semibold text-slate-600">ಸಾಕ್ಷ್ಯ (Evidence): </span>
+                                <span className="italic">&ldquo;{item.evidence}&rdquo;</span>
+                              </div>
+                            )}
+
+                            {/* Suggested Action */}
+                            {item.suggestedAction && (
+                              <p className="text-[11px] text-slate-600">
+                                <span className="font-semibold text-slate-700">ಶಿಫಾರಸು:</span>{' '}
+                                {item.suggestedAction}
+                              </p>
+                            )}
+
+                            {/* Actions Toolbar */}
+                            <div className="pt-2 flex items-center justify-between border-t border-slate-200/60 gap-2 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => handleFocusField(item.field)}
+                                className="text-[11px] bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-2.5 py-1 rounded-md font-medium transition shadow-2xs"
+                              >
+                                🎯 ಕ್ಷೇತ್ರಕ್ಕೆ ಹೋಗಿ (Focus Field)
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => toggleAcknowledgeReviewItem(item.id)}
+                                aria-label={
+                                  isAcknowledged
+                                    ? 'ಎಚ್ಚರಿಕೆಯ ಗಮನಿಸುವಿಕೆಯನ್ನು ರದ್ದುಮಾಡಿ (Unmark warning)'
+                                    : 'ಎಚ್ಚರಿಕೆಯನ್ನು ಪತ್ರಕರ್ತರಿಂದ ಗಮನಿಸಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ (Mark warning as noted for editorial follow-up — does not verify claim)'
+                                }
+                                className={`text-[11px] px-2.5 py-1 rounded-md font-medium transition shadow-2xs ${
+                                  isAcknowledged
+                                    ? 'bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-300'
+                                    : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
+                                }`}
+                              >
+                                {isAcknowledged ? 'ಗುರುತು ತೆಗೆಯಿರಿ (Unmark)' : 'ಗಮನಿಸಲಾಗಿದೆ (Acknowledge)'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Mandatory Assistive Disclaimer */}
+                  <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <span>⚠️</span>
+                      <span>AI ವಿಮರ್ಶೆಯು ಸಂಪಾದಕೀಯ ಸಹಾಯಕ್ಕಾಗಿ ಮಾತ್ರ (AI review is assistive only).</span>
+                    </div>
+                    <p className="text-[11px] text-amber-800">
+                      ಇದು ಲೇಖನದ ಸತ್ಯತೆಯ ಪ್ರಮಾಣೀಕರಣವಲ್ಲ. ಪ್ರಕಟಿಸುವ ಮೊದಲು ಎಲ್ಲಾ ಅಂಶಗಳು ಮತ್ತು ಮೂಲಗಳನ್ನು ಪರಿಶೀಲಿಸುವುದು ಸಂಪಾದಕರು ಮತ್ತು ಪತ್ರಕರ್ತರ ಕಡ್ಡಾಯ ಜವಾಬ್ದಾರಿಯಾಗಿದೆ.
+                    </p>
+                    <p className="text-[10px] text-amber-700 italic">
+                      AI review does not certify or verify factual accuracy. The newsroom editorial staff remains solely responsible for verifying facts and sources before publication.
+                    </p>
                   </div>
                 </div>
               )}

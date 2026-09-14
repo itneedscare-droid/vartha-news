@@ -381,6 +381,7 @@ export function ArticleForm({
                 {locale === 'kn' ? 'ಮುಖ್ಯ ಶೀರ್ಷಿಕೆ (Kannada Headline) *' : 'Headline (Kannada) *'}
               </label>
               <input
+                id="article-title-input"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -396,6 +397,7 @@ export function ArticleForm({
                 {locale === 'kn' ? 'ಉಪಶೀರ್ಷಿಕೆ (Subtitle / Deck)' : 'Subtitle / Deck'}
               </label>
               <input
+                id="article-subtitle-input"
                 type="text"
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
@@ -416,6 +418,7 @@ export function ArticleForm({
             currentCategoryId={categoryId}
             role={role}
             existingSubtitle={subtitle}
+            existingExcerpt={initialArticle?.excerpt || ''}
             existingSeoTitle={seoTitle}
             existingSeoDescription={seoDescription}
             onApplyTitle={(newTitle) => setTitle(newTitle)}
@@ -441,7 +444,7 @@ export function ArticleForm({
           />
 
           {/* 3. Kannada Rich Text Editor */}
-          <div className="space-y-2">
+          <div id="article-body-editor" className="space-y-2">
             <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
               {locale === 'kn' ? 'ಲೇಖನದ ವಿವರವಾದ ಸುದ್ದಿ (Article Body) *' : 'Article Body *'}
             </label>

@@ -10,6 +10,7 @@ import {
   validateSummarySuggestion,
   validateSEOMetadataSuggestion,
   validateSocialCopySuggestion,
+  validateEditorialReviewResult,
   MalformedAiOutputError,
 } from '@/lib/editorial/ai';
 import type {
@@ -20,7 +21,9 @@ import type {
 
 const MAX_TITLE_LENGTH = 1000;
 const MAX_CONTENT_LENGTH = 50000;
+const MAX_TOTAL_LENGTH = 51000;
 const REQUEST_TIMEOUT_MS = 15000;
+const EDITORIAL_AI_TIMEOUT_MS = 15000;
 
 /**
  * Server action to request AI editorial suggestions.
@@ -50,6 +53,7 @@ export async function requestEditorialSuggestionsAction(
       'ARTICLE_SUMMARY',
       'SEO_METADATA',
       'SOCIAL_COPY',
+      'EDITORIAL_REVIEW',
     ];
     if (!validOperations.includes(input.operation)) {
       return { error: `Invalid operation: ${input.operation}` };
@@ -58,35 +62,35 @@ export async function requestEditorialSuggestionsAction(
     let effectiveTitle = (input.title || '').trim();
     let effectiveContent = (input.contentPlain || '').trim();
     const effectiveLocale = (input.locale || 'kn').trim();
+    const effectiveSubtitle = (input.subtitle || '').trim();
+    const effectiveExcerpt = (input.excerpt || '').trim();
     let effectiveVersion = input.sourceVersion;
 
     const supabase = await createClient();
 
-    // 3. If articleId is supplied, enforce RBAC ownership and permissions
+    // 3. If articleId is supplied, enforce RBAC ownership and permissions (IDOR protection)
     if (input.articleId) {
       const { data: article, error: artErr } = await (supabase.from('articles') as any)
         .select('id, author_id, title, content_plain, locale, status, version')
         .eq('id', input.articleId)
         .maybeSingle();
 
-      if (artErr) {
-        return { error: 'Failed to verify article permissions.' };
+      if (artErr || !article) {
+        return { error: 'Article not found or access denied.' };
       }
 
-      if (article) {
-        // If user is reporter (L1), they can only request for their own articles
-        if (staff.profile.role === 'reporter' && article.author_id !== staff.user.id) {
-          if (!staff.permissions.has('article.edit') && !staff.permissions.has('article.review')) {
-            return { error: "Forbidden: You do not have permission to request AI suggestions for another reporter's article." };
-          }
+      // If user is reporter (L1), they can only request for their own articles
+      if (staff.profile.role === 'reporter' && article.author_id !== staff.user.id) {
+        if (!staff.permissions.has('article.edit') && !staff.permissions.has('article.review')) {
+          return { error: "Forbidden: You do not have permission to request AI suggestions for another reporter's article." };
         }
+      }
 
-        // Default missing title/content to database values if not provided
-        if (!effectiveTitle && article.title) effectiveTitle = article.title;
-        if (!effectiveContent && article.content_plain) effectiveContent = article.content_plain;
-        if (effectiveVersion === undefined && article.version !== undefined) {
-          effectiveVersion = article.version;
-        }
+      // Default missing title/content to database values if not provided
+      if (!effectiveTitle && article.title) effectiveTitle = article.title;
+      if (!effectiveContent && article.content_plain) effectiveContent = article.content_plain;
+      if (effectiveVersion === undefined && article.version !== undefined) {
+        effectiveVersion = article.version;
       }
     }
 
@@ -103,12 +107,18 @@ export async function requestEditorialSuggestionsAction(
       return { error: `Content exceeds maximum allowed size of ${MAX_CONTENT_LENGTH} characters.` };
     }
 
-    if ((effectiveTitle.length + effectiveContent.length) > (MAX_TITLE_LENGTH + MAX_CONTENT_LENGTH)) {
+    if ((effectiveTitle.length + effectiveContent.length) > MAX_TOTAL_LENGTH) {
       return { error: 'Combined title and content exceeds maximum allowed payload size.' };
     }
 
     // 5. Compute deterministic source hash
-    const sourceHash = computeArticleContentHash(effectiveTitle, effectiveContent, effectiveLocale);
+    const sourceHash = computeArticleContentHash(
+      effectiveTitle,
+      effectiveContent,
+      effectiveLocale,
+      effectiveSubtitle,
+      effectiveExcerpt
+    );
 
     // 6. Resolve AI provider
     const provider = getAIProvider();
@@ -125,7 +135,7 @@ export async function requestEditorialSuggestionsAction(
 
     // 7. Execute AI Operation with bounded timeout
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('AI suggestion request timed out.')), REQUEST_TIMEOUT_MS)
+      setTimeout(() => reject(new Error('AI suggestion request timed out.')), EDITORIAL_AI_TIMEOUT_MS)
     );
 
     const result: EditorialAiSuggestionsResult = {
@@ -192,14 +202,49 @@ export async function requestEditorialSuggestionsAction(
         suggestionCount = 1;
         break;
       }
+
+      case 'EDITORIAL_REVIEW': {
+        const aiCall = provider.reviewEditorial({
+          title: effectiveTitle,
+          content: effectiveContent,
+          locale: effectiveLocale,
+          subtitle: effectiveSubtitle || undefined,
+          excerpt: effectiveExcerpt || undefined,
+        });
+        const res = await Promise.race([aiCall, timeoutPromise]);
+        const validated = validateEditorialReviewResult(res, {
+          title: effectiveTitle,
+          subtitle: effectiveSubtitle,
+          excerpt: effectiveExcerpt,
+          content: effectiveContent,
+        });
+        result.review = {
+          items: validated.items,
+          summary: validated.summary,
+          summaryEn: validated.summaryEn,
+          sourceHash,
+          sourceVersion: effectiveVersion,
+          providerMode,
+          model: provider.model,
+          generatedAt: new Date().toISOString(),
+          isStale: false,
+        };
+        suggestionCount = validated.items.length;
+        break;
+      }
     }
 
     const durationMs = Date.now() - startTime;
 
     // 8. Log sanitized audit event (strictly no raw article body or model prompts)
     try {
+      const eventType =
+        input.operation === 'EDITORIAL_REVIEW'
+          ? 'AI_EDITORIAL_REVIEW_REQUESTED'
+          : 'AI_EDITORIAL_SUGGESTION_REQUESTED';
+
       await recordAuditEvent({
-        eventType: 'AI_EDITORIAL_SUGGESTION_REQUESTED',
+        eventType,
         entityType: 'article',
         entityId: input.articleId || undefined,
         metadata: {

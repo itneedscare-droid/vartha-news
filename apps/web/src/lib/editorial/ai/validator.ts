@@ -3,6 +3,10 @@ import type {
   SummarySuggestion,
   SEOMetadataSuggestion,
   SocialCopySuggestion,
+  EditorialReviewItem,
+  EditorialReviewCategory,
+  EditorialReviewSeverity,
+  EditorialReviewField,
 } from '@vartha/shared';
 
 export class MalformedAiOutputError extends Error {
@@ -180,5 +184,203 @@ export function validateSocialCopySuggestion(raw: unknown): SocialCopySuggestion
   return {
     caption,
     hashtags,
+  };
+}
+
+const VALID_REVIEW_CATEGORIES: EditorialReviewCategory[] = [
+  'CLAIM_VERIFICATION',
+  'ATTRIBUTION',
+  'QUOTE',
+  'NUMBER',
+  'DATE_TIME',
+  'NAME_ENTITY',
+  'CONTRADICTION',
+  'HEADLINE_SUPPORT',
+  'LANGUAGE_CERTAINTY',
+  'CONTEXT',
+];
+
+const VALID_REVIEW_SEVERITIES: EditorialReviewSeverity[] = ['INFO', 'WARNING', 'HIGH'];
+
+const VALID_REVIEW_FIELDS: EditorialReviewField[] = ['title', 'content', 'excerpt', 'subtitle', 'general'];
+
+/**
+ * Validates editorial review result.
+ * Enforces:
+ * - Output must be an object containing items array and summary.
+ * - Maximum 20 review items.
+ * - Evidence strictly bounded to max 300 characters.
+ * - No truth score, accuracy percentage, or "factually true/false" certification allowed.
+ * - Kannada/Western numeral guardrails.
+ */
+export function validateEditorialReviewResult(
+  raw: unknown,
+  sourceSnapshot?: { title?: string; content?: string; subtitle?: string; excerpt?: string } | string
+): {
+  items: EditorialReviewItem[];
+  summary: string;
+  summaryEn?: string;
+} {
+  if (!raw || typeof raw !== 'object') {
+    throw new MalformedAiOutputError('Editorial review output must be an object.');
+  }
+
+  const obj = raw as Record<string, any>;
+
+  const FORBIDDEN_KEYS = [
+    'truth_score',
+    'accuracy_score',
+    'truthScore',
+    'accuracyScore',
+    'accuracy',
+    'is_true',
+    'is_false',
+    'isTrue',
+    'isFalse',
+    'verification_status',
+    'verificationStatus',
+  ];
+
+  // Reject any unauthorized "truth scores" or "accuracy metrics" in top-level object
+  for (const key of FORBIDDEN_KEYS) {
+    if (key in obj) {
+      throw new MalformedAiOutputError(`Editorial review must not contain truth or accuracy scores: "${key}"`);
+    }
+  }
+
+  const FORBIDDEN_AUTHORITATIVE_PHRASES = [
+    'factually true',
+    'factually false',
+    'verified by ai',
+    'ai verified',
+    'ai approved',
+    'ai fact checked',
+    'truth score',
+    'accuracy score',
+  ];
+
+  const checkTextForBannedPhrases = (text: string) => {
+    const lower = text.toLowerCase();
+    for (const phrase of FORBIDDEN_AUTHORITATIVE_PHRASES) {
+      if (lower.includes(phrase)) {
+        throw new MalformedAiOutputError(`Forbidden authoritative certification phrase: "${phrase}"`);
+      }
+    }
+  };
+
+  const rawSummary = obj.summary || 'ಸಂಪಾದಕೀಯ ವಿಮರ್ಶೆ ಸಿದ್ಧವಾಗಿದೆ.';
+  checkTextForBannedPhrases(rawSummary);
+  const summary = enforceEditorialGuardrails(sanitizeAiText(rawSummary)).slice(0, 500);
+
+  const rawSummaryEn = obj.summaryEn || obj.summary_en;
+  if (rawSummaryEn) checkTextForBannedPhrases(rawSummaryEn);
+  const summaryEn = rawSummaryEn ? sanitizeAiText(rawSummaryEn).slice(0, 500) : undefined;
+
+  const rawItems = obj.items;
+  if (!Array.isArray(rawItems)) {
+    throw new MalformedAiOutputError('Editorial review items must be an array.');
+  }
+
+  const items: EditorialReviewItem[] = [];
+  const maxItems = Math.min(rawItems.length, 20);
+
+  for (let i = 0; i < maxItems; i++) {
+    const item = rawItems[i];
+    if (!item || typeof item !== 'object') continue;
+
+    // Check nested item object for forbidden keys
+    for (const key of FORBIDDEN_KEYS) {
+      if (key in item) {
+        throw new MalformedAiOutputError(`Editorial review item must not contain truth or accuracy metrics: "${key}"`);
+      }
+    }
+
+    const rawCategory = (item as any).category;
+    if (rawCategory && !VALID_REVIEW_CATEGORIES.includes(rawCategory)) {
+      throw new MalformedAiOutputError(`Unknown category: ${rawCategory}`);
+    }
+
+    const rawMessage = (item as any).message || (item as any).warning_kn || (item as any).title || '';
+    checkTextForBannedPhrases(rawMessage);
+    const message = enforceEditorialGuardrails(sanitizeAiText(rawMessage)).slice(0, 500);
+    if (!message || message.length < 3) continue;
+
+    const category: EditorialReviewCategory = VALID_REVIEW_CATEGORIES.includes(rawCategory)
+      ? rawCategory
+      : 'CLAIM_VERIFICATION';
+
+    const rawSeverity = String((item as any).severity || 'WARNING').toUpperCase();
+    const severity: EditorialReviewSeverity = VALID_REVIEW_SEVERITIES.includes(rawSeverity as any)
+      ? (rawSeverity as EditorialReviewSeverity)
+      : 'WARNING';
+
+    const rawField = (item as any).field;
+    const field: EditorialReviewField = VALID_REVIEW_FIELDS.includes(rawField)
+      ? rawField
+      : 'content';
+
+    let evidence: string | undefined = undefined;
+    const rawEvidence = (item as any).evidence || (item as any).source_quote;
+    if (rawEvidence && typeof rawEvidence === 'string') {
+      checkTextForBannedPhrases(rawEvidence);
+      const sanitizedEvidence = enforceEditorialGuardrails(sanitizeAiText(rawEvidence)).slice(0, 300).trim();
+      if (sanitizedEvidence.length > 0) {
+        if (sourceSnapshot) {
+          const fullSource = typeof sourceSnapshot === 'string'
+            ? sourceSnapshot
+            : [
+                sourceSnapshot.title || '',
+                sourceSnapshot.subtitle || '',
+                sourceSnapshot.content || '',
+                sourceSnapshot.excerpt || '',
+              ].join('\n');
+
+          // Deterministic source integrity check: evidence must be an authentic substring of source text
+          if (fullSource.includes(sanitizedEvidence)) {
+            evidence = sanitizedEvidence;
+          } else {
+            // Fabricated, altered, or external evidence stripped for safety
+            evidence = undefined;
+          }
+        } else {
+          evidence = sanitizedEvidence;
+        }
+      }
+    }
+
+    const rawAction = (item as any).suggestedAction || (item as any).suggested_action;
+    if (rawAction && typeof rawAction === 'string') {
+      checkTextForBannedPhrases(rawAction);
+    }
+    const suggestedAction = rawAction
+      ? enforceEditorialGuardrails(sanitizeAiText(rawAction)).slice(0, 300)
+      : undefined;
+
+    const rawMessageEn = (item as any).messageEn || (item as any).message_en;
+    if (rawMessageEn) {
+      checkTextForBannedPhrases(rawMessageEn);
+    }
+    const messageEn = rawMessageEn ? sanitizeAiText(rawMessageEn).slice(0, 500) : undefined;
+
+    items.push({
+      id: (item as any).id && typeof (item as any).id === 'string' ? (item as any).id : `rev-${items.length + 1}`,
+      category,
+      severity,
+      field,
+      message,
+      messageEn,
+      evidence: evidence && evidence.length > 0 ? evidence : undefined,
+      suggestedAction: suggestedAction && suggestedAction.length > 0 ? suggestedAction : undefined,
+    });
+  }
+
+  if (items.length === 0) {
+    throw new MalformedAiOutputError('No valid editorial review items could be extracted from provider response.');
+  }
+
+  return {
+    items,
+    summary,
+    summaryEn,
   };
 }
