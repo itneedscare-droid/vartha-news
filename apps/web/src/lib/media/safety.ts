@@ -62,8 +62,13 @@ export function isSafePublicImageUrl(url: unknown): boolean {
     }
   }
 
-  // Reject query-based signed storage access tokens
-  if (lower.includes('/storage/v1/object/') && (lower.includes('token=') || lower.includes('apikey='))) {
+  // Reject query-based signed storage access tokens or signature parameters
+  if (
+    lower.includes('token=') ||
+    lower.includes('apikey=') ||
+    lower.includes('signature=') ||
+    lower.includes('x-amz-signature=')
+  ) {
     return false;
   }
 

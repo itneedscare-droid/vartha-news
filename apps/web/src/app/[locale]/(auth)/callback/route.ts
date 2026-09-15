@@ -4,6 +4,10 @@ import { NextResponse } from 'next/server';
 function getSafeRedirectPath(raw: string | null): string {
   if (!raw || typeof raw !== 'string') return '/admin/dashboard';
   const trimmed = raw.trim();
+  // Reject CRLF, control characters, or embedded null bytes to prevent response splitting / header injection
+  if (/[\x00-\x1f\x7f]/.test(trimmed)) {
+    return '/admin/dashboard';
+  }
   if (
     !trimmed.startsWith('/') ||
     trimmed.startsWith('//') ||

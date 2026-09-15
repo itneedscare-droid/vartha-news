@@ -103,24 +103,37 @@ export async function uploadMediaItem(formData: FormData) {
   const lowerMime = (file.type || '').toLowerCase();
 
   // Reject executable, script, HTML, and SVG files to prevent server-side and client-side execution
-  const FORBIDDEN_EXTENSIONS = ['exe', 'bat', 'cmd', 'sh', 'php', 'py', 'pl', 'jsp', 'cgi', 'html', 'htm', 'svg', 'js', 'mjs', 'ts', 'vbs', 'ps1', 'jar', 'apk', 'war'];
+  const FORBIDDEN_EXTENSIONS = ['exe', 'bat', 'cmd', 'sh', 'php', 'phtml', 'phar', 'py', 'pl', 'jsp', 'cgi', 'html', 'htm', 'shtml', 'xhtml', 'xml', 'svg', 'js', 'mjs', 'ts', 'vbs', 'ps1', 'jar', 'apk', 'war'];
   if (FORBIDDEN_EXTENSIONS.includes(fileExt) || lowerMime === 'text/html' || lowerMime === 'image/svg+xml' || lowerMime.includes('javascript')) {
     throw new Error('Unsafe file type detected. Executable, script, HTML, and SVG uploads are prohibited.');
   }
 
-  // Determine media type and enforce production size boundaries
+  // Determine media type and enforce production size and extension boundaries
   let mediaType: 'image' | 'video' | 'audio' | 'document' = 'document';
   if (lowerMime.startsWith('image/')) {
+    const ALLOWED_IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'];
+    const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
+    if (!ALLOWED_IMAGE_EXTS.includes(fileExt) || !ALLOWED_IMAGE_MIMES.includes(lowerMime)) {
+      throw new Error('Unsupported image format. Allowed: JPEG, PNG, WebP, AVIF, GIF');
+    }
     mediaType = 'image';
     if (file.size > 15 * 1024 * 1024) {
       throw new Error('Image file size exceeds maximum limit of 15MB');
     }
   } else if (lowerMime.startsWith('video/')) {
+    const ALLOWED_VIDEO_EXTS = ['mp4', 'webm', 'mkv', 'mov'];
+    if (!ALLOWED_VIDEO_EXTS.includes(fileExt)) {
+      throw new Error('Unsupported video format. Allowed: MP4, WebM, MKV, MOV');
+    }
     mediaType = 'video';
     if (file.size > 100 * 1024 * 1024) {
       throw new Error('Video file size exceeds maximum limit of 100MB');
     }
   } else if (lowerMime.startsWith('audio/')) {
+    const ALLOWED_AUDIO_EXTS = ['mp3', 'wav', 'ogg', 'm4a', 'aac'];
+    if (!ALLOWED_AUDIO_EXTS.includes(fileExt)) {
+      throw new Error('Unsupported audio format. Allowed: MP3, WAV, OGG, M4A, AAC');
+    }
     mediaType = 'audio';
     if (file.size > 25 * 1024 * 1024) {
       throw new Error('Audio file size exceeds maximum limit of 25MB');
@@ -136,7 +149,8 @@ export async function uploadMediaItem(formData: FormData) {
     }
   }
 
-  const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+  const rawBase = file.name.split('.').slice(0, -1).join('.').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+  const cleanFileName = (rawBase || 'upload') + (fileExt ? '.' + fileExt : '');
   const storageKey = `${Date.now()}-${crypto.randomUUID()}-${cleanFileName}`;
 
   const supabase = await createClient();

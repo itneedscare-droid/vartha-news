@@ -34,6 +34,10 @@ export default function LoginPage() {
     function getSafeRedirectUrl(raw: string | null): string {
       if (!raw || typeof raw !== 'string') return '/admin/dashboard';
       const trimmed = raw.trim();
+      // Reject CRLF, control characters, or embedded null bytes to prevent response splitting / injection
+      if (/[\x00-\x1f\x7f]/.test(trimmed)) {
+        return '/admin/dashboard';
+      }
       // Must be a relative path starting with / and not //, /\, or containing @ or backslashes
       if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\') || trimmed.includes('\\') || trimmed.includes('@')) {
         return '/admin/dashboard';
