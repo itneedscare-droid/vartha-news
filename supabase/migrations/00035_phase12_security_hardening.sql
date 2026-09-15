@@ -88,119 +88,123 @@ ALTER FUNCTION public.audit_ai_creative_changes()
 -- --------------------------------------------------------------------
 
 -- Audit & Analytics (00031)
-ALTER FUNCTION IF EXISTS public.log_audit_event(TEXT, TEXT, UUID, UUID, JSONB, JSONB, JSONB, TEXT, TEXT, TEXT)
+ALTER FUNCTION public.log_audit_event(TEXT, TEXT, UUID, UUID, JSONB, JSONB, JSONB, TEXT, TEXT, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.audit_article_changes()
+ALTER FUNCTION public.audit_article_changes()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.audit_media_changes()
+ALTER FUNCTION public.audit_media_changes()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.audit_social_post_changes()
+ALTER FUNCTION public.audit_social_post_changes()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.record_analytics_event(TEXT, TEXT, UUID, TEXT, TEXT, JSONB, TEXT)
+ALTER FUNCTION public.record_analytics_event(TEXT, TEXT, UUID, TEXT, TEXT, JSONB, TEXT)
   SET search_path = public, pg_temp;
 
 -- YouTube Live (00029)
-ALTER FUNCTION IF EXISTS public.audit_youtube_live_changes()
+ALTER FUNCTION public.audit_youtube_live_changes()
   SET search_path = public, pg_temp;
 
 -- Polls & Citizen Tips (00030)
-ALTER FUNCTION IF EXISTS public.validate_poll_vote_integrity()
+ALTER FUNCTION public.validate_poll_vote_integrity()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.submit_poll_vote(UUID, UUID, TEXT)
+ALTER FUNCTION public.submit_poll_vote(UUID, UUID, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.get_poll_results(UUID, TEXT)
+ALTER FUNCTION public.get_poll_results(UUID, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.submit_citizen_tip(TEXT, TEXT, TEXT, TEXT, TEXT, DOUBLE PRECISION, DOUBLE PRECISION, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, TEXT)
+ALTER FUNCTION public.submit_citizen_tip(TEXT, TEXT, TEXT, TEXT, TEXT, DOUBLE PRECISION, DOUBLE PRECISION, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.can_upload_tip_attachment(TEXT)
+ALTER FUNCTION public.can_upload_tip_attachment(TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.can_read_tip_attachment(TEXT)
+ALTER FUNCTION public.can_read_tip_attachment(TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.audit_poll_changes()
+ALTER FUNCTION public.audit_poll_changes()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.audit_tip_changes()
+ALTER FUNCTION public.audit_tip_changes()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.convert_tip_to_draft_article(UUID, UUID)
+ALTER FUNCTION public.convert_tip_to_draft_article(UUID, UUID)
   SET search_path = public, pg_temp;
 
 -- Article Versions & Corrections (00032)
-ALTER FUNCTION IF EXISTS public.handle_article_initial_version()
+ALTER FUNCTION public.handle_article_initial_version()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.handle_article_version_before()
+ALTER FUNCTION public.handle_article_version_before()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.handle_article_version_after()
+ALTER FUNCTION public.handle_article_version_after()
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.restore_article_version(UUID, INTEGER, TEXT)
+ALTER FUNCTION public.restore_article_version(UUID, INTEGER, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.create_article_correction(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER)
+ALTER FUNCTION public.create_article_correction(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.update_article_correction(UUID, TEXT, TEXT, TEXT, TEXT, TEXT)
+ALTER FUNCTION public.update_article_correction(UUID, TEXT, TEXT, TEXT, TEXT, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.publish_article_correction(UUID)
+ALTER FUNCTION public.publish_article_correction(UUID)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.retract_article_correction(UUID, TEXT)
+ALTER FUNCTION public.retract_article_correction(UUID, TEXT)
   SET search_path = public, pg_temp;
 
 -- Live Stories (00033)
-ALTER FUNCTION IF EXISTS public.create_live_story(TEXT, TEXT, TEXT, TEXT, TEXT, UUID, UUID, TEXT, BOOLEAN)
+ALTER FUNCTION public.create_live_story(TEXT, TEXT, TEXT, TEXT, TEXT, UUID, UUID, TEXT, BOOLEAN)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.update_live_story(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, UUID, UUID, TEXT, BOOLEAN)
+ALTER FUNCTION public.update_live_story(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, UUID, UUID, TEXT, BOOLEAN)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.transition_live_story_status(UUID, TEXT)
+ALTER FUNCTION public.transition_live_story_status(UUID, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.create_live_story_update(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, BOOLEAN, UUID, TEXT)
+ALTER FUNCTION public.create_live_story_update(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, BOOLEAN, UUID, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.update_live_story_update(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, UUID, TEXT)
+ALTER FUNCTION public.update_live_story_update(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, UUID, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.publish_live_story_update(UUID)
+ALTER FUNCTION public.publish_live_story_update(UUID)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.retract_live_story_update(UUID, TEXT)
+ALTER FUNCTION public.retract_live_story_update(UUID, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.delete_live_story(UUID)
+ALTER FUNCTION public.delete_live_story(UUID)
   SET search_path = public, pg_temp;
 
 -- Duplicate Detection (00034)
-ALTER FUNCTION IF EXISTS public.get_duplicate_candidates(UUID, INTEGER)
+ALTER FUNCTION public.get_duplicate_candidates(UUID, INTEGER)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.save_duplicate_detection_results(UUID, JSONB, TEXT)
+ALTER FUNCTION public.save_duplicate_detection_results(UUID, JSONB, TEXT)
   SET search_path = public, pg_temp;
 
-ALTER FUNCTION IF EXISTS public.review_duplicate_detection_result(UUID, TEXT, TEXT)
+ALTER FUNCTION public.review_duplicate_detection_result(UUID, TEXT, TEXT)
   SET search_path = public, pg_temp;
 
 -- Legacy Overloads (in case active in legacy environments)
-ALTER FUNCTION IF EXISTS public.handle_article_version()
-  SET search_path = public, pg_temp;
+DO $$ BEGIN
+  ALTER FUNCTION public.handle_article_version()
+    SET search_path = public, pg_temp;
+EXCEPTION WHEN undefined_function THEN NULL; END $$;
 
-ALTER FUNCTION IF EXISTS public.log_audit_event(TEXT, TEXT, UUID, UUID, JSONB, JSONB, JSONB)
-  SET search_path = public, pg_temp;
+DO $$ BEGIN
+  ALTER FUNCTION public.log_audit_event(TEXT, TEXT, UUID, UUID, JSONB, JSONB, JSONB)
+    SET search_path = public, pg_temp;
+EXCEPTION WHEN undefined_function THEN NULL; END $$;
 
 -- ====================================================================
 -- END OF MIGRATION 00035_phase12_security_hardening.sql
