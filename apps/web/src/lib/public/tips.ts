@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { headers } from 'next/headers';
 import { createHash } from 'crypto';
+import { verifyTurnstileToken } from './turnstile';
 
 export interface CitizenTipInput {
   headline_kn?: string | null;
@@ -18,6 +19,7 @@ export interface CitizenTipInput {
   is_anonymous?: boolean;
   consent_given: boolean;
   captcha_token?: string | null;
+  honeypot?: string | null;
 }
 
 export interface SubmitTipResponse {
@@ -26,6 +28,28 @@ export interface SubmitTipResponse {
   reference_code?: string;
   error?: string;
   errorMessage?: string;
+}
+
+/**
+ * Extracts raw client IP candidate for Turnstile remoteip verification.
+ */
+async function resolveRawClientIp(): Promise<string | null> {
+  try {
+    const headerList = await headers();
+    const cfIp = headerList.get('cf-connecting-ip');
+    const forwarded = headerList.get('x-forwarded-for');
+    const realIp = headerList.get('x-real-ip');
+
+    const rawCandidate =
+      (cfIp && cfIp.trim()) ||
+      (forwarded && forwarded.split(',')[0].trim()) ||
+      (realIp && realIp.trim()) ||
+      null;
+
+    return rawCandidate;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -55,37 +79,11 @@ async function resolveClientIpHash(): Promise<string> {
 }
 
 /**
- * Server-side CAPTCHA verification (Cloudflare Turnstile or Google reCAPTCHA).
- * In production: CAPTCHA is mandatory if configured; fails closed if secret is missing.
- * In development / test: allows submissions when secret is unconfigured, rejecting explicit 'invalid-token'.
+ * Legacy/internal CAPTCHA verification helper wrapping verifyTurnstileToken.
  */
 async function verifyCaptcha(token?: string | null): Promise<boolean> {
-  const secretKey = process.env.CAPTCHA_SECRET_KEY || process.env.TURNSTILE_SECRET_KEY;
-  const isProduction = process.env.NODE_ENV === 'production';
-
-  if (!secretKey) {
-    if (isProduction) {
-      console.error('[CAPTCHA] Missing CAPTCHA_SECRET_KEY or TURNSTILE_SECRET_KEY in production');
-      return false;
-    }
-    if (token === 'invalid-token') return false;
-    return true;
-  }
-
-  if (!token) return false;
-  if (token === 'invalid-token') return false;
-
-  try {
-    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ secret: secretKey, response: token }),
-    });
-    const data = await res.json();
-    return Boolean(data.success);
-  } catch {
-    return false;
-  }
+  const result = await verifyTurnstileToken(token);
+  return result.success;
 }
 
 /**
@@ -117,13 +115,38 @@ export async function submitCitizenTipPublicAction(
     };
   }
 
-  // 3. CAPTCHA Verification
-  const isCaptchaValid = await verifyCaptcha(input.captcha_token);
-  if (!isCaptchaValid) {
+  // 3. Anti-Spam Honeypot Check
+  if (input.honeypot && input.honeypot.trim().length > 0) {
+    return {
+      success: false,
+      error: 'SPAM_DETECTED',
+      errorMessage: 'ವಿನಂತಿಯನ್ನು ತಿರಸ್ಕರಿಸಲಾಗಿದೆ / Request rejected',
+    };
+  }
+
+  // 4. Cloudflare Turnstile Verification
+  // In production, captcha_token is strictly mandatory.
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction && (!input.captcha_token || !input.captcha_token.trim())) {
+    return {
+      success: false,
+      error: 'CAPTCHA_REQUIRED',
+      errorMessage: 'ಬಾಟ್ ಪರಿಶೀಲನೆ (Turnstile) ಕಡ್ಡಾಯವಾಗಿದೆ / Security verification (Turnstile) is required',
+    };
+  }
+
+  const rawClientIp = await resolveRawClientIp();
+  const turnstileResult = await verifyTurnstileToken(input.captcha_token, {
+    clientIp: rawClientIp,
+    expectedAction: 'citizen_tip',
+    expectedHostname: 'vartha-kappa.vercel.app',
+  });
+
+  if (!turnstileResult.success) {
     return {
       success: false,
       error: 'CAPTCHA_FAILED',
-      errorMessage: 'ಬಾಟ್ ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ / Bot verification failed. Please try again',
+      errorMessage: 'ಬಾಟ್ ಪರಿಶೀಲನೆ (Turnstile) ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ / Bot verification failed. Please try again',
     };
   }
 

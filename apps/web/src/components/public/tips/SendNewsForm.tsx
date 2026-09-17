@@ -1,8 +1,31 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import Script from 'next/script';
 import { createClient } from '@/lib/supabase/client';
 import { submitCitizenTipPublicAction } from '@/lib/public/tips';
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        container: string | HTMLElement,
+        options: {
+          sitekey: string;
+          action?: string;
+          theme?: 'light' | 'dark' | 'auto';
+          callback?: (token: string) => void;
+          'error-callback'?: (error?: unknown) => void;
+          'expired-callback'?: () => void;
+        }
+      ) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId?: string) => void;
+      getResponse: (widgetId?: string) => string | undefined;
+    };
+    onTurnstileLoaded?: () => void;
+  }
+}
 
 export interface SendNewsFormProps {
   locale?: string;
@@ -52,6 +75,111 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
   // Attachments
   const [files, setFiles] = useState<AttachedFile[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Honeypot (Anti-Spam)
+  const [honeypot, setHoneypot] = useState('');
+
+  // Turnstile State
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileError, setTurnstileError] = useState<string | null>(null);
+  const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+  const resetTurnstile = () => {
+    if (turnstileWidgetIdRef.current && typeof window !== 'undefined' && window.turnstile) {
+      try {
+        window.turnstile.reset(turnstileWidgetIdRef.current);
+      } catch {
+        // ignore
+      }
+    }
+    setTurnstileToken(null);
+  };
+
+  const renderTurnstile = useCallback(() => {
+    if (
+      !turnstileContainerRef.current ||
+      typeof window === 'undefined' ||
+      !window.turnstile ||
+      turnstileWidgetIdRef.current ||
+      !siteKey
+    ) {
+      return;
+    }
+
+    try {
+      const id = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: siteKey,
+        action: 'citizen_tip',
+        theme: 'light',
+        callback: (token: string) => {
+          setTurnstileToken(token);
+          setTurnstileError(null);
+          setErrorMessage((prev) =>
+            prev && (prev.includes('Turnstile') || prev.includes('ಪರಿಶೀಲನೆ')) ? null : prev
+          );
+        },
+        'expired-callback': () => {
+          setTurnstileToken(null);
+          setTurnstileError(
+            isKn
+              ? 'ಭದ್ರತಾ ಪರಿಶೀಲನೆಯ ಸಮಯ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+              : 'Security verification expired. Please verify again.'
+          );
+          if (turnstileWidgetIdRef.current && window.turnstile) {
+            try {
+              window.turnstile.reset(turnstileWidgetIdRef.current);
+            } catch {
+              // ignore
+            }
+          }
+        },
+        'error-callback': () => {
+          setTurnstileToken(null);
+          setTurnstileError(
+            isKn
+              ? 'ಭದ್ರತಾ ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ ಅಥವಾ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
+              : 'Security verification failed. Please refresh or try again.'
+          );
+        },
+      });
+      turnstileWidgetIdRef.current = id;
+    } catch (e) {
+      console.error('[Turnstile] Render error:', e);
+    }
+  }, [siteKey, isKn]);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (typeof window !== 'undefined') {
+      window.onTurnstileLoaded = () => {
+        renderTurnstile();
+      };
+      if (window.turnstile) {
+        renderTurnstile();
+      } else {
+        interval = setInterval(() => {
+          if (window.turnstile) {
+            renderTurnstile();
+            if (interval) clearInterval(interval);
+          }
+        }, 300);
+      }
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+      if (turnstileWidgetIdRef.current && typeof window !== 'undefined' && window.turnstile) {
+        try {
+          window.turnstile.remove(turnstileWidgetIdRef.current);
+        } catch {
+          // ignore
+        }
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, [siteKey, renderTurnstile]);
 
   // Flow State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -154,6 +282,15 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
       return;
     }
 
+    if (!turnstileToken) {
+      setErrorMessage(
+        isKn
+          ? 'ದಯವಿಟ್ಟು ಭದ್ರತಾ ಪರಿಶೀಲನೆ (Turnstile) ಪೂರ್ಣಗೊಳಿಸಿ'
+          : 'Please complete the Turnstile security verification'
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorMessage(null);
     setUploadProgressText(isKn ? 'ಸುದ್ದಿ ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ...' : 'Submitting news tip...');
@@ -173,9 +310,12 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
         submitter_email: isAnonymous ? null : submitterEmail.trim() || null,
         is_anonymous: isAnonymous,
         consent_given: true,
+        captcha_token: turnstileToken,
+        honeypot: honeypot.trim() || null,
       });
 
       if (!tipResult.success || !tipResult.id || !tipResult.reference_code) {
+        resetTurnstile();
         setErrorMessage(
           tipResult.errorMessage ||
             (isKn
@@ -228,6 +368,7 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
       setSubmittedRefCode(refCode);
     } catch (err) {
       console.error('Submission error:', err);
+      resetTurnstile();
       setErrorMessage(
         isKn
           ? 'ಕ್ಷಮಿಸಿ, ನಿಮ್ಮ ಸುದ್ದಿ ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'
@@ -250,6 +391,8 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
     setIsAnonymous(false);
     setConsentGiven(false);
     setFiles([]);
+    setHoneypot('');
+    resetTurnstile();
     setErrorMessage(null);
     setSubmittedRefCode(null);
     setCopied(false);
@@ -646,6 +789,24 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
           )}
         </div>
 
+        {/* Anti-bot honeypot field - invisible to genuine human users */}
+        <div
+          className="opacity-0 absolute -z-50 select-none pointer-events-none h-0 w-0 overflow-hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+        >
+          <label htmlFor="hp_website">Leave this field blank</label>
+          <input
+            id="hp_website"
+            type="text"
+            name="hp_website"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+          />
+        </div>
+
         {/* Section 4: Mandatory Consent Checkbox */}
         <div className="pt-2">
           <label className="flex items-start gap-3 p-3.5 rounded-xs bg-[#f5f3f1]/60 border border-[#e5e2df] cursor-pointer">
@@ -673,13 +834,40 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
           </label>
         </div>
 
+        {/* Section 5: Security Verification (Cloudflare Turnstile) */}
+        <div className="pt-2 space-y-2">
+          <div className="flex items-center gap-2 pb-1 border-b border-[#f5f3f1]">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#a1000c]">
+              4. {isKn ? 'ಭದ್ರತಾ ಪರಿಶೀಲನೆ' : 'Security Verification'}
+            </h2>
+            <span className="text-[#a1000c] text-xs font-bold">*</span>
+          </div>
+
+          <div className="py-2">
+            {siteKey ? (
+              <div className="min-h-[65px] flex flex-col justify-center">
+                <div ref={turnstileContainerRef} className="my-1" />
+                {turnstileError && (
+                  <p className="text-xs text-red-600 font-medium mt-1">{turnstileError}</p>
+                )}
+              </div>
+            ) : (
+              <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xs">
+                {isKn
+                  ? 'ಗಮನಿಸಿ: ಭದ್ರತಾ ಪರಿಶೀಲನೆ ಸೈಟ್ ಕೀ ಲಭ್ಯವಿಲ್ಲ.'
+                  : 'Notice: Security verification site key is not configured.'}
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Submit Button & Progress Indicator */}
         <div className="pt-4">
           <button
             type="submit"
-            disabled={isSubmitting || !consentGiven}
+            disabled={isSubmitting || !consentGiven || !turnstileToken}
             className={`w-full py-3.5 px-6 rounded-xs text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-xs ${
-              isSubmitting || !consentGiven
+              isSubmitting || !consentGiven || !turnstileToken
                 ? 'bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300'
                 : 'bg-[#a1000c] text-white hover:bg-[#c81e1e] active:scale-[0.99] border border-transparent'
             }`}
@@ -705,6 +893,14 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
           </button>
         </div>
       </form>
+
+      {siteKey && (
+        <Script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoaded&render=explicit"
+          strategy="afterInteractive"
+          onLoad={() => renderTurnstile()}
+        />
+      )}
     </div>
   );
 }
