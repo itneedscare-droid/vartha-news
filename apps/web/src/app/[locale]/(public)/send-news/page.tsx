@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { getBranding } from '@/lib/branding/config';
 import { SendNewsForm } from '@/components/public/tips/SendNewsForm';
 
@@ -39,10 +40,12 @@ export async function generateMetadata({ params }: SendNewsPageProps): Promise<M
 
 export default async function SendNewsPage({ params }: SendNewsPageProps) {
   const { locale } = await params;
+  const headerList = await headers();
+  const nonce = headerList.get('x-nonce') || undefined;
 
   return (
     <div className="py-2">
-      <SendNewsForm locale={locale} />
+      <SendNewsForm locale={locale} nonce={nonce} />
     </div>
   );
 }

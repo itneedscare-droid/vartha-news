@@ -29,6 +29,7 @@ declare global {
 
 export interface SendNewsFormProps {
   locale?: string;
+  nonce?: string;
 }
 
 interface AttachedFile {
@@ -58,7 +59,7 @@ const ALLOWED_MIME_TYPES = [
 
 const MAX_FILE_SIZE_BYTES = 52428800; // 50 MB
 
-export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
+export function SendNewsForm({ locale = 'kn', nonce }: SendNewsFormProps) {
   const isKn = locale === 'kn';
 
   // Form Fields
@@ -899,6 +900,7 @@ export function SendNewsForm({ locale = 'kn' }: SendNewsFormProps) {
           src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoaded&render=explicit"
           strategy="afterInteractive"
           onLoad={() => renderTurnstile()}
+          nonce={nonce}
         />
       )}
     </div>

@@ -5,9 +5,50 @@ import { routing } from './i18n/routing';
 
 const intlMiddleware = createMiddleware(routing);
 
+/**
+ * Builds the authoritative Content-Security-Policy-Report-Only header value.
+ * Dynamically binds the per-request cryptographic nonce.
+ */
+function buildCspReportOnly(nonce: string): string {
+  const isDev = process.env.NODE_ENV !== 'production';
+  const localSupabase = isDev ? ' http://localhost:54321 http://127.0.0.1:54321' : '';
+
+  const directives = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com https://img.youtube.com${localSupabase}`,
+    "font-src 'self' data:",
+    `connect-src 'self' https://challenges.cloudflare.com https://*.supabase.co${localSupabase}`,
+    "frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://www.youtube.com",
+    `media-src 'self' https://*.supabase.co${localSupabase}`,
+    "object-src 'none'",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+    "report-uri /api/security/csp-report",
+  ];
+
+  return directives.join('; ');
+}
+
 export async function middleware(request: NextRequest) {
+  // 0. Generate unpredictable per-request cryptographic nonce for CSP Report-Only
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const cspReportOnly = buildCspReportOnly(nonce);
+
+  // Set x-nonce on incoming request headers for Server Components and Next.js script injector
+  request.headers.set('x-nonce', nonce);
+
   // 1. Handle Supabase auth session refresh
   const response = intlMiddleware(request);
+
+  // Attach nonce and CSP Report-Only headers to outgoing response
+  response.headers.set('x-nonce', nonce);
+  response.headers.set('Content-Security-Policy-Report-Only', cspReportOnly);
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -40,10 +81,17 @@ export async function middleware(request: NextRequest) {
   response.headers.set('x-pathname', pathname);
 
   if (isAdminRoute) {
+    const createRedirectWithCsp = (url: URL) => {
+      const redirectRes = NextResponse.redirect(url);
+      redirectRes.headers.set('x-nonce', nonce);
+      redirectRes.headers.set('Content-Security-Policy-Report-Only', cspReportOnly);
+      return redirectRes;
+    };
+
     if (!user) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('redirectTo', pathname);
-      return NextResponse.redirect(loginUrl);
+      return createRedirectWithCsp(loginUrl);
     }
 
     // Role & MFA inspection
@@ -59,7 +107,7 @@ export async function middleware(request: NextRequest) {
         const segments = pathname.split('/').filter(Boolean);
         const locale = segments[0] === 'en' ? 'en' : 'kn';
         const mfaUrl = new URL(`/${locale}/admin/mfa`, request.url);
-        return NextResponse.redirect(mfaUrl);
+        return createRedirectWithCsp(mfaUrl);
       }
 
       if (isMfaVerified && isMfaRoute) {
@@ -67,14 +115,14 @@ export async function middleware(request: NextRequest) {
         const segments = pathname.split('/').filter(Boolean);
         const locale = segments[0] === 'en' ? 'en' : 'kn';
         const dashUrl = new URL(`/${locale}/admin/dashboard`, request.url);
-        return NextResponse.redirect(dashUrl);
+        return createRedirectWithCsp(dashUrl);
       }
     } else if (isMfaRoute) {
       // Reporter visiting MFA route
       const segments = pathname.split('/').filter(Boolean);
       const locale = segments[0] === 'en' ? 'en' : 'kn';
       const dashUrl = new URL(`/${locale}/admin/dashboard`, request.url);
-      return NextResponse.redirect(dashUrl);
+      return createRedirectWithCsp(dashUrl);
     }
   }
 
