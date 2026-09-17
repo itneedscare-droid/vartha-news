@@ -390,6 +390,79 @@ assert(
 );
 
 // -------------------------------------------------------------
+// Test 6: UI Clarity & Localization Verification
+// -------------------------------------------------------------
+console.log('\n🎨 Domain 6: UI Clarity & Localization Verification');
+
+const workflowBarSrc = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/components/admin/editor/ArticleWorkflowBar.tsx'), 'utf-8');
+const autoSaveSrc = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/components/admin/editor/AutoSaveManager.tsx'), 'utf-8');
+const articleFormSrc = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/components/admin/editor/ArticleForm.tsx'), 'utf-8');
+
+// 1. Status labels in ArticleWorkflowBar
+assert(
+  workflowBarSrc.includes("STATUS_LABELS") &&
+  workflowBarSrc.includes("'ಕರಡು'") &&
+  workflowBarSrc.includes("'Draft'"),
+  'Item 11a: Draft status displays localized "ಕರಡು" / "Draft"'
+);
+
+assert(
+  workflowBarSrc.includes("'ಪ್ರಕಟಿತ'") &&
+  workflowBarSrc.includes("'Published'"),
+  'Item 11b: Published status displays localized "ಪ್ರಕಟಿತ" / "Published"'
+);
+
+assert(
+  !workflowBarSrc.includes('>{currentStatus}</span>'),
+  'Item 11c: No raw lowercase status enum (e.g. "published" / "draft") rendered directly in badge'
+);
+
+// 2. Save button in ArticleWorkflowBar
+assert(
+  workflowBarSrc.includes("currentStatus === ARTICLE_STATUSES.PUBLISHED") &&
+  workflowBarSrc.includes("'ಬದಲಾವಣೆ ಉಳಿಸಿ'") &&
+  workflowBarSrc.includes("'Save Changes'"),
+  'Item 12a: Published save button displays context-aware "ಬದಲಾವಣೆ ಉಳಿಸಿ" / "Save Changes"'
+);
+
+assert(
+  workflowBarSrc.includes("'ಕರಡು ಉಳಿಸಿ'") &&
+  workflowBarSrc.includes("'Save Draft'"),
+  'Item 12b: Draft save button displays "ಕರಡು ಉಳಿಸಿ" / "Save Draft"'
+);
+
+// 3. AutoSaveManager text
+assert(
+  autoSaveSrc.includes("'ಬದಲಾವಣೆಗಳು ಉಳಿದಿವೆ'") &&
+  autoSaveSrc.includes("'Changes saved'"),
+  'Item 13a: Published auto-save displays "ಬದಲಾವಣೆಗಳು ಉಳಿದಿವೆ" / "Changes saved"'
+);
+
+assert(
+  autoSaveSrc.includes("'ಕರಡು ಉಳಿಸಲಾಗಿದೆ'") &&
+  autoSaveSrc.includes("'Draft saved'"),
+  'Item 13b: Draft auto-save displays "ಕರಡು ಉಳಿಸಲಾಗಿದೆ" / "Draft saved"'
+);
+
+assert(
+  articleFormSrc.includes("isPublished={currentStatus === ARTICLE_STATUSES.PUBLISHED}"),
+  'Item 13c: ArticleForm passes isPublished to AutoSaveManager'
+);
+
+// 4. Publishing success notification in ArticleForm
+assert(
+  articleFormSrc.includes("newStatus === ARTICLE_STATUSES.PUBLISHED") &&
+  articleFormSrc.includes("'ಲೇಖನವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ!'") &&
+  articleFormSrc.includes("'Article has been successfully published!'"),
+  'Item 14a: Publishing success displays explicit "ಲೇಖನವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ!"'
+);
+
+assert(
+  articleFormSrc.includes("alert(`Status transition failed: ${err.message}`)"),
+  'Item 14b: Error handling remains intact with Status transition failed message'
+);
+
+// -------------------------------------------------------------
 // Final Summary
 // -------------------------------------------------------------
 console.log('\n=============================================================');

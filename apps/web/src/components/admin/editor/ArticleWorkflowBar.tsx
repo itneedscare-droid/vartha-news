@@ -19,6 +19,20 @@ interface ArticleWorkflowBarProps {
   locale?: string;
 }
 
+const STATUS_LABELS: Record<ArticleStatus, { kn: string; en: string }> = {
+  [ARTICLE_STATUSES.DRAFT]: { kn: 'ಕರಡು', en: 'Draft' },
+  [ARTICLE_STATUSES.SUBMITTED]: { kn: 'ಸಲ್ಲಿಸಿದವು', en: 'Submitted' },
+  [ARTICLE_STATUSES.IN_REVIEW]: { kn: 'ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ', en: 'In Review' },
+  [ARTICLE_STATUSES.APPROVED]: { kn: 'ಅನುಮೋದಿತ', en: 'Approved' },
+  [ARTICLE_STATUSES.CHANGES_REQUESTED]: { kn: 'ಬದಲಾವಣೆ ಕೋರಿದವು', en: 'Changes Requested' },
+  [ARTICLE_STATUSES.SCHEDULED]: { kn: 'ನಿಗದಿತ', en: 'Scheduled' },
+  [ARTICLE_STATUSES.PUBLISHED]: { kn: 'ಪ್ರಕಟಿತ', en: 'Published' },
+  [ARTICLE_STATUSES.UNPUBLISHED]: { kn: 'ಅಪ್ರಕಟಿತ', en: 'Unpublished' },
+  [ARTICLE_STATUSES.RETRACTED]: { kn: 'ಹಿಂಪಡೆಯಲಾಗಿದೆ', en: 'Retracted' },
+  [ARTICLE_STATUSES.ARCHIVED]: { kn: 'ಸಂಗ್ರಹಿತ', en: 'Archived' },
+  [ARTICLE_STATUSES.DELETED]: { kn: 'ಕಸದಬುಟ್ಟಿ', en: 'Trash' },
+};
+
 export function ArticleWorkflowBar({
   articleId,
   currentStatus,
@@ -90,13 +104,15 @@ export function ArticleWorkflowBar({
               : 'bg-gray-100 text-gray-800'
           }`}
         >
-          {currentStatus}
+          {locale === 'kn'
+            ? STATUS_LABELS[currentStatus]?.kn || currentStatus
+            : STATUS_LABELS[currentStatus]?.en || currentStatus}
         </span>
       </div>
 
       {/* Action Buttons */}
       <div className="flex flex-wrap items-center gap-2">
-        {/* 1. Save Draft (Always available) */}
+        {/* 1. Save Button (Context-aware: Save Changes for published, Save Draft for draft/others) */}
         <button
           type="button"
           onClick={onSaveDraft}
@@ -105,6 +121,8 @@ export function ArticleWorkflowBar({
         >
           {isSaving ? (
             <span>{locale === 'kn' ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Saving...'}</span>
+          ) : currentStatus === ARTICLE_STATUSES.PUBLISHED ? (
+            <span>{locale === 'kn' ? 'ಬದಲಾವಣೆ ಉಳಿಸಿ' : 'Save Changes'}</span>
           ) : (
             <span>{locale === 'kn' ? 'ಕರಡು ಉಳಿಸಿ' : 'Save Draft'}</span>
           )}

@@ -229,11 +229,19 @@ export function ArticleForm({
       const updated = await transitionArticleStatusAction(initialArticle.id, newStatus, options);
       if (updated) {
         setCurrentStatus(newStatus);
-        alert(
-          locale === 'kn'
-            ? `ಸ್ಥಿತಿಯನ್ನು '${newStatus}' ಗೆ ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ`
-            : `Status successfully updated to '${newStatus}'`
-        );
+        if (newStatus === ARTICLE_STATUSES.PUBLISHED) {
+          alert(
+            locale === 'kn'
+              ? 'ಲೇಖನವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ!'
+              : 'Article has been successfully published!'
+          );
+        } else {
+          alert(
+            locale === 'kn'
+              ? `ಸ್ಥಿತಿಯನ್ನು '${newStatus}' ಗೆ ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ`
+              : `Status successfully updated to '${newStatus}'`
+          );
+        }
         router.refresh();
       }
     } catch (err: any) {
@@ -369,6 +377,7 @@ export function ArticleForm({
           if (recovered.subtitle) setSubtitle(recovered.subtitle);
         }}
         locale={locale}
+        isPublished={currentStatus === ARTICLE_STATUSES.PUBLISHED}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

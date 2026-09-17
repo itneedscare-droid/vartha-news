@@ -11,6 +11,7 @@ interface AutoSaveManagerProps {
   draftKey: string;
   currentData: any;
   locale?: string;
+  isPublished?: boolean;
 }
 
 export function AutoSaveManager({
@@ -20,6 +21,7 @@ export function AutoSaveManager({
   draftKey,
   currentData,
   locale = 'kn',
+  isPublished = false,
 }: AutoSaveManagerProps) {
   const [hasLocalBackup, setHasLocalBackup] = useState(false);
 
@@ -85,7 +87,9 @@ export function AutoSaveManager({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
             </svg>
             <span>
-              {locale === 'kn' ? 'ಕರಡು ಉಳಿಸಲಾಗಿದೆ' : 'Draft saved'}
+              {isPublished
+                ? locale === 'kn' ? 'ಬದಲಾವಣೆಗಳು ಉಳಿದಿವೆ' : 'Changes saved'
+                : locale === 'kn' ? 'ಕರಡು ಉಳಿಸಲಾಗಿದೆ' : 'Draft saved'}
               {lastSavedAt && ` (${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
             </span>
           </span>
