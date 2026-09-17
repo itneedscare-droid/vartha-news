@@ -154,7 +154,7 @@ import { ARTICLE_STATUSES, ARTICLE_TRANSITIONS } from '../packages/shared/dist/c
 const draftNext = ARTICLE_TRANSITIONS[ARTICLE_STATUSES.DRAFT];
 assert(draftNext.includes(ARTICLE_STATUSES.SUBMITTED), 'draft -> submitted is allowed');
 assert(draftNext.includes(ARTICLE_STATUSES.DELETED), 'draft -> deleted is allowed');
-assert(!draftNext.includes(ARTICLE_STATUSES.PUBLISHED), 'draft -> published directly is NOT allowed');
+assert(draftNext.includes(ARTICLE_STATUSES.PUBLISHED), 'draft -> published is allowed (for authorized users with article.publish)');
 assert(!draftNext.includes(ARTICLE_STATUSES.APPROVED), 'draft -> approved directly is NOT allowed');
 
 const inReviewNext = ARTICLE_TRANSITIONS[ARTICLE_STATUSES.IN_REVIEW];

@@ -443,6 +443,7 @@ export async function transitionArticleStatusAction(
   const updatePayload: Record<string, unknown> = {
     status: newStatus,
     editor_id: staff.user.id,
+    updated_at: new Date().toISOString(),
   };
 
   if (newStatus === ARTICLE_STATUSES.PUBLISHED) {

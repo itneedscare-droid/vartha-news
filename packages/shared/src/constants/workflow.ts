@@ -18,6 +18,7 @@ export type ArticleStatus = (typeof ARTICLE_STATUSES)[keyof typeof ARTICLE_STATU
 export const ARTICLE_TRANSITIONS: Record<ArticleStatus, ArticleStatus[]> = {
   [ARTICLE_STATUSES.DRAFT]: [
     ARTICLE_STATUSES.SUBMITTED,
+    ARTICLE_STATUSES.PUBLISHED,
     ARTICLE_STATUSES.DELETED,
   ],
   [ARTICLE_STATUSES.SUBMITTED]: [
@@ -76,6 +77,7 @@ export const ARTICLE_TRANSITIONS: Record<ArticleStatus, ArticleStatus[]> = {
 /** Which permissions are needed for each status transition */
 export const TRANSITION_PERMISSIONS: Record<string, string> = {
   'draft->submitted': 'article.submit',
+  'draft->published': 'article.publish',
   'submitted->in_review': 'article.read',  // auto or editor
   'in_review->approved': 'article.approve',
   'in_review->changes_requested': 'article.request_changes',
