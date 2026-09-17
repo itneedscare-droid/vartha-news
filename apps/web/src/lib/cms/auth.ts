@@ -108,23 +108,43 @@ export async function getCurrentStaffUser(): Promise<AuthenticatedStaff | null> 
   };
 }
 
+export interface RequireStaffUserOptions {
+  allowUnverifiedMfa?: boolean;
+}
+
 /**
  * Requires an active staff user, redirecting to login if unauthenticated.
+ * By default, enforces MFA verification (AAL2) for roles requiring MFA (Editor, Chief Editor).
+ * Set allowUnverifiedMfa: true ONLY for non-privileged paths such as the MFA setup/verification page.
  */
-export async function requireStaffUser(): Promise<AuthenticatedStaff> {
+export async function requireStaffUser(options: RequireStaffUserOptions = {}): Promise<AuthenticatedStaff> {
   const staff = await getCurrentStaffUser();
   if (!staff) {
     redirect('/login');
   }
+
+  if (!options.allowUnverifiedMfa && staff.requiresMfa && !staff.isMfaVerified) {
+    throw new Error('MFA_REQUIRED_AAL2: Two-factor authentication (AAL2) is required for this operation');
+  }
+
   return staff;
 }
 
 /**
- * Enforces that the authenticated user possesses the specified permission.
- * Throws an error if unauthorized.
+ * Dedicated server guard strictly requiring AAL2 for MFA-mandated roles.
+ * Preserves all role and permission boundaries.
+ * Fails closed if AAL inspection fails.
+ */
+export async function requireMfaVerifiedStaffUser(): Promise<AuthenticatedStaff> {
+  return requireStaffUser({ allowUnverifiedMfa: false });
+}
+
+/**
+ * Enforces that the authenticated user possesses the specified permission and has satisfied MFA.
+ * Throws an error if unauthorized or unverified.
  */
 export async function requirePermission(permission: Permission): Promise<AuthenticatedStaff> {
-  const staff = await requireStaffUser();
+  const staff = await requireMfaVerifiedStaffUser();
   if (!staff.hasPermission(permission)) {
     throw new Error(`Unauthorized: missing required permission '${permission}'`);
   }
@@ -132,10 +152,10 @@ export async function requirePermission(permission: Permission): Promise<Authent
 }
 
 /**
- * Enforces that the authenticated user has one of the allowed roles.
+ * Enforces that the authenticated user has one of the allowed roles and has satisfied MFA.
  */
 export async function requireRole(allowedRoles: Role[]): Promise<AuthenticatedStaff> {
-  const staff = await requireStaffUser();
+  const staff = await requireMfaVerifiedStaffUser();
   if (!allowedRoles.includes(staff.role)) {
     throw new Error(`Unauthorized: role '${staff.role}' is not permitted for this action`);
   }

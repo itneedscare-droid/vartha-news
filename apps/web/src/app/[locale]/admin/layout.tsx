@@ -1,5 +1,6 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { getCurrentStaffUser } from '@/lib/cms/auth';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { AdminHeader } from '@/components/admin/AdminHeader';
@@ -17,18 +18,48 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   const staff = await getCurrentStaffUser();
 
   if (!staff) {
-    redirect('/login');
+    redirect(`/${locale}/login`);
   }
 
-  // 1. MFA enforcement for Level 2 (Editor) and Level 3 (Chief Editor)
-  // If user requires MFA and has not verified AAL2, redirect to MFA setup/verification
-  // (We allow the MFA page itself through)
-  // In our setup, if requiresMfa is true and isMfaVerified is false,
-  // we check if they are visiting /admin/mfa. If not, redirect.
-  // Note: For smooth local dev without Supabase TOTP enrollment, if MFA factor is un-enrolled,
-  // they can enroll or verify on /admin/mfa.
+  // Determine current pathname from forwarded headers
+  const headerList = await headers();
+  const rawPath = headerList.get('x-pathname') || headerList.get('x-invoke-path') || '';
+  const isMfaRoute = rawPath.includes('/admin/mfa');
 
-  // 2. Fetch pending approval count for badge if Editor or Chief Editor
+  // 1. MFA enforcement for Level 2 (Editor) and Level 3 (Chief Editor)
+  if (staff.requiresMfa && !staff.isMfaVerified) {
+    if (!isMfaRoute) {
+      redirect(`/${locale}/admin/mfa`);
+    }
+  } else if (isMfaRoute) {
+    // Already verified or not required (e.g. Reporter) -> redirect to dashboard
+    redirect(`/${locale}/admin/dashboard`);
+  }
+
+  // If on /admin/mfa (unverified L2/L3 user undergoing setup/challenge):
+  // Render a clean, focused container WITHOUT newsroom sidebar or privileged counts
+  if (isMfaRoute) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
+        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <span className="text-xl font-bold text-primary-600">ವಾರ್ತಾ</span>
+            <span className="text-xs bg-amber-100 text-amber-800 font-semibold px-2 py-0.5 rounded">
+              {locale === 'kn' ? 'ದ್ವಿಮುಖ ದೃಢೀಕರಣ' : 'MFA Verification'}
+            </span>
+          </div>
+          <div className="text-xs text-gray-500 font-medium">
+            {staff.profile.email} ({staff.role})
+          </div>
+        </header>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-lg w-full mx-auto flex items-center justify-center">
+          {children}
+        </main>
+      </div>
+    );
+  }
+
+  // 2. Fetch pending approval count for badge if Editor or Chief Editor (only for verified users)
   let pendingApprovalCount = 0;
   if (staff.role === ROLES.CHIEF_EDITOR || staff.role === ROLES.EDITOR) {
     const supabase = await createClient();

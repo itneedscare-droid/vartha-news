@@ -30,14 +30,52 @@ export async function middleware(request: NextRequest) {
   // Refresh session (important: use getUser, not getSession, for security)
   const { data: { user } } = await supabase.auth.getUser();
 
-  // 2. Protect /admin routes
+  // 2. Protect /admin routes and forward pathname for Server Components
   const pathname = request.nextUrl.pathname;
   const isAdminRoute = pathname.includes('/admin');
+  const isMfaRoute = pathname.includes('/admin/mfa');
 
-  if (isAdminRoute && !user) {
-    const loginUrl = new URL('/login', request.url);
-    loginUrl.searchParams.set('redirectTo', pathname);
-    return NextResponse.redirect(loginUrl);
+  // Forward pathname in request and response headers so Server Components can inspect route
+  request.headers.set('x-pathname', pathname);
+  response.headers.set('x-pathname', pathname);
+
+  if (isAdminRoute) {
+    if (!user) {
+      const loginUrl = new URL('/login', request.url);
+      loginUrl.searchParams.set('redirectTo', pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+
+    // Role & MFA inspection
+    const role = user.app_metadata?.role;
+    const requiresMfa = role === 'editor' || role === 'chief_editor';
+
+    if (requiresMfa) {
+      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const isMfaVerified = aalData?.currentLevel === 'aal2';
+
+      if (!isMfaVerified && !isMfaRoute) {
+        // Redirect unverified Editor/Chief Editor to /admin/mfa
+        const segments = pathname.split('/').filter(Boolean);
+        const locale = segments[0] === 'en' ? 'en' : 'kn';
+        const mfaUrl = new URL(`/${locale}/admin/mfa`, request.url);
+        return NextResponse.redirect(mfaUrl);
+      }
+
+      if (isMfaVerified && isMfaRoute) {
+        // Redirect already-verified Editor/Chief Editor away from /admin/mfa
+        const segments = pathname.split('/').filter(Boolean);
+        const locale = segments[0] === 'en' ? 'en' : 'kn';
+        const dashUrl = new URL(`/${locale}/admin/dashboard`, request.url);
+        return NextResponse.redirect(dashUrl);
+      }
+    } else if (isMfaRoute) {
+      // Reporter visiting MFA route
+      const segments = pathname.split('/').filter(Boolean);
+      const locale = segments[0] === 'en' ? 'en' : 'kn';
+      const dashUrl = new URL(`/${locale}/admin/dashboard`, request.url);
+      return NextResponse.redirect(dashUrl);
+    }
   }
 
   return response;
