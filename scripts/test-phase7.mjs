@@ -335,7 +335,7 @@ const validFinalize = runSqlDetailed(`SELECT public.mark_social_post_published('
 assert(validFinalize.code === 0, 'mark_social_post_published succeeds with matching claim ID');
 
 const postStatusPublished = runSqlLast(`SELECT status || ' ' || external_post_id FROM public.social_posts WHERE id = '${postR1Review}';`);
-assert(postStatusPublished.includes('PUBLISHED') && postStatusPublished.includes('ext_fb_123'), 'Post status is PUBLISHED with external_post_id recorded');
+assert(Boolean(postStatusPublished && postStatusPublished.includes('PUBLISHED') && postStatusPublished.includes('ext_fb_123')), 'Post status is PUBLISHED with external_post_id recorded');
 
 // -------------------------------------------------------------
 // Test Group 9 & 10: Scheduled Publish & Stale Claim Recovery

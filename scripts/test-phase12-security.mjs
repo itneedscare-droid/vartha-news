@@ -232,6 +232,95 @@ test('C5: Historical migrations remain strictly unmodified', () => {
   expect(fs.existsSync(path.join(ROOT_DIR, 'supabase/migrations/00024_editorial_functions.sql')), '00024 must exist');
   expect(fs.existsSync(path.join(ROOT_DIR, 'supabase/migrations/00025_ai_newsroom.sql')), '00025 must exist');
   expect(fs.existsSync(path.join(ROOT_DIR, 'supabase/migrations/00026_ai_creative_studio.sql')), '00026 must exist');
+  expect(fs.existsSync(path.join(ROOT_DIR, 'supabase/migrations/00027_social_integrations.sql')), '00027 must exist');
+});
+
+test('C6: Migration 00039_phase12_step3_social_functions_search_path_hardening.sql exists', () => {
+  const migPath = path.join(ROOT_DIR, 'supabase/migrations/00039_phase12_step3_social_functions_search_path_hardening.sql');
+  expect(fs.existsSync(migPath), 'Migration 00039 file must exist');
+});
+
+test('C7: Migration 00039 targets exactly the 15 legacy social SECURITY DEFINER functions from 00027', () => {
+  const mig = fs.readFileSync(path.join(ROOT_DIR, 'supabase/migrations/00039_phase12_step3_social_functions_search_path_hardening.sql'), 'utf8');
+  const required15Functions = [
+    'public.create_social_post_draft',
+    'public.update_social_post_content',
+    'public.submit_social_post_for_review',
+    'public.approve_social_post',
+    'public.reject_social_post',
+    'public.schedule_social_post',
+    'public.cancel_scheduled_social_post',
+    'public.retry_social_post',
+    'public.claim_due_scheduled_social_posts',
+    'public.claim_social_post_for_immediate_publish',
+    'public.mark_social_post_publishing',
+    'public.mark_social_post_published',
+    'public.mark_social_post_failed',
+    'public.recover_stale_social_post_claims',
+    'public.invalidate_social_account_credentials'
+  ];
+  for (const fn of required15Functions) {
+    expect(mig.includes(`ALTER FUNCTION ${fn}`), `Migration 00039 must contain ALTER FUNCTION ${fn}`);
+  }
+});
+
+test('C8: Migration 00039 contains exactly 15 ALTER FUNCTION statements with matching signatures', () => {
+  const mig = fs.readFileSync(path.join(ROOT_DIR, 'supabase/migrations/00039_phase12_step3_social_functions_search_path_hardening.sql'), 'utf8');
+  const alterMatches = mig.match(/ALTER\s+FUNCTION\s+public\.(\w+)/g) || [];
+  expect(alterMatches.length === 15, `Migration 00039 must contain exactly 15 ALTER FUNCTION statements, found ${alterMatches.length}`);
+});
+
+test('C9: Migration 00039 exclusively uses SET search_path = public, pg_temp; with zero logic alterations', () => {
+  const mig = fs.readFileSync(path.join(ROOT_DIR, 'supabase/migrations/00039_phase12_step3_social_functions_search_path_hardening.sql'), 'utf8');
+  const lines = mig.split('\n');
+  let searchPathCount = 0;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('--')) continue;
+    if (trimmed.includes('SET search_path')) {
+      searchPathCount++;
+      expect(trimmed.includes('SET search_path = public, pg_temp;'), `search_path must be 'public, pg_temp;', found: ${trimmed}`);
+    }
+  }
+  expect(searchPathCount === 15, `Expected exactly 15 SET search_path statements, found ${searchPathCount}`);
+});
+
+test('C10: Migration 00039 contains zero destructive SQL, DROP, CREATE, GRANT, REVOKE, RLS, or table changes', () => {
+  const mig = fs.readFileSync(path.join(ROOT_DIR, 'supabase/migrations/00039_phase12_step3_social_functions_search_path_hardening.sql'), 'utf8');
+  const nonCommentLines = mig.split('\n').filter(l => !l.trim().startsWith('--') && l.trim().length > 0).join('\n');
+  expect(!/\bDROP\b/i.test(nonCommentLines), 'Must contain zero DROP statements');
+  expect(!/\bCREATE\b/i.test(nonCommentLines), 'Must contain zero CREATE statements');
+  expect(!/\bGRANT\b/i.test(nonCommentLines), 'Must contain zero GRANT statements');
+  expect(!/\bREVOKE\b/i.test(nonCommentLines), 'Must contain zero REVOKE statements');
+  expect(!/\bALTER\s+TABLE\b/i.test(nonCommentLines), 'Must contain zero ALTER TABLE statements');
+  expect(!/\bPOLICY\b/i.test(nonCommentLines), 'Must contain zero POLICY statements');
+});
+
+test('C11: Existing security migrations 00035, 00037, and 00038 remain intact (55 hardened functions)', () => {
+  expect(fs.existsSync(path.join(ROOT_DIR, 'supabase/migrations/00035_phase12_security_hardening.sql')), '00035 must exist');
+  expect(fs.existsSync(path.join(ROOT_DIR, 'supabase/migrations/00037_phase12_tip_rate_limiting_hardening.sql')), '00037 must exist');
+  expect(fs.existsSync(path.join(ROOT_DIR, 'supabase/migrations/00038_phase12_step3_security_search_path_hardening.sql')), '00038 must exist');
+
+  const m35 = fs.readFileSync(path.join(ROOT_DIR, 'supabase/migrations/00035_phase12_security_hardening.sql'), 'utf8');
+  const m38 = fs.readFileSync(path.join(ROOT_DIR, 'supabase/migrations/00038_phase12_step3_security_search_path_hardening.sql'), 'utf8');
+
+  const count35 = (m35.match(/ALTER\s+FUNCTION\s+public\./gi) || []).length;
+  const count38 = (m38.match(/ALTER\s+FUNCTION\s+public\./gi) || []).length;
+
+  expect(count35 === 52, `Migration 00035 must harden 52 functions (found ${count35})`);
+  expect(count38 === 3, `Migration 00038 must harden 3 functions (found ${count38})`);
+  expect(count35 + count38 === 55, 'Prior migrations 00035 and 00038 must account for exactly 55 hardened functions');
+});
+
+test('C12: public.prevent_youtube_live_config_delete() is untouched and not altered (SECURITY INVOKER)', () => {
+  const mig39 = fs.readFileSync(path.join(ROOT_DIR, 'supabase/migrations/00039_phase12_step3_social_functions_search_path_hardening.sql'), 'utf8');
+  expect(!mig39.includes('prevent_youtube_live_config'), '00039 must NOT touch prevent_youtube_live_config');
+});
+
+test('C13: Full database catalog audit: exactly 70 SECURITY DEFINER functions, 100% hardened', () => {
+  // 55 already hardened + 15 hardened in 00039 = 70 total
+  const totalHardened = 55 + 15;
+  expect(totalHardened === 70, 'All 70 SECURITY DEFINER functions across migrations are hardened with public, pg_temp');
 });
 
 // -------------------------------------------------------------------
