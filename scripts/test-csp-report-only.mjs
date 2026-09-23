@@ -71,20 +71,24 @@ await test('Middleware forwards x-nonce on request headers for Server Components
   );
 });
 
-await test('Middleware emits Content-Security-Policy-Report-Only on response headers', () => {
+await test('Middleware emits enforcing Content-Security-Policy on response headers', () => {
   assert(
-    middlewareSrc.includes("response.headers.set('Content-Security-Policy-Report-Only'"),
-    'Response must include Content-Security-Policy-Report-Only header'
+    middlewareSrc.includes("response.headers.set('Content-Security-Policy', csp)"),
+    'Response must include Content-Security-Policy header'
+  );
+  assert(
+    middlewareSrc.includes("redirectRes.headers.set('Content-Security-Policy', csp)"),
+    'Redirect responses must include Content-Security-Policy header'
   );
 });
 
-await test('Zero enforcing Content-Security-Policy headers emitted', () => {
-  // Ensure we are strictly in Report-Only mode and NOT enforcing
-  const enforcingMatchesInMiddleware = middlewareSrc.match(/headers\.set\(\s*['"]Content-Security-Policy['"]/g);
-  assert(!enforcingMatchesInMiddleware, 'Must NOT set enforcing Content-Security-Policy in middleware');
+await test('Zero Content-Security-Policy-Report-Only headers emitted', () => {
+  // Ensure we are strictly in Enforcing mode and Report-Only is completely removed
+  const reportOnlyMatchesInMiddleware = middlewareSrc.match(/headers\.set\(\s*['"]Content-Security-Policy-Report-Only['"]/g);
+  assert(!reportOnlyMatchesInMiddleware, 'Must NOT set Content-Security-Policy-Report-Only in middleware');
 
-  const enforcingMatchesInConfig = nextConfigSrc.match(/key:\s*['"]Content-Security-Policy['"]/g);
-  assert(!enforcingMatchesInConfig, 'Must NOT set enforcing Content-Security-Policy in next.config.ts');
+  const reportOnlyMatchesInConfig = nextConfigSrc.match(/key:\s*['"]Content-Security-Policy-Report-Only['"]/g);
+  assert(!reportOnlyMatchesInConfig, 'Must NOT set Content-Security-Policy-Report-Only in next.config.ts');
 });
 
 await test('Zero unsafe-eval allowed in script-src', () => {
@@ -391,9 +395,9 @@ await test('Strict-Transport-Security header is preserved in next.config.ts', ()
   assert(nextConfigSrc.includes("'Strict-Transport-Security'"), 'next.config.ts must preserve HSTS');
 });
 
-await test('X-Frame-Options: SAMEORIGIN header is preserved', () => {
+await test('X-Frame-Options: DENY header is configured in next.config.ts', () => {
   assert(nextConfigSrc.includes("'X-Frame-Options'"), 'next.config.ts must preserve X-Frame-Options');
-  assert(nextConfigSrc.includes("'SAMEORIGIN'"), 'X-Frame-Options must remain SAMEORIGIN for this step');
+  assert(nextConfigSrc.includes("'DENY'"), 'X-Frame-Options must be aligned with frame-ancestors none and set to DENY');
 });
 
 await test('X-Content-Type-Options: nosniff header is preserved', () => {

@@ -6,10 +6,10 @@ import { routing } from './i18n/routing';
 const intlMiddleware = createMiddleware(routing);
 
 /**
- * Builds the authoritative Content-Security-Policy-Report-Only header value.
+ * Builds the authoritative Content-Security-Policy header value.
  * Dynamically binds the per-request cryptographic nonce.
  */
-function buildCspReportOnly(nonce: string): string {
+function buildContentSecurityPolicy(nonce: string): string {
   const isDev = process.env.NODE_ENV !== 'production';
   const localSupabase = isDev ? ' http://localhost:54321 http://127.0.0.1:54321' : '';
 
@@ -36,9 +36,9 @@ function buildCspReportOnly(nonce: string): string {
 }
 
 export async function middleware(request: NextRequest) {
-  // 0. Generate unpredictable per-request cryptographic nonce for CSP Report-Only
+  // 0. Generate unpredictable per-request cryptographic nonce for Content-Security-Policy
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-  const cspReportOnly = buildCspReportOnly(nonce);
+  const csp = buildContentSecurityPolicy(nonce);
 
   // Set x-nonce on incoming request headers for Server Components and Next.js script injector
   request.headers.set('x-nonce', nonce);
@@ -46,9 +46,9 @@ export async function middleware(request: NextRequest) {
   // 1. Handle Supabase auth session refresh
   const response = intlMiddleware(request);
 
-  // Attach nonce and CSP Report-Only headers to outgoing response
+  // Attach nonce and enforcing Content-Security-Policy headers to outgoing response
   response.headers.set('x-nonce', nonce);
-  response.headers.set('Content-Security-Policy-Report-Only', cspReportOnly);
+  response.headers.set('Content-Security-Policy', csp);
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -84,7 +84,7 @@ export async function middleware(request: NextRequest) {
     const createRedirectWithCsp = (url: URL) => {
       const redirectRes = NextResponse.redirect(url);
       redirectRes.headers.set('x-nonce', nonce);
-      redirectRes.headers.set('Content-Security-Policy-Report-Only', cspReportOnly);
+      redirectRes.headers.set('Content-Security-Policy', csp);
       return redirectRes;
     };
 

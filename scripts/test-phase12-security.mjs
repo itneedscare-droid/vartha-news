@@ -81,10 +81,10 @@ test('A4: Referrer-Policy is set to strict-origin-when-cross-origin', () => {
   expect(nextConfigContent.includes('strict-origin-when-cross-origin'), 'Referrer-Policy must be strict-origin-when-cross-origin');
 });
 
-test('A5: X-Frame-Options is set to SAMEORIGIN for clickjacking mitigation', () => {
+test('A5: X-Frame-Options is set to DENY or SAMEORIGIN for clickjacking mitigation', () => {
   const nextConfigContent = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/next.config.ts'), 'utf8');
   expect(nextConfigContent.includes('X-Frame-Options'), 'Must include X-Frame-Options');
-  expect(nextConfigContent.includes('SAMEORIGIN'), 'X-Frame-Options must be SAMEORIGIN');
+  expect(nextConfigContent.includes('DENY') || nextConfigContent.includes('SAMEORIGIN'), 'X-Frame-Options must be DENY or SAMEORIGIN');
 });
 
 test('A6: Permissions-Policy restricts invasive browser capabilities', () => {
