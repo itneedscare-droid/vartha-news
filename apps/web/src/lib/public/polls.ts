@@ -1,6 +1,7 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { getPublicSupabaseClient } from '@/lib/supabase/public';
+import { revalidateTag } from 'next/cache';
 
 export interface PublicPollOptionResult {
   option_id: string;
@@ -44,7 +45,7 @@ export async function getPublicPollResultsAction(
   if (!pollId) return null;
 
   try {
-    const supabase = await createClient();
+    const supabase = getPublicSupabaseClient();
     const { data, error } = await (supabase as any).rpc('get_poll_results', {
       p_poll_id: pollId,
       p_voter_token_hash: voterTokenHash && voterTokenHash.length >= 16 ? voterTokenHash : null,
@@ -78,7 +79,7 @@ export async function submitPublicPollVoteAction(
   }
 
   try {
-    const supabase = await createClient();
+    const supabase = getPublicSupabaseClient();
     const { data, error } = await (supabase as any).rpc('submit_poll_vote', {
       p_poll_id: pollId,
       p_option_id: optionId,
@@ -114,6 +115,12 @@ export async function submitPublicPollVoteAction(
         error: 'VOTE_FAILED',
         errorMessage: 'ಕ್ಷಮಿಸಿ, ಮತ ದಾಖಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನಂತರ ಪ್ರಯತ್ನಿಸಿ.',
       };
+    }
+
+    try {
+      revalidateTag('polls');
+    } catch {
+      // Non-blocking if invoked outside Next.js request context
     }
 
     return {

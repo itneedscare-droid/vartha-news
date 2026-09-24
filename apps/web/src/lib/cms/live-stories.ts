@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { requireStaffUser } from './auth';
+import { safeRevalidateTag } from '@/lib/cache';
 import {
   type LiveStory,
   type LiveStoryUpdateEntry,
@@ -205,6 +206,9 @@ export async function createLiveStoryAction(
     return { success: false, error: error.message };
   }
 
+  safeRevalidateTag('live-stories');
+  if (input.slug) safeRevalidateTag(`live-story:${input.slug}`);
+
   return { success: true, id: data as string };
 }
 
@@ -235,6 +239,9 @@ export async function updateLiveStoryAction(
     return { success: false, error: error.message };
   }
 
+  safeRevalidateTag('live-stories');
+  if (input.slug) safeRevalidateTag(`live-story:${input.slug}`);
+
   return { success: Boolean(data) };
 }
 
@@ -256,6 +263,8 @@ export async function transitionLiveStoryStatusAction(
   if (error) {
     return { success: false, error: error.message };
   }
+
+  safeRevalidateTag('live-stories');
 
   return { success: Boolean(data) };
 }
@@ -288,6 +297,9 @@ export async function createLiveStoryUpdateAction(
     return { success: false, error: error.message };
   }
 
+  safeRevalidateTag('live-stories');
+  safeRevalidateTag(`live-story-updates:${storyId}`);
+
   return { success: true, update_id: data as string };
 }
 
@@ -318,6 +330,8 @@ export async function updateLiveStoryUpdateAction(
     return { success: false, error: error.message };
   }
 
+  safeRevalidateTag('live-stories');
+
   return { success: Boolean(data) };
 }
 
@@ -337,6 +351,8 @@ export async function publishLiveStoryUpdateAction(
   if (error) {
     return { success: false, error: error.message };
   }
+
+  safeRevalidateTag('live-stories');
 
   return { success: Boolean(data) };
 }
@@ -360,6 +376,8 @@ export async function retractLiveStoryUpdateAction(
     return { success: false, error: error.message };
   }
 
+  safeRevalidateTag('live-stories');
+
   return { success: Boolean(data) };
 }
 
@@ -379,6 +397,9 @@ export async function deleteLiveStoryAction(
   if (error) {
     return { success: false, error: error.message };
   }
+
+  safeRevalidateTag('live-stories');
+  safeRevalidateTag(`live-story-updates:${storyId}`);
 
   return { success: Boolean(data) };
 }

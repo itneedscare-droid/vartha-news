@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { requireStaffUser } from './auth';
+import { safeRevalidateTag } from '@/lib/cache';
 import { ROLES, PERMISSIONS, type SiteSetting } from '@vartha/shared';
 
 /**
@@ -50,6 +51,8 @@ export async function updateSiteSettingAction(key: string, value: unknown) {
   if (error) {
     throw new Error(`Failed to update setting ${key}: ${error.message}`);
   }
+
+  safeRevalidateTag('branding');
 
   return { success: true };
 }

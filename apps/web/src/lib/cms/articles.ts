@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentStaffUser, requireStaffUser } from './auth';
+import { safeRevalidateTag } from '@/lib/cache';
 import {
   ROLES,
   PERMISSIONS,
@@ -236,7 +237,7 @@ export async function saveArticleAction(input: SaveArticleInput) {
     // --- UPDATE EXISTING ARTICLE ---
     const { data: existingData, error: fetchError } = await supabase
       .from('articles')
-      .select('author_id, status, version')
+      .select('author_id, status, version, slug')
       .eq('id', input.id)
       .single();
 
@@ -244,7 +245,7 @@ export async function saveArticleAction(input: SaveArticleInput) {
       throw new Error('Article not found');
     }
 
-    const existing = existingData as { author_id: string; status: string; version: number };
+    const existing = existingData as { author_id: string; status: string; version: number; slug: string | null };
 
     // Authorization verification
     if (staff.role === ROLES.REPORTER) {
@@ -298,6 +299,20 @@ export async function saveArticleAction(input: SaveArticleInput) {
 
     if (updateError) {
       throw new Error(`Failed to update article: ${updateError.message}`);
+    }
+
+    // Invalidate public caches if article was or is published
+    if (updatedArticle.status === 'published' || existing.status === 'published') {
+      safeRevalidateTag('articles');
+      safeRevalidateTag('breaking-news');
+      const newSlug = updatedArticle.slug;
+      const oldSlug = existing.slug;
+      if (newSlug) {
+        safeRevalidateTag(`article:${newSlug}`);
+      }
+      if (oldSlug && oldSlug !== newSlug) {
+        safeRevalidateTag(`article:${oldSlug}`);
+      }
     }
 
     return updatedArticle;
@@ -364,7 +379,7 @@ export async function transitionArticleStatusAction(
 
   const { data: articleData, error: fetchError } = await supabase
     .from('articles')
-    .select('id, title, status, author_id, published_at')
+    .select('id, title, slug, status, author_id, published_at')
     .eq('id', articleId)
     .single();
 
@@ -375,6 +390,7 @@ export async function transitionArticleStatusAction(
   const article = articleData as {
     id: string;
     title: string;
+    slug: string;
     status: ArticleStatus;
     author_id: string;
     published_at: string | null;
@@ -478,6 +494,25 @@ export async function transitionArticleStatusAction(
     throw new Error(`Failed to update status: ${updateError.message}`);
   }
 
+  // Invalidate public caches if article was or is published, or transitioning to/from published
+  if (
+    newStatus === 'published' ||
+    currentStatus === 'published' ||
+    newStatus === 'unpublished' ||
+    newStatus === 'deleted'
+  ) {
+    safeRevalidateTag('articles');
+    safeRevalidateTag('breaking-news');
+    const newSlug = updatedArticle.slug;
+    const oldSlug = article.slug;
+    if (newSlug) {
+      safeRevalidateTag(`article:${newSlug}`);
+    }
+    if (oldSlug && oldSlug !== newSlug) {
+      safeRevalidateTag(`article:${oldSlug}`);
+    }
+  }
+
   // Log audit event for status change using admin client
   try {
     const admin = createAdminClient();
@@ -506,10 +541,23 @@ export async function permanentDeleteArticleAction(articleId: string) {
   }
 
   const supabase = await createClient();
+
+  // Query slug before deletion for cache tag invalidation
+  const { data: toDelete } = await (supabase.from('articles') as any)
+    .select('slug')
+    .eq('id', articleId)
+    .maybeSingle();
+
   const { error } = await supabase.from('articles').delete().eq('id', articleId);
 
   if (error) {
     throw new Error(`Failed to permanently delete article: ${error.message}`);
+  }
+
+  safeRevalidateTag('articles');
+  safeRevalidateTag('breaking-news');
+  if (toDelete?.slug) {
+    safeRevalidateTag(`article:${toDelete.slug}`);
   }
 
   // Audit log permanent deletion

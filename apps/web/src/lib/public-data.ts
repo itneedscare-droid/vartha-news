@@ -1,5 +1,6 @@
 import { cache } from 'react';
-import { createClient } from '@/lib/supabase/server';
+import { unstable_cache } from 'next/cache';
+import { getPublicSupabaseClient } from '@/lib/supabase/public';
 import type { ArticleCardData } from '@/components/public/ArticleCard';
 import type { HeaderCategory } from '@/components/public/Header';
 import type { YouTubeLiveConfigData } from '@/components/public/YouTubeLiveBanner';
@@ -9,29 +10,44 @@ import type { PublicLiveStory, PublicLiveStoryUpdate } from '@vartha/shared';
 /**
  * Public Data Access Layer.
  * Strictly uses anonymous client with Row Level Security (RLS) enforced at database kernel level.
+ * Public reads are cached via Next.js Data Cache (unstable_cache) with deterministic keys and tags.
+ * No cookies or auth sessions are accessed in this layer.
  */
+
+// --- CATEGORIES ---
+
+const fetchPublicCategoriesCached = unstable_cache(
+  async (): Promise<HeaderCategory[]> => {
+    try {
+      const supabase = getPublicSupabaseClient();
+      const { data, error } = await supabase
+        .from('categories')
+        .select('name_kn, name_en, slug, sort_order')
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true });
+
+      if (error || !data) {
+        return [];
+      }
+
+      return data as HeaderCategory[];
+    } catch {
+      return [];
+    }
+  },
+  ['public-categories'],
+  {
+    revalidate: 3600, // 1 hour
+    tags: ['categories'],
+  }
+);
 
 /**
  * Fetches all active categories for navigation and filtering.
  * Memoized per server-render request lifecycle with React cache().
  */
 export const getPublicCategories = cache(async function getPublicCategories(): Promise<HeaderCategory[]> {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from('categories')
-      .select('name_kn, name_en, slug, sort_order')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true });
-
-    if (error || !data) {
-      return [];
-    }
-
-    return data as HeaderCategory[];
-  } catch {
-    return [];
-  }
+  return fetchPublicCategoriesCached();
 });
 
 export interface PublicCategoryDetail {
@@ -51,24 +67,37 @@ export interface PublicCategoryDetail {
 export const getPublicCategoryBySlug = cache(async function getPublicCategoryBySlug(
   slug: string
 ): Promise<PublicCategoryDetail | null> {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from('categories')
-      .select('id, name_kn, name_en, slug, description_kn, description_en, parent_id')
-      .eq('slug', slug)
-      .eq('is_active', true)
-      .maybeSingle();
+  if (!slug) return null;
 
-    if (error || !data) {
-      return null;
+  return unstable_cache(
+    async (): Promise<PublicCategoryDetail | null> => {
+      try {
+        const supabase = getPublicSupabaseClient();
+        const { data, error } = await supabase
+          .from('categories')
+          .select('id, name_kn, name_en, slug, description_kn, description_en, parent_id')
+          .eq('slug', slug)
+          .eq('is_active', true)
+          .maybeSingle();
+
+        if (error || !data) {
+          return null;
+        }
+
+        return data as unknown as PublicCategoryDetail;
+      } catch {
+        return null;
+      }
+    },
+    ['public-category-by-slug', slug],
+    {
+      revalidate: 3600, // 1 hour
+      tags: ['categories', `category:${slug}`],
     }
-
-    return data as unknown as PublicCategoryDetail;
-  } catch {
-    return null;
-  }
+  )();
 });
+
+// --- ARTICLES ---
 
 /**
  * Fetches published articles with optional filtering and pagination.
@@ -90,63 +119,90 @@ export async function getPublicArticles(options: {
     excludeId,
   } = options;
 
-  try {
-    const supabase = await createClient();
+  const cacheKey = [
+    'public-articles',
+    categorySlug || '__all__',
+    isFeatured !== undefined ? String(isFeatured) : '__all__',
+    isBreaking !== undefined ? String(isBreaking) : '__all__',
+    String(limit),
+    String(offset),
+    excludeId || '__none__',
+  ];
 
-    let query = supabase
-      .from('articles')
-      .select(`
-        id,
-        title,
-        slug,
-        subtitle,
-        excerpt,
-        thumbnail_url,
-        published_at,
-        read_time_minutes,
-        priority,
-        is_breaking,
-        is_featured,
-        category:categories (
-          name_kn,
-          name_en,
-          slug
-        ),
-        author:profiles!articles_author_id_fkey (
-          full_name,
-          display_name_kn,
-          display_name_en,
-          avatar_url
-        )
-      `)
-      .eq('status', 'published')
-      .is('deleted_at', null)
-      .order('published_at', { ascending: false })
-      .range(offset, offset + limit - 1);
-
-    if (categorySlug) {
-      query = query.eq('categories.slug', categorySlug);
-    }
-    if (isFeatured !== undefined) {
-      query = query.eq('is_featured', isFeatured);
-    }
-    if (isBreaking !== undefined) {
-      query = query.eq('is_breaking', isBreaking);
-    }
-    if (excludeId) {
-      query = query.neq('id', excludeId);
-    }
-
-    const { data, error } = await query;
-
-    if (error || !data) {
-      return [];
-    }
-
-    return (data as unknown) as ArticleCardData[];
-  } catch {
-    return [];
+  const tags = ['articles'];
+  if (categorySlug) {
+    tags.push(`category:${categorySlug}`);
   }
+  if (isBreaking) {
+    tags.push('breaking-news');
+  }
+
+  return unstable_cache(
+    async (): Promise<ArticleCardData[]> => {
+      try {
+        const supabase = getPublicSupabaseClient();
+
+        let query = supabase
+          .from('articles')
+          .select(`
+            id,
+            title,
+            slug,
+            subtitle,
+            excerpt,
+            thumbnail_url,
+            published_at,
+            read_time_minutes,
+            priority,
+            is_breaking,
+            is_featured,
+            category:categories (
+              name_kn,
+              name_en,
+              slug
+            ),
+            author:profiles!articles_author_id_fkey (
+              full_name,
+              display_name_kn,
+              display_name_en,
+              avatar_url
+            )
+          `)
+          .eq('status', 'published')
+          .is('deleted_at', null)
+          .order('published_at', { ascending: false })
+          .range(offset, offset + limit - 1);
+
+        if (categorySlug) {
+          query = query.eq('categories.slug', categorySlug);
+        }
+        if (isFeatured !== undefined) {
+          query = query.eq('is_featured', isFeatured);
+        }
+        if (isBreaking !== undefined) {
+          query = query.eq('is_breaking', isBreaking);
+        }
+        if (excludeId) {
+          query = query.neq('id', excludeId);
+        }
+
+        const { data, error } = await query;
+
+        if (error || !data) {
+          return [];
+        }
+
+        return (data as unknown) as ArticleCardData[];
+      } catch {
+        return [];
+      }
+    },
+    cacheKey,
+    {
+      revalidate: 60, // 60 seconds
+      tags,
+    }
+  )();
 }
 
 export interface FullArticleData extends ArticleCardData {
@@ -172,143 +228,173 @@ export const getPublicArticleBySlug = cache(async function getPublicArticleBySlu
   slug: string,
   locale: string = 'kn'
 ): Promise<FullArticleData | null> {
-  try {
-    const supabase = await createClient();
+  if (!slug) return null;
 
-    const { data: article, error } = await supabase
-      .from('articles')
-      .select(`
-        id,
-        title,
-        slug,
-        subtitle,
-        content,
-        content_plain,
-        excerpt,
-        thumbnail_url,
-        published_at,
-        read_time_minutes,
-        location_name,
-        seo_title,
-        seo_description,
-        og_image_url,
-        source,
-        source_url,
-        has_translation,
-        locale,
-        priority,
-        is_breaking,
-        category:categories (
-          name_kn,
-          name_en,
-          slug
-        ),
-        author:profiles!articles_author_id_fkey (
-          full_name,
-          display_name_kn,
-          display_name_en,
-          avatar_url
-        )
-      `)
-      .eq('slug', slug)
-      .eq('status', 'published')
-      .is('deleted_at', null)
-      .maybeSingle();
+  return unstable_cache(
+    async (): Promise<FullArticleData | null> => {
+      try {
+        const supabase = getPublicSupabaseClient();
 
-    if (error || !article) {
-      return null;
-    }
+        const { data: article, error } = await supabase
+          .from('articles')
+          .select(`
+            id,
+            title,
+            slug,
+            subtitle,
+            content,
+            content_plain,
+            excerpt,
+            thumbnail_url,
+            published_at,
+            read_time_minutes,
+            location_name,
+            seo_title,
+            seo_description,
+            og_image_url,
+            source,
+            source_url,
+            has_translation,
+            locale,
+            priority,
+            is_breaking,
+            category:categories (
+              name_kn,
+              name_en,
+              slug
+            ),
+            author:profiles!articles_author_id_fkey (
+              full_name,
+              display_name_kn,
+              display_name_en,
+              avatar_url
+            )
+          `)
+          .eq('slug', slug)
+          .eq('status', 'published')
+          .is('deleted_at', null)
+          .maybeSingle();
 
-    const fullArticle = (article as unknown) as FullArticleData;
+        if (error || !article) {
+          return null;
+        }
 
-    // If English locale requested, check for translation
-    if (locale === 'en' && fullArticle.has_translation) {
-      const { data: translationRaw } = await supabase
-        .from('article_translations')
-        .select('title, subtitle, content, content_plain, excerpt, seo_title, seo_description')
-        .eq('article_id', fullArticle.id)
-        .eq('locale', 'en')
-        .is('deleted_at', null)
-        .maybeSingle();
+        const fullArticle = (article as unknown) as FullArticleData;
 
-      const translation = (translationRaw as unknown) as {
-        title: string;
-        subtitle?: string | null;
-        content?: unknown;
-        content_plain?: string | null;
-        excerpt?: string | null;
-        seo_title?: string | null;
-        seo_description?: string | null;
-      } | null;
+        // If English locale requested, check for translation
+        if (locale === 'en' && fullArticle.has_translation) {
+          const { data: translationRaw } = await supabase
+            .from('article_translations')
+            .select('title, subtitle, content, content_plain, excerpt, seo_title, seo_description')
+            .eq('article_id', fullArticle.id)
+            .eq('locale', 'en')
+            .is('deleted_at', null)
+            .maybeSingle();
 
-      if (translation) {
-        fullArticle.title = translation.title;
-        if (translation.subtitle) fullArticle.subtitle = translation.subtitle;
-        if (translation.content) fullArticle.content = translation.content;
-        if (translation.content_plain) fullArticle.content_plain = translation.content_plain;
-        if (translation.excerpt) fullArticle.excerpt = translation.excerpt;
-        if (translation.seo_title) fullArticle.seo_title = translation.seo_title;
-        if (translation.seo_description) fullArticle.seo_description = translation.seo_description;
+          const translation = (translationRaw as unknown) as {
+            title: string;
+            subtitle?: string | null;
+            content?: unknown;
+            content_plain?: string | null;
+            excerpt?: string | null;
+            seo_title?: string | null;
+            seo_description?: string | null;
+          } | null;
+
+          if (translation) {
+            fullArticle.title = translation.title;
+            if (translation.subtitle) fullArticle.subtitle = translation.subtitle;
+            if (translation.content) fullArticle.content = translation.content;
+            if (translation.content_plain) fullArticle.content_plain = translation.content_plain;
+            if (translation.excerpt) fullArticle.excerpt = translation.excerpt;
+            if (translation.seo_title) fullArticle.seo_title = translation.seo_title;
+            if (translation.seo_description) fullArticle.seo_description = translation.seo_description;
+          }
+        }
+
+        return fullArticle;
+      } catch {
+        return null;
       }
+    },
+    ['public-article-by-slug', slug, locale],
+    {
+      revalidate: 300, // 5 minutes
+      tags: ['articles', `article:${slug}`],
     }
-
-    return fullArticle;
-  } catch {
-    return null;
-  }
+  )();
 });
 
 /**
  * Fetches active breaking news items.
  */
-export async function getPublicBreakingNews(): Promise<Array<{ id: string; title: string; slug: string }>> {
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from('articles')
-      .select('id, title, slug')
-      .eq('status', 'published')
-      .eq('is_breaking', true)
-      .is('deleted_at', null)
-      .order('published_at', { ascending: false })
-      .limit(5);
+const fetchBreakingNewsCached = unstable_cache(
+  async (): Promise<Array<{ id: string; title: string; slug: string }>> => {
+    try {
+      const supabase = getPublicSupabaseClient();
+      const { data } = await supabase
+        .from('articles')
+        .select('id, title, slug')
+        .eq('status', 'published')
+        .eq('is_breaking', true)
+        .is('deleted_at', null)
+        .order('published_at', { ascending: false })
+        .limit(5);
 
-    return (data || []) as unknown as Array<{ id: string; title: string; slug: string }>;
-  } catch {
-    return [];
+      return (data || []) as unknown as Array<{ id: string; title: string; slug: string }>;
+    } catch {
+      return [];
+    }
+  },
+  ['public-breaking-news'],
+  {
+    revalidate: 60, // 60 seconds
+    tags: ['articles', 'breaking-news'],
   }
+);
+
+export async function getPublicBreakingNews(): Promise<Array<{ id: string; title: string; slug: string }>> {
+  return fetchBreakingNewsCached();
 }
 
 /**
  * Fetches the authoritative active YouTube Live configuration for public rendering.
  * Returns null if YouTube Live is inactive or unconfigured.
- * Strictly exposes only the minimum fields required for public rendering:
- * id, is_active, youtube_url, youtube_video_id, title_kn, title_en.
- * Never exposes administrative metadata or internal flags.
  */
-export async function getActiveYouTubeLive(): Promise<YouTubeLiveConfigData | null> {
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from('youtube_live_config')
-      .select('id, is_active, youtube_url, youtube_video_id, title_kn, title_en')
-      .eq('is_active', true)
-      .maybeSingle();
+const fetchActiveYouTubeLiveCached = unstable_cache(
+  async (): Promise<YouTubeLiveConfigData | null> => {
+    try {
+      const supabase = getPublicSupabaseClient();
+      const { data } = await supabase
+        .from('youtube_live_config')
+        .select('id, is_active, youtube_url, youtube_video_id, title_kn, title_en')
+        .eq('is_active', true)
+        .maybeSingle();
 
-    const liveData = (data as unknown) as YouTubeLiveConfigData | null;
-    if (!liveData || !liveData.is_active) {
+      const liveData = (data as unknown) as YouTubeLiveConfigData | null;
+      if (!liveData || !liveData.is_active) {
+        return null;
+      }
+
+      // Require a valid 11-character YouTube video ID
+      if (!liveData.youtube_video_id || !/^[a-zA-Z0-9_-]{11}$/.test(liveData.youtube_video_id.trim())) {
+        return null;
+      }
+
+      return liveData;
+    } catch {
       return null;
     }
-
-    // Require a valid 11-character YouTube video ID
-    if (!liveData.youtube_video_id || !/^[a-zA-Z0-9_-]{11}$/.test(liveData.youtube_video_id.trim())) {
-      return null;
-    }
-
-    return liveData;
-  } catch {
-    return null;
+  },
+  ['public-youtube-live'],
+  {
+    revalidate: 30, // 30 seconds
+    tags: ['youtube-live'],
   }
+);
+
+export async function getActiveYouTubeLive(): Promise<YouTubeLiveConfigData | null> {
+  return fetchActiveYouTubeLiveCached();
 }
 
 /**
@@ -320,25 +406,36 @@ export const getPublicYouTubeLive = getActiveYouTubeLive;
  * Fetches an active advertisement for a placement code.
  */
 export async function getPublicActiveAd(placementCode: string): Promise<AdData | null> {
-  try {
-    const supabase = await createClient();
-    const now = new Date().toISOString();
+  if (!placementCode) return null;
 
-    const { data } = await supabase
-      .from('advertisements')
-      .select('id, title, image_url, destination_url')
-      .eq('placement', placementCode)
-      .eq('is_active', true)
-      .or(`start_date.is.null,start_date.lte.${now}`)
-      .or(`end_date.is.null,end_date.gte.${now}`)
-      .order('priority', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+  return unstable_cache(
+    async (): Promise<AdData | null> => {
+      try {
+        const supabase = getPublicSupabaseClient();
+        const now = new Date().toISOString();
 
-    return (data as unknown) as AdData | null;
-  } catch {
-    return null;
-  }
+        const { data } = await supabase
+          .from('advertisements')
+          .select('id, title, image_url, destination_url')
+          .eq('placement', placementCode)
+          .eq('is_active', true)
+          .or(`start_date.is.null,start_date.lte.${now}`)
+          .or(`end_date.is.null,end_date.gte.${now}`)
+          .order('priority', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        return (data as unknown) as AdData | null;
+      } catch {
+        return null;
+      }
+    },
+    ['public-active-ad', placementCode],
+    {
+      revalidate: 60, // 60 seconds
+      tags: ['ads', `ad:${placementCode}`],
+    }
+  )();
 }
 
 /**
@@ -352,48 +449,57 @@ export async function searchPublicArticles(
   if (!query || query.trim().length === 0) {
     return [];
   }
+  const term = query.trim();
 
-  try {
-    const supabase = await createClient();
-    const term = query.trim();
+  return unstable_cache(
+    async (): Promise<ArticleCardData[]> => {
+      try {
+        const supabase = getPublicSupabaseClient();
 
-    const { data, error } = await supabase
-      .from('articles')
-      .select(`
-        id,
-        title,
-        slug,
-        subtitle,
-        excerpt,
-        thumbnail_url,
-        published_at,
-        read_time_minutes,
-        priority,
-        category:categories (
-          name_kn,
-          name_en,
-          slug
-        ),
-        author:profiles!articles_author_id_fkey (
-          full_name,
-          display_name_kn,
-          display_name_en
-        )
-      `)
-      .eq('status', 'published')
-      .is('deleted_at', null)
-      .ilike('title', `%${term}%`)
-      .order('published_at', { ascending: false })
-      .range(offset, offset + limit - 1);
+        const { data, error } = await supabase
+          .from('articles')
+          .select(`
+            id,
+            title,
+            slug,
+            subtitle,
+            excerpt,
+            thumbnail_url,
+            published_at,
+            read_time_minutes,
+            priority,
+            category:categories (
+              name_kn,
+              name_en,
+              slug
+            ),
+            author:profiles!articles_author_id_fkey (
+              full_name,
+              display_name_kn,
+              display_name_en
+            )
+          `)
+          .eq('status', 'published')
+          .is('deleted_at', null)
+          .ilike('title', `%${term}%`)
+          .order('published_at', { ascending: false })
+          .range(offset, offset + limit - 1);
 
-    if (error || !data) {
-      return [];
+        if (error || !data) {
+          return [];
+        }
+
+        return (data as unknown) as ArticleCardData[];
+      } catch {
+        return [];
+      }
+    },
+    ['public-search-articles', term, String(limit), String(offset)],
+    {
+      revalidate: 60, // 60 seconds
+      tags: ['articles'],
     }
-
-    return (data as unknown) as ArticleCardData[];
-  } catch {
-    return [];
-  }
+  )();
 }
 
 export interface PublicPollOptionData {
@@ -424,51 +530,60 @@ export interface PublicPollData {
  * Fetches active, eligible public polls adhering strictly to public RLS and scheduling.
  */
 export async function getPublicActivePolls(limit: number = 10): Promise<PublicPollData[]> {
-  try {
-    const supabase = await createClient();
-    const now = new Date().toISOString();
-    const { data, error } = await supabase
-      .from('polls')
-      .select(`
-        id,
-        question_kn,
-        question_en,
-        description_kn,
-        description_en,
-        status,
-        is_active,
-        starts_at,
-        ends_at,
-        total_votes,
-        show_results_before_vote,
-        show_results_after_vote,
-        options:poll_options (
-          id,
-          poll_id,
-          label_kn,
-          label_en,
-          sort_order
-        )
-      `)
-      .in('status', ['active', 'published'])
-      .eq('is_active', true)
-      .is('deleted_at', null)
-      .or(`starts_at.is.null,starts_at.lte.${now}`)
-      .or(`ends_at.is.null,ends_at.gte.${now}`)
-      .order('created_at', { ascending: false })
-      .limit(limit);
+  return unstable_cache(
+    async (): Promise<PublicPollData[]> => {
+      try {
+        const supabase = getPublicSupabaseClient();
+        const now = new Date().toISOString();
+        const { data, error } = await supabase
+          .from('polls')
+          .select(`
+            id,
+            question_kn,
+            question_en,
+            description_kn,
+            description_en,
+            status,
+            is_active,
+            starts_at,
+            ends_at,
+            total_votes,
+            show_results_before_vote,
+            show_results_after_vote,
+            options:poll_options (
+              id,
+              poll_id,
+              label_kn,
+              label_en,
+              sort_order
+            )
+          `)
+          .in('status', ['active', 'published'])
+          .eq('is_active', true)
+          .is('deleted_at', null)
+          .or(`starts_at.is.null,starts_at.lte.${now}`)
+          .or(`ends_at.is.null,ends_at.gte.${now}`)
+          .order('created_at', { ascending: false })
+          .limit(limit);
 
-    if (error || !data) {
-      return [];
+        if (error || !data) {
+          return [];
+        }
+
+        return (data as any[]).map((poll) => ({
+          ...poll,
+          options: (poll.options || []).sort((a: any, b: any) => a.sort_order - b.sort_order),
+        })) as PublicPollData[];
+      } catch {
+        return [];
+      }
+    },
+    ['public-active-polls', String(limit)],
+    {
+      revalidate: 60, // 60 seconds
+      tags: ['polls'],
     }
-
-    return (data as any[]).map((poll) => ({
-      ...poll,
-      options: (poll.options || []).sort((a: any, b: any) => a.sort_order - b.sort_order),
-    })) as PublicPollData[];
-  } catch {
-    return [];
-  }
+  )();
 }
 
 /**
@@ -492,20 +607,31 @@ export async function getPublicArticleCorrections(articleId: string): Promise<Ar
   affected_field: string | null;
   published_at: string | null;
 }>> {
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from('article_corrections')
-      .select('id, title_kn, title_en, correction_text_kn, correction_text_en, affected_field, published_at')
-      .eq('article_id', articleId)
-      .eq('status', 'published')
-      .eq('is_public', true)
-      .order('published_at', { ascending: false });
+  if (!articleId) return [];
 
-    return (data || []) as any;
-  } catch {
-    return [];
-  }
+  return unstable_cache(
+    async () => {
+      try {
+        const supabase = getPublicSupabaseClient();
+        const { data } = await supabase
+          .from('article_corrections')
+          .select('id, title_kn, title_en, correction_text_kn, correction_text_en, affected_field, published_at')
+          .eq('article_id', articleId)
+          .eq('status', 'published')
+          .eq('is_public', true)
+          .order('published_at', { ascending: false });
+
+        return (data || []) as any;
+      } catch {
+        return [];
+      }
+    },
+    ['public-article-corrections', articleId],
+    {
+      revalidate: 60, // 60 seconds
+      tags: ['corrections', `corrections:${articleId}`],
+    }
+  )();
 }
 
 /**
@@ -518,56 +644,65 @@ export async function getPublicActiveLiveStories(options: {
 } = {}): Promise<PublicLiveStory[]> {
   const { limit = 10, status } = options;
 
-  try {
-    const supabase = await createClient();
-    let query = supabase
-      .from('live_stories')
-      .select(`
-        id,
-        article_id,
-        title_kn,
-        title_en,
-        slug,
-        description_kn,
-        description_en,
-        status,
-        category_id,
-        thumbnail_url,
-        is_featured,
-        starts_at,
-        ends_at,
-        published_at,
-        closed_at,
-        archived_at,
-        created_at,
-        updated_at,
-        category:categories (
-          name_kn,
-          name_en,
-          slug
-        )
-      `)
-      .is('deleted_at', null)
-      .order('is_featured', { ascending: false })
-      .order('published_at', { ascending: false })
-      .limit(limit);
+  return unstable_cache(
+    async (): Promise<PublicLiveStory[]> => {
+      try {
+        const supabase = getPublicSupabaseClient();
+        let query = supabase
+          .from('live_stories')
+          .select(`
+            id,
+            article_id,
+            title_kn,
+            title_en,
+            slug,
+            description_kn,
+            description_en,
+            status,
+            category_id,
+            thumbnail_url,
+            is_featured,
+            starts_at,
+            ends_at,
+            published_at,
+            closed_at,
+            archived_at,
+            created_at,
+            updated_at,
+            category:categories (
+              name_kn,
+              name_en,
+              slug
+            )
+          `)
+          .is('deleted_at', null)
+          .order('is_featured', { ascending: false })
+          .order('published_at', { ascending: false })
+          .limit(limit);
 
-    if (status) {
-      query = query.eq('status', status);
-    } else {
-      query = query.in('status', ['live', 'closed', 'archived']);
+        if (status) {
+          query = query.eq('status', status);
+        } else {
+          query = query.in('status', ['live', 'closed', 'archived']);
+        }
+
+        const { data, error } = await query;
+
+        if (error || !data) {
+          return [];
+        }
+
+        return data as unknown as PublicLiveStory[];
+      } catch {
+        return [];
+      }
+    },
+    ['public-active-live-stories', String(limit), status || 'all'],
+    {
+      revalidate: 30, // 30 seconds
+      tags: ['live-stories'],
     }
-
-    const { data, error } = await query;
-
-    if (error || !data) {
-      return [];
-    }
-
-    return data as unknown as PublicLiveStory[];
-  } catch {
-    return [];
-  }
+  )();
 }
 
 /**
@@ -577,48 +712,59 @@ export async function getPublicActiveLiveStories(options: {
 export const getPublicLiveStoryBySlug = cache(async function getPublicLiveStoryBySlug(
   slug: string
 ): Promise<PublicLiveStory | null> {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from('live_stories')
-      .select(`
-        id,
-        article_id,
-        title_kn,
-        title_en,
-        slug,
-        description_kn,
-        description_en,
-        status,
-        category_id,
-        thumbnail_url,
-        is_featured,
-        starts_at,
-        ends_at,
-        published_at,
-        closed_at,
-        archived_at,
-        created_at,
-        updated_at,
-        category:categories (
-          name_kn,
-          name_en,
-          slug
-        )
-      `)
-      .eq('slug', slug)
-      .in('status', ['live', 'closed', 'archived'])
-      .is('deleted_at', null)
-      .maybeSingle();
+  if (!slug) return null;
 
-    if (error || !data) {
-      return null;
+  return unstable_cache(
+    async (): Promise<PublicLiveStory | null> => {
+      try {
+        const supabase = getPublicSupabaseClient();
+        const { data, error } = await supabase
+          .from('live_stories')
+          .select(`
+            id,
+            article_id,
+            title_kn,
+            title_en,
+            slug,
+            description_kn,
+            description_en,
+            status,
+            category_id,
+            thumbnail_url,
+            is_featured,
+            starts_at,
+            ends_at,
+            published_at,
+            closed_at,
+            archived_at,
+            created_at,
+            updated_at,
+            category:categories (
+              name_kn,
+              name_en,
+              slug
+            )
+          `)
+          .eq('slug', slug)
+          .in('status', ['live', 'closed', 'archived'])
+          .is('deleted_at', null)
+          .maybeSingle();
+
+        if (error || !data) {
+          return null;
+        }
+
+        return data as unknown as PublicLiveStory;
+      } catch {
+        return null;
+      }
+    },
+    ['public-live-story-by-slug', slug],
+    {
+      revalidate: 30, // 30 seconds
+      tags: ['live-stories', `live-story:${slug}`],
     }
-
-    return data as unknown as PublicLiveStory;
-  } catch {
-    return null;
-  }
+  )();
 });
 
 /**
@@ -629,52 +775,60 @@ export async function getPublicLiveStoryUpdates(
   options: { limit?: number; offset?: number } = {}
 ): Promise<PublicLiveStoryUpdate[]> {
   const { limit = 100, offset = 0 } = options;
+  if (!storyId) return [];
 
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from('live_story_updates')
-      .select(`
-        id,
-        live_story_id,
-        sequence_number,
-        title_kn,
-        title_en,
-        body_kn,
-        body_en,
-        update_type,
-        status,
-        is_breaking,
-        is_pinned,
-        occurred_at,
-        published_at,
-        media_id,
-        public_metadata,
-        created_at,
-        updated_at,
-        media:media (
-          storage_path_public,
-          thumbnail_path,
-          caption_kn,
-          alt_text_kn,
-          width,
-          height
-        )
-      `)
-      .eq('live_story_id', storyId)
-      .eq('status', 'published')
-      .order('is_pinned', { ascending: false })
-      .order('sequence_number', { ascending: false })
-      .range(offset, offset + limit - 1);
+  return unstable_cache(
+    async (): Promise<PublicLiveStoryUpdate[]> => {
+      try {
+        const supabase = getPublicSupabaseClient();
+        const { data, error } = await supabase
+          .from('live_story_updates')
+          .select(`
+            id,
+            live_story_id,
+            sequence_number,
+            title_kn,
+            title_en,
+            body_kn,
+            body_en,
+            update_type,
+            status,
+            is_breaking,
+            is_pinned,
+            occurred_at,
+            published_at,
+            media_id,
+            public_metadata,
+            created_at,
+            updated_at,
+            media:media (
+              storage_path_public,
+              thumbnail_path,
+              caption_kn,
+              alt_text_kn,
+              width,
+              height
+            )
+          `)
+          .eq('live_story_id', storyId)
+          .eq('status', 'published')
+          .order('is_pinned', { ascending: false })
+          .order('sequence_number', { ascending: false })
+          .range(offset, offset + limit - 1);
 
-    if (error || !data) {
-      return [];
+        if (error || !data) {
+          return [];
+        }
+
+        return data as unknown as PublicLiveStoryUpdate[];
+      } catch {
+        return [];
+      }
+    },
+    ['public-live-story-updates', storyId, String(limit), String(offset)],
+    {
+      revalidate: 15, // 15 seconds
+      tags: ['live-stories', `live-story-updates:${storyId}`],
     }
-
-    return data as unknown as PublicLiveStoryUpdate[];
-  } catch {
-    return [];
-  }
+  )();
 }
-
-

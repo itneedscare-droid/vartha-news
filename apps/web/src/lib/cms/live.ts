@@ -5,6 +5,7 @@ import { requireStaffUser, type AuthenticatedStaff } from './auth';
 import { PERMISSIONS, ROLES } from '@vartha/shared';
 import { validateAndCanonicalizeYouTubeInput } from '../live/validation';
 import { revalidatePath } from 'next/cache';
+import { safeRevalidateTag } from '@/lib/cache';
 
 export interface YouTubeLiveConfig {
   id: string;
@@ -140,6 +141,7 @@ export async function saveLiveConfigAction(
 
   try {
     revalidatePath('/', 'layout');
+    safeRevalidateTag('youtube-live');
   } catch {
     // Gracefully ignored when invoked outside Next.js request context
   }
@@ -190,6 +192,7 @@ export async function activateLiveAction(): Promise<{
 
   try {
     revalidatePath('/', 'layout');
+    safeRevalidateTag('youtube-live');
   } catch {
     // Gracefully ignored when invoked outside Next.js request context
   }
@@ -232,6 +235,7 @@ export async function deactivateLiveAction(): Promise<{
 
   try {
     revalidatePath('/', 'layout');
+    safeRevalidateTag('youtube-live');
   } catch {
     // Gracefully ignored when invoked outside Next.js request context
   }

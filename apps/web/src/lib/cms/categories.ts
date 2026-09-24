@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { requireStaffUser } from './auth';
+import { safeRevalidateTag } from '@/lib/cache';
 import { PERMISSIONS, normalizeSlug, type Category } from '@vartha/shared';
 
 export interface SaveCategoryInput {
@@ -72,6 +73,8 @@ export async function saveCategoryAction(input: SaveCategoryInput) {
       .single();
 
     if (error) throw new Error(`Failed to update category: ${error.message}`);
+    safeRevalidateTag('categories');
+    if (slug) safeRevalidateTag(`category:${slug}`);
     return data;
   } else {
     const { data, error } = await (supabase
@@ -89,6 +92,8 @@ export async function saveCategoryAction(input: SaveCategoryInput) {
       .single();
 
     if (error) throw new Error(`Failed to create category: ${error.message}`);
+    safeRevalidateTag('categories');
+    if (slug) safeRevalidateTag(`category:${slug}`);
     return data;
   }
 }
@@ -109,5 +114,6 @@ export async function toggleCategoryActiveAction(id: string, isActive: boolean) 
     .eq('id', id);
 
   if (error) throw new Error(`Failed to update category status: ${error.message}`);
+  safeRevalidateTag('categories');
   return { success: true };
 }

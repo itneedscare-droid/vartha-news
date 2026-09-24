@@ -50,37 +50,37 @@ export async function middleware(request: NextRequest) {
   response.headers.set('x-nonce', nonce);
   response.headers.set('Content-Security-Policy', csp);
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet: Array<{ name: string; value: string; options?: any }>) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            request.cookies.set(name, value);
-            response.cookies.set(name, value, options);
-          });
-        },
-      },
-    }
-  );
-
-  // Refresh session (important: use getUser, not getSession, for security)
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // 2. Protect /admin routes and forward pathname for Server Components
-  const pathname = request.nextUrl.pathname;
-  const isAdminRoute = pathname.includes('/admin');
-  const isMfaRoute = pathname.includes('/admin/mfa');
-
   // Forward pathname in request and response headers so Server Components can inspect route
+  const pathname = request.nextUrl.pathname;
   request.headers.set('x-pathname', pathname);
   response.headers.set('x-pathname', pathname);
 
+  // 2. Protect /admin routes and forward pathname for Server Components
+  const isAdminRoute = pathname.includes('/admin');
+  const isMfaRoute = pathname.includes('/admin/mfa');
+
   if (isAdminRoute) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet: Array<{ name: string; value: string; options?: any }>) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              request.cookies.set(name, value);
+              response.cookies.set(name, value, options);
+            });
+          },
+        },
+      }
+    );
+
+    // Refresh session (important: use getUser, not getSession, for security)
+    const { data: { user } } = await supabase.auth.getUser();
+
     const createRedirectWithCsp = (url: URL) => {
       const redirectRes = NextResponse.redirect(url);
       redirectRes.headers.set('x-nonce', nonce);

@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { requireStaffUser, type AuthenticatedStaff } from './auth';
 import { PERMISSIONS, ROLES } from '@vartha/shared';
+import { safeRevalidateTag } from '@/lib/cache';
 
 export interface AdPlacementItem {
   id: string;
@@ -451,6 +452,11 @@ export async function createAdAction(input: CreateAdInput): Promise<AdItem> {
     throw new Error(`Failed to create advertisement: ${error.message}`);
   }
 
+  safeRevalidateTag('ads');
+  if (input.placement) {
+    safeRevalidateTag(`ad:${input.placement.trim()}`);
+  }
+
   return {
     ...(data as any),
     impressions_count: 0,
@@ -574,6 +580,11 @@ export async function updateAdAction(input: UpdateAdInput): Promise<AdItem> {
   const clicks_count = clickCount || 0;
   const ctr = impressions_count > 0 ? Number(((clicks_count / impressions_count) * 100).toFixed(2)) : 0;
 
+  safeRevalidateTag('ads');
+  if (input.placement) {
+    safeRevalidateTag(`ad:${input.placement.trim()}`);
+  }
+
   return {
     ...(data as any),
     impressions_count,
@@ -613,6 +624,8 @@ export async function toggleAdActiveAction(id: string, isActive: boolean): Promi
     throw new Error(`Failed to toggle ad status: ${error.message}`);
   }
 
+  safeRevalidateTag('ads');
+
   return { success: true, is_active: isActive };
 }
 
@@ -640,6 +653,8 @@ export async function deleteAdAction(id: string): Promise<{ success: boolean }> 
   if (error) {
     throw new Error(`Failed to delete advertisement: ${error.message}`);
   }
+
+  safeRevalidateTag('ads');
 
   return { success: true };
 }
@@ -672,6 +687,8 @@ export async function restoreAdAction(id: string): Promise<{ success: boolean }>
     throw new Error(`Failed to restore advertisement: ${error.message}`);
   }
 
+  safeRevalidateTag('ads');
+
   return { success: true };
 }
 
@@ -696,6 +713,8 @@ export async function permanentDeleteAdAction(id: string): Promise<{ success: bo
   if (error) {
     throw new Error(`Failed to permanently delete advertisement: ${error.message}`);
   }
+
+  safeRevalidateTag('ads');
 
   return { success: true };
 }

@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { requireStaffUser } from './auth';
+import { safeRevalidateTag } from '@/lib/cache';
 import {
   type ArticleCorrection,
 } from '@vartha/shared';
@@ -117,6 +118,9 @@ export async function publishArticleCorrectionAction(
     return { success: false, error: error.message };
   }
 
+  safeRevalidateTag('corrections');
+  safeRevalidateTag('articles');
+
   return { success: true, id: (data as any)?.id };
 }
 
@@ -138,6 +142,9 @@ export async function retractArticleCorrectionAction(
   if (error) {
     return { success: false, error: error.message };
   }
+
+  safeRevalidateTag('corrections');
+  safeRevalidateTag('articles');
 
   return { success: true, id: (data as any)?.id };
 }

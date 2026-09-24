@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireStaffUser, type AuthenticatedStaff } from './auth';
 import { PERMISSIONS, ROLES } from '@vartha/shared';
 import { revalidatePath } from 'next/cache';
+import { safeRevalidateTag } from '@/lib/cache';
 
 export type PollStatus =
   | 'draft'
@@ -404,6 +405,7 @@ export async function savePollAction(input: SavePollInput): Promise<AdminPoll> {
   }
 
   revalidatePath('/admin/polls');
+  safeRevalidateTag('polls');
   return getAdminPollByIdAction(pollId!);
 }
 
@@ -482,6 +484,7 @@ export async function updatePollStatusAction(
   }
 
   revalidatePath('/admin/polls');
+  safeRevalidateTag('polls');
   return getAdminPollByIdAction(id);
 }
 
@@ -519,6 +522,7 @@ export async function deletePollAction(id: string): Promise<void> {
   }
 
   revalidatePath('/admin/polls');
+  safeRevalidateTag('polls');
 }
 
 

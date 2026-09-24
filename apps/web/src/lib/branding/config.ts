@@ -1,5 +1,6 @@
 import { cache } from 'react';
-import { createClient } from '@/lib/supabase/server';
+import { unstable_cache } from 'next/cache';
+import { getPublicSupabaseClient } from '@/lib/supabase/public';
 
 /** Default branding values - used as fallbacks */
 const DEFAULTS: Record<string, string> = {
@@ -15,37 +16,42 @@ const DEFAULTS: Record<string, string> = {
 
 export type BrandingConfig = Record<string, string>;
 
+const fetchBrandingFromDb = unstable_cache(
+  async (): Promise<BrandingConfig> => {
+    try {
+      const supabase = getPublicSupabaseClient();
+      const { data } = await supabase
+        .from('site_settings')
+        .select('key, value')
+        .eq('is_public', true);
+
+      const dbSettings: Record<string, string> = {};
+      const rows = (data ?? []) as unknown as Array<{ key: string; value: unknown }>;
+      for (const row of rows) {
+        dbSettings[row.key] = typeof row.value === 'string'
+          ? row.value
+          : JSON.stringify(row.value);
+      }
+
+      return { ...DEFAULTS, ...dbSettings };
+    } catch {
+      return { ...DEFAULTS };
+    }
+  },
+  ['public-branding-config'],
+  {
+    revalidate: 3600,
+    tags: ['branding'],
+  }
+);
+
 /**
  * Fetches branding configuration from the database.
  * Falls back to defaults if the database is unavailable.
  * Memoized per server-render lifecycle with React cache().
- * 
- * Resolution order:
- * 1. Database site_settings (runtime-editable by Level 3)
- * 2. Environment variables (NEXT_PUBLIC_SITE_*)
- * 3. Default constants
  */
 export const getBranding = cache(async function getBranding(): Promise<BrandingConfig> {
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from('site_settings')
-      .select('key, value')
-      .eq('is_public', true);
-
-    const dbSettings: Record<string, string> = {};
-    const rows = (data ?? []) as unknown as Array<{ key: string; value: unknown }>;
-    for (const row of rows) {
-      // value is stored as JSONB, extract the string
-      dbSettings[row.key] = typeof row.value === 'string' 
-        ? row.value 
-        : JSON.stringify(row.value);
-    }
-
-    return { ...DEFAULTS, ...dbSettings };
-  } catch {
-    return { ...DEFAULTS };
-  }
+  return fetchBrandingFromDb();
 });
 
 /**
