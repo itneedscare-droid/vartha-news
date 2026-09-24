@@ -460,6 +460,85 @@ SELECT COUNT(*) FROM public.social_post_execution_state;
 `);
 assert(execDeny.code !== 0, 'Authenticated users cannot read social_post_execution_state (permission denied / 42501)');
 
+// Authenticated client querying oauth_states is denied (REVOKE ALL / 42501)
+const oauthDeny = runSqlDetailed(`
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '${uChiefEditor}', false);
+SELECT COUNT(*) FROM public.oauth_states;
+`);
+assert(oauthDeny.code !== 0, 'Authenticated users cannot query oauth_states (permission denied / 42501)');
+
+// Anonymous client querying oauth_states is denied (REVOKE ALL / 42501)
+const oauthAnonDeny = runSqlDetailed(`
+SET ROLE anon;
+SELECT COUNT(*) FROM public.oauth_states;
+`);
+assert(oauthAnonDeny.code !== 0, 'Anonymous users cannot query oauth_states (permission denied / 42501)');
+
+// oauth_states RLS is enabled and forced
+const oauthRls = runSqlLast("SELECT relrowsecurity::text || ',' || relforcerowsecurity::text FROM pg_class WHERE relname = 'oauth_states' AND relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = 'public');");
+assert(oauthRls === 'true,true', 'oauth_states has Row Level Security enabled and forced (relrowsecurity=true, relforcerowsecurity=true)');
+
+// oauth_states has explicit default-deny policy
+const oauthPolicy = runSqlLast("SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'oauth_states';");
+assert(oauthPolicy === 'oauth_states_deny', 'oauth_states has explicit default-deny policy oauth_states_deny');
+
+const oauthPolicyCount = runSqlLast("SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'oauth_states';");
+assert(oauthPolicyCount === '1', 'oauth_states has exactly one policy (no unexpected allow policies)');
+
+// Table privileges: anon/authenticated/authenticator/PUBLIC denied, service_role allowed
+const oauthPubPriv = runSqlLast("SELECT has_table_privilege('public', 'public.oauth_states', 'SELECT');");
+assert(oauthPubPriv === 'f' || oauthPubPriv === 'false', 'PUBLIC role has no SELECT privilege on oauth_states');
+
+const oauthAuthPriv = runSqlLast("SELECT has_table_privilege('authenticated', 'public.oauth_states', 'SELECT');");
+assert(oauthAuthPriv === 'f' || oauthAuthPriv === 'false', 'authenticated role has no SELECT privilege on oauth_states');
+
+const oauthServicePriv = runSqlLast("SELECT has_table_privilege('service_role', 'public.oauth_states', 'SELECT');");
+assert(oauthServicePriv === 't' || oauthServicePriv === 'true', 'service_role retains full access to oauth_states');
+
+// cleanup_expired_oauth_states function checks
+const cleanupFnExists = runSqlLast("SELECT COUNT(*) FROM pg_proc p JOIN pg_namespace n ON p.pronamespace = n.oid WHERE n.nspname = 'public' AND p.proname = 'cleanup_expired_oauth_states';");
+assert(cleanupFnExists === '1', 'cleanup_expired_oauth_states function exists in public schema');
+
+const cleanupSecdef = runSqlLast("SELECT prosecdef FROM pg_proc p JOIN pg_namespace n ON p.pronamespace = n.oid WHERE n.nspname = 'public' AND p.proname = 'cleanup_expired_oauth_states';");
+assert(cleanupSecdef === 't' || cleanupSecdef === 'true', 'cleanup_expired_oauth_states is SECURITY DEFINER');
+
+const cleanupSearchPath = runSqlLast("SELECT array_to_string(proconfig, ',') FROM pg_proc p JOIN pg_namespace n ON p.pronamespace = n.oid WHERE n.nspname = 'public' AND p.proname = 'cleanup_expired_oauth_states';");
+assert(cleanupSearchPath === 'search_path=public, pg_temp', 'cleanup_expired_oauth_states search_path is hardened to public, pg_temp');
+
+const cleanupExecService = runSqlLast("SELECT has_function_privilege('service_role', 'public.cleanup_expired_oauth_states()', 'EXECUTE');");
+assert(cleanupExecService === 't' || cleanupExecService === 'true', 'service_role has EXECUTE on cleanup_expired_oauth_states');
+
+const cleanupExecAnon = runSqlLast("SELECT has_function_privilege('anon', 'public.cleanup_expired_oauth_states()', 'EXECUTE');");
+assert(cleanupExecAnon === 'f' || cleanupExecAnon === 'false', 'anon cannot EXECUTE cleanup_expired_oauth_states');
+
+const cleanupExecAuth = runSqlLast("SELECT has_function_privilege('authenticated', 'public.cleanup_expired_oauth_states()', 'EXECUTE');");
+assert(cleanupExecAuth === 'f' || cleanupExecAuth === 'false', 'authenticated cannot EXECUTE cleanup_expired_oauth_states');
+
+const cleanupExecPub = runSqlLast("SELECT has_function_privilege('public', 'public.cleanup_expired_oauth_states()', 'EXECUTE');");
+assert(cleanupExecPub === 'f' || cleanupExecPub === 'false', 'PUBLIC cannot EXECUTE cleanup_expired_oauth_states');
+
+// Cleanup behavior: deletes only rows older than 24h, leaves active and newer expired rows, is idempotent
+runSql(`
+INSERT INTO public.oauth_states (state, platform, user_id, redirect_uri, expires_at)
+VALUES ('phase7_test_old_expired', 'x', '${uChiefEditor}', 'http://localhost/callback', now() - interval '48 hours');
+INSERT INTO public.oauth_states (state, platform, user_id, redirect_uri, expires_at)
+VALUES ('phase7_test_recent_expired', 'x', '${uChiefEditor}', 'http://localhost/callback', now() - interval '2 hours');
+INSERT INTO public.oauth_states (state, platform, user_id, redirect_uri, expires_at)
+VALUES ('phase7_test_active', 'x', '${uChiefEditor}', 'http://localhost/callback', now() + interval '10 minutes');
+`);
+
+const cleanupFirstRun = runSqlLast("SELECT public.cleanup_expired_oauth_states();");
+assert(cleanupFirstRun === '1', 'cleanup_expired_oauth_states deletes exactly 1 eligible row older than 24h');
+
+const cleanupRemaining = runSqlLast("SELECT COUNT(*) FROM public.oauth_states WHERE state LIKE 'phase7_test_%';");
+assert(cleanupRemaining === '2', 'cleanup_expired_oauth_states preserves active and recent expired rows (< 24h)');
+
+const cleanupSecondRun = runSqlLast("SELECT public.cleanup_expired_oauth_states();");
+assert(cleanupSecondRun === '0', 'cleanup_expired_oauth_states second run is idempotent (returns 0)');
+
+runSql("DELETE FROM public.oauth_states WHERE state LIKE 'phase7_test_%';");
+
 // L1 cannot read social_accounts metadata (no social.account.read)
 const l1Accounts = runSqlLast(`
 SET ROLE authenticated;
