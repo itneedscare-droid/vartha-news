@@ -1,6 +1,8 @@
 import React from 'react';
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { getBranding } from '@/lib/branding/config';
 import {
   getPublicArticles,
   getPublicActiveAd,
@@ -15,11 +17,47 @@ import { CitizenJournalismCTA } from '@/components/public/CitizenJournalismCTA';
 import { PublicPollCard } from '@/components/public/polls/PublicPollCard';
 import { ActiveLiveCoverageCard } from '@/components/public/live/ActiveLiveCoverageCard';
 
+interface HomePageProps {
+  params: Promise<{ locale: string }>;
+}
+
+export async function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
+  const { locale } = await params;
+  const branding = await getBranding();
+  const isKn = locale === 'kn';
+
+  const siteName = isKn ? branding.site_name_kn || 'ವಾರ್ತಾ' : branding.site_name_en || 'Vartha';
+  const tagline = isKn ? branding.site_tagline_kn || 'ಕೊಡಗಿನ ಧ್ವನಿ' : branding.site_tagline_en || 'The Voice of Kodagu';
+  const title = `${siteName} | ${isKn ? 'Vartha' : 'ವಾರ್ತಾ'}`;
+  const description = `${tagline} - ${isKn ? 'The Voice of Kodagu' : 'ಕೊಡಗಿನ ಧ್ವನಿ'}`;
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://vartha-kappa.vercel.app';
+  const canonicalUrl = locale === 'en' ? `${siteUrl}/en` : `${siteUrl}/`;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        kn: `${siteUrl}/`,
+        en: `${siteUrl}/en`,
+      },
+    },
+    openGraph: {
+      title,
+      description,
+      url: canonicalUrl,
+      siteName,
+      locale: isKn ? 'kn_IN' : 'en_US',
+      type: 'website',
+    },
+  };
+}
+
 export default async function HomePage({
   params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+}: HomePageProps) {
   const { locale } = await params;
   const t = await getTranslations('common');
   const isKn = locale === 'kn';
