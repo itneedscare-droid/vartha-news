@@ -1031,7 +1031,7 @@ export class GroqAIProvider implements AIProvider {
   constructor(model?: string) {
     const rawKey = process.env.GROQ_API_KEY?.trim() || '';
     this.apiKey = rawKey.replace(/^["']|["']$/g, '').trim() || null;
-    this.model = model || process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
+    this.model = model || process.env.GROQ_MODEL?.trim() || 'llama-3.1-8b-instant';
   }
 
   isAvailable(): boolean {
@@ -1046,9 +1046,10 @@ export class GroqAIProvider implements AIProvider {
     }
   }
 
-  private async callGroq(prompt: string, jsonMode = true): Promise<string> {
+  private async callGroq(prompt: string, jsonMode = true, modelOverride?: string): Promise<string> {
     this.ensureAvailable();
     const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+    const effectiveModel = modelOverride || this.model;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000); // 15s timeout
@@ -1062,7 +1063,7 @@ export class GroqAIProvider implements AIProvider {
         },
         signal: controller.signal,
         body: JSON.stringify({
-          model: this.model,
+          model: effectiveModel,
           messages: [
             {
               role: 'system',
@@ -1081,6 +1082,12 @@ export class GroqAIProvider implements AIProvider {
 
       if (!res.ok) {
         const errorBody = await res.text().catch(() => '');
+        // Automatic fallback if requested model is gated or unavailable on this account tier
+        if (res.status === 404 && effectiveModel !== 'llama-3.1-8b-instant') {
+          console.warn(`[GROQ_FALLBACK] Model '${effectiveModel}' returned HTTP 404. Automatically retrying with llama-3.1-8b-instant.`);
+          return await this.callGroq(prompt, jsonMode, 'llama-3.1-8b-instant');
+        }
+
         let detail = `HTTP ${res.status}`;
         try {
           const parsedErr = JSON.parse(errorBody);

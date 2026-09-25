@@ -78,10 +78,10 @@ test('provider.ts exports GroqAIProvider', () => {
   );
 });
 
-test('GroqAIProvider sets default model to llama-3.3-70b-versatile', () => {
+test('GroqAIProvider sets default model to llama-3.1-8b-instant', () => {
   assert(
-    providerContent.includes("process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile'"),
-    'GroqAIProvider must default to llama-3.3-70b-versatile'
+    providerContent.includes("process.env.GROQ_MODEL?.trim() || 'llama-3.1-8b-instant'"),
+    'GroqAIProvider must default to llama-3.1-8b-instant'
   );
   assert(providerContent.includes("readonly name = 'groq'"), 'Provider name must be groq');
 });
@@ -187,7 +187,7 @@ const envExampleContent = readFileSync(envExamplePath, 'utf8');
 test('.env.example documents AI_PROVIDER=groq and GROQ_API_KEY', () => {
   assert(envExampleContent.includes('AI_PROVIDER=groq'), 'Documents AI_PROVIDER=groq');
   assert(envExampleContent.includes('GROQ_API_KEY='), 'Documents GROQ_API_KEY');
-  assert(envExampleContent.includes('GROQ_MODEL=llama-3.3-70b-versatile'), 'Documents GROQ_MODEL');
+  assert(envExampleContent.includes('GROQ_MODEL=llama-3.1-8b-instant'), 'Documents GROQ_MODEL');
 });
 
 test('.env.example documents AI_IMAGE_PROVIDER=pollinations', () => {
