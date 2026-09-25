@@ -515,7 +515,7 @@ export class GeminiAIProvider implements AIProvider {
 
   constructor(model?: string) {
     this.apiKey = process.env.GEMINI_API_KEY?.trim() || null;
-    this.model = model || process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+    this.model = model || process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
   }
 
   isAvailable(): boolean {
@@ -544,9 +544,6 @@ export class GeminiAIProvider implements AIProvider {
         signal: controller.signal,
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.2, // Low temperature for high factual accuracy
-          },
         }),
       });
 

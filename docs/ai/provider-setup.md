@@ -12,10 +12,11 @@ Vartha implements a swappable `AIProvider` interface. The core CMS and Reporter 
 
 2. **`GeminiAIProvider`** (Live AI Production Provider):
    - Server-side REST integration with Google Gemini Generative AI.
-   - Configuration-driven model via `GEMINI_MODEL` (defaults to current stable `gemini-2.5-flash` or `gemini-2.0-flash`).
+   - Configuration-driven model via `GEMINI_MODEL` (defaults to current stable `gemini-3.8-flash`).
+   - Intended text-AI production configuration: `GEMINI_MODEL=gemini-3.8-flash`.
    - Gated by `GEMINI_API_KEY` (stored strictly server-side).
    - Strict 15-second AbortController timeout on all external API requests.
-   - Low temperature for strict factual reporting.
+   - Sampling parameters (temperature, top_p, top_k, candidate_count) omitted per Gemini 3.8 specification.
 
 3. **`UnavailableAIProvider`** (Safety Fallback for Production/Staging):
    - When no valid live provider key exists in staging or production, the system activates `UnavailableAIProvider`.
@@ -34,8 +35,8 @@ In `.env.local` (Server-side ONLY; never commit or expose to client):
 AI_PROVIDER=gemini
 
 # Current Supported Gemini Model (Configuration-Driven, not hardcoded)
-# Examples: gemini-2.5-flash, gemini-2.5-pro, gemini-2.0-flash
-GEMINI_MODEL=gemini-2.5-flash
+# Recommended production model: gemini-3.8-flash
+GEMINI_MODEL=gemini-3.8-flash
 
 # Gemini API Key (Server-side ONLY; NEVER prefix with NEXT_PUBLIC_)
 # GEMINI_API_KEY=AIzaSy...

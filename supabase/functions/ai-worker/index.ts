@@ -193,7 +193,7 @@ serve(async (req: Request) => {
           article_id: job.article_id || null,
           output_type: job.job_type,
           provider: isLiveConfigured ? 'gemini' : 'mock',
-          model: isLiveConfigured ? (Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash') : 'mock',
+          model: isLiveConfigured ? (Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash') : 'mock',
           structured_output: structuredOutput,
           review_status: 'PENDING_REVIEW', // Human review mandatory
           confidence_metadata: { score: 0.95, level: 'HIGH' },

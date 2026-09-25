@@ -25,7 +25,7 @@ Web CMS / Flutter Reporter App
               ▼
    Universal Provider Abstraction (`AIProvider`)
        ├── MockAIProvider (Deterministic, Local/CI)
-       └── GeminiAIProvider (Configurable via GEMINI_MODEL, e.g. Gemini 2.5 Flash)
+       └── GeminiAIProvider (Configurable via GEMINI_MODEL, e.g. Gemini 3.8 Flash)
               │
               ▼
     Isolated AI Output Storage (`ai_outputs`)
