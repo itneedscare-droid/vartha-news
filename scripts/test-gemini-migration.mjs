@@ -116,7 +116,8 @@ assert(!callGeminiBody.includes('thinking_level:'), 'callGemini contains NO thin
 assert(callGeminiBody.includes('contents: [{ parts: [{ text: prompt }] }]'), 'callGemini preserves contents structure');
 assert(callGeminiBody.includes('https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}'), 'callGemini uses correct v1beta endpoint format');
 assert(callGeminiBody.includes('setTimeout(() => controller.abort(), 15000)'), 'callGemini preserves 15-second AbortController timeout');
-assert(callGeminiBody.includes('data?.candidates?.[0]?.content?.parts?.[0]?.text'), 'callGemini preserves response text extraction');
+assert(callGeminiBody.includes('data?.candidates?.[0]?.content?.parts'), 'callGemini preserves response text extraction');
+assert(callGeminiBody.includes('!part?.thought'), 'callGemini filters out thought: true reasoning parts');
 assert(callGeminiBody.includes('this.ensureAvailable()'), 'callGemini enforces provider availability guard');
 
 // -------------------------------------------------------------
@@ -636,6 +637,186 @@ assert(
     editorialResult !== null && suggestionsError === null,
     'K: Runtime: Success after failure — only result is set, no error'
   );
+}
+
+console.log('\n🧠 Test Group 10: Gemini 3.8 Thought-Part Filtering & Robust Markdown Fencing');
+
+// Helper mirroring provider.ts implementation
+function extractGeminiResponseText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const textParts = parts.filter(
+    (part) =>
+      !part?.thought &&
+      typeof part?.text === 'string' &&
+      part.text.trim().length > 0,
+  );
+  const answerText = textParts.map((part) => part.text).join('').trim();
+  return answerText || parts[0]?.text || '';
+}
+
+function extractCleanJson(raw) {
+  const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+  return (jsonMatch?.[1] ?? raw).trim();
+}
+
+// Test 1 — Gemini thinking response (thought part preceding JSON)
+{
+  const thinkingMock = {
+    candidates: [
+      {
+        content: {
+          parts: [
+            {
+              thought: true,
+              text: 'internal reasoning and thought process for headlines',
+            },
+            {
+              text: '{"options":[{"text":"Headline 1"}]}',
+            },
+          ],
+        },
+      },
+    ],
+  };
+
+  const extracted = extractGeminiResponseText(thinkingMock);
+  assert(
+    extracted === '{"options":[{"text":"Headline 1"}]}',
+    'Test 1: Extracted text matches JSON answer, completely ignoring thought: true part'
+  );
+  assert(
+    !extracted.includes('internal reasoning'),
+    'Test 1: Thought text is never present in extracted output'
+  );
+}
+
+// Test 2 — Legacy single-part response without thought property
+{
+  const legacyMock = {
+    candidates: [
+      {
+        content: {
+          parts: [
+            {
+              text: '{"options":[]}',
+            },
+          ],
+        },
+      },
+    ],
+  };
+
+  const extracted = extractGeminiResponseText(legacyMock);
+  assert(
+    extracted === '{"options":[]}',
+    'Test 2: Legacy single-part response without thought property extracts text accurately'
+  );
+}
+
+// Test 3 — All four editorial operations parse successfully when a thought part precedes JSON
+{
+  // A. Suggest Headlines
+  const headlinePayload = {
+    candidates: [
+      {
+        content: {
+          parts: [
+            { thought: true, text: 'Thinking about headlines in Kannada...' },
+            { text: '```json\n{"options":[{"type":"factual","headline_kn":"ಕೊಡಗು ಬಜೆಟ್","headline_en":"Kodagu Budget"}]}\n```' },
+          ],
+        },
+      },
+    ],
+  };
+  const rawHeadline = extractGeminiResponseText(headlinePayload);
+  const parsedHeadline = JSON.parse(extractCleanJson(rawHeadline));
+  assert(
+    Array.isArray(parsedHeadline.options) && parsedHeadline.options[0].headline_kn === 'ಕೊಡಗು ಬಜೆಟ್',
+    'Test 3A: Suggest Headlines parses successfully when preceded by Gemini thought part'
+  );
+
+  // B. Generate Summary
+  const summaryPayload = {
+    candidates: [
+      {
+        content: {
+          parts: [
+            { thought: true, text: 'Analyzing article structure and extracting summary points...' },
+            { text: '```json\n{"summary":{"dek_kn":"ಉಪಶೀರ್ಷಿಕೆ","dek_en":"Summary lead","short_summary_kn":"ಸಾರಾಂಶ","short_summary_en":"Brief","key_points_kn":["ಅಂಶ 1"],"key_points_en":["Point 1"]}}\n```' },
+          ],
+        },
+      },
+    ],
+  };
+  const rawSummary = extractGeminiResponseText(summaryPayload);
+  const parsedSummary = JSON.parse(extractCleanJson(rawSummary));
+  assert(
+    parsedSummary.summary.dek_kn === 'ಉಪಶೀರ್ಷಿಕೆ',
+    'Test 3B: Generate Summary parses successfully when preceded by Gemini thought part'
+  );
+
+  // C. Generate SEO
+  const seoPayload = {
+    candidates: [
+      {
+        content: {
+          parts: [
+            { thought: true, text: 'Evaluating search queries and keywords...' },
+            { text: '```json\n{"seo_title_kn":"ಎಸ್ಇಒ ಮುಖ್ಯಾಂಶ","seo_title_en":"SEO Title","seo_description_kn":"ವಿವರಣೆ","seo_description_en":"Desc","keywords":["ಸುದ್ದಿ"],"slug_suggestion":"kodagu-news"}\n```' },
+          ],
+        },
+      },
+    ],
+  };
+  const rawSeo = extractGeminiResponseText(seoPayload);
+  const parsedSeo = JSON.parse(extractCleanJson(rawSeo));
+  assert(
+    parsedSeo.seo_title_kn === 'ಎಸ್ಇಒ ಮುಖ್ಯಾಂಶ',
+    'Test 3C: Generate SEO parses successfully when preceded by Gemini thought part'
+  );
+
+  // D. Generate Social Copy
+  const socialPayload = {
+    candidates: [
+      {
+        content: {
+          parts: [
+            { thought: true, text: 'Crafting engaging social media copy and hashtags...' },
+            { text: '```json\n{"caption":"ಇಂದಿನ ಪ್ರಮುಖ ಸುದ್ದಿ","hashtags":["#Kodagu","#News"]}\n```' },
+          ],
+        },
+      },
+    ],
+  };
+  const rawSocial = extractGeminiResponseText(socialPayload);
+  const parsedSocial = JSON.parse(extractCleanJson(rawSocial));
+  assert(
+    parsedSocial.caption === 'ಇಂದಿನ ಪ್ರಮುಖ ಸುದ್ದಿ' && parsedSocial.hashtags.length === 2,
+    'Test 3D: Generate Social Copy parses successfully when preceded by Gemini thought part'
+  );
+}
+
+// Test 4 — Markdown fenced JSON handling
+{
+  const fencedWithLang = '```json\n{"key": "value"}\n```';
+  const fencedNoLang = '```\n{"key": "value"}\n```';
+  const fencedWithSurroundingText = 'Here is the requested output:\n```json\n{"key": "value"}\n```\nHope this helps!';
+  const plainJson = '{"key": "value"}';
+
+  assert(JSON.parse(extractCleanJson(fencedWithLang)).key === 'value', 'Test 4: ```json fence extracts cleanly');
+  assert(JSON.parse(extractCleanJson(fencedNoLang)).key === 'value', 'Test 4: ``` without lang extracts cleanly');
+  assert(JSON.parse(extractCleanJson(fencedWithSurroundingText)).key === 'value', 'Test 4: Fenced JSON with surrounding text extracts cleanly');
+  assert(JSON.parse(extractCleanJson(plainJson)).key === 'value', 'Test 4: Plain JSON without fences extracts cleanly');
+}
+
+// Test 5 — Static Source Verification
+{
+  const providerSrc = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/lib/ai/provider.ts'), 'utf8');
+  assert(providerSrc.includes('!part?.thought'), 'Test 5: provider.ts filters out part?.thought');
+  assert(providerSrc.includes('extractCleanJson'), 'Test 5: provider.ts defines and uses extractCleanJson');
+
+  const editorialAiSrc = fs.readFileSync(path.join(ROOT_DIR, 'apps/web/src/lib/cms/editorial-ai.ts'), 'utf8');
+  assert(editorialAiSrc.includes("console.error('[EDITORIAL_AI_ERROR]'"), 'Test 5: editorial-ai.ts has server-side diagnostic logging');
 }
 
 console.log('\n====================================================');

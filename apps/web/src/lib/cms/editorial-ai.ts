@@ -266,6 +266,7 @@ export async function requestEditorialSuggestionsAction(
 
     return { data: result };
   } catch (err: any) {
+    console.error('[EDITORIAL_AI_ERROR]', err?.message || err);
     if (err instanceof ProviderUnavailableError) {
       return { error: 'AI provider is unavailable or unconfigured in this environment.' };
     }

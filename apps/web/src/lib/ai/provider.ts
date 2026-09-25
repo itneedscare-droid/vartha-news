@@ -504,6 +504,14 @@ export class MockAIProvider implements AIProvider {
 }
 
 /**
+ * Safely extracts JSON payload from possible markdown code fences.
+ */
+function extractCleanJson(raw: string): string {
+  const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+  return (jsonMatch?.[1] ?? raw).trim();
+}
+
+/**
  * GeminiAIProvider
  * Server-side provider integration for Google Gemini models.
  * Strictly communicates via REST API, respects GEMINI_API_KEY environment variable.
@@ -553,7 +561,18 @@ export class GeminiAIProvider implements AIProvider {
       }
 
       const data = await res.json();
-      return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+
+      const textParts = parts.filter(
+        (part: any) =>
+          !part?.thought &&
+          typeof part?.text === 'string' &&
+          part.text.trim().length > 0,
+      );
+
+      const answerText = textParts.map((part: any) => part.text).join('').trim();
+
+      return answerText || parts[0]?.text || '';
     } finally {
       clearTimeout(timeout);
     }
@@ -586,7 +605,8 @@ Return JSON with structure:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return { options: parsed.options, confidence: 'HIGH' };
     } catch {
       throw new Error('Failed to parse Gemini headline response as JSON.');
@@ -621,7 +641,8 @@ Return JSON with:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return { summary: parsed.summary, confidence: 'HIGH' };
     } catch {
       throw new Error('Failed to parse Gemini summary response as JSON.');
@@ -656,7 +677,8 @@ Return JSON:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return {
         translation: {
           source_locale: input.sourceLocale,
@@ -700,7 +722,8 @@ Return JSON:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return {
         seo: {
           ...parsed,
@@ -738,7 +761,8 @@ Return JSON with structure:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return {
         caption: typeof parsed.caption === 'string' ? parsed.caption : '',
         hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags.map(String) : [],
@@ -769,7 +793,8 @@ Return JSON:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return { ...parsed, confidence: 'HIGH' };
     } catch {
       throw new Error('Failed to parse Gemini tags response as JSON.');
@@ -804,7 +829,8 @@ Return JSON:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return {
         extractedText: input.rawText || '',
         ocrApplied: input.fileType.startsWith('image/'),
@@ -846,7 +872,8 @@ Return JSON:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return { warnings: parsed.warnings || [], overallStatus: parsed.overallStatus || 'CLEAR' };
     } catch {
       throw new Error('Failed to parse Gemini review warnings response as JSON.');
@@ -902,7 +929,8 @@ Return JSON with structure:
 }`;
     const raw = await this.callGemini(prompt);
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      const cleanedJson = extractCleanJson(raw);
+      const parsed = JSON.parse(cleanedJson);
       return {
         items: Array.isArray(parsed.items) ? parsed.items : [],
         summary: typeof parsed.summary === 'string' ? parsed.summary : 'ಸಂಪಾದಕೀಯ ವಿಮರ್ಶೆ ಸಿದ್ಧವಾಗಿದೆ.',
