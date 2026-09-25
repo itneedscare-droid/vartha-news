@@ -16,6 +16,7 @@ export interface GenerateCreativeInput {
   style?: string;
   seed?: number;
   categorySlug?: string;
+  skipIdempotency?: boolean;
 }
 
 // Stable sensitive category slugs (primary policy enforcement)
@@ -96,22 +97,24 @@ export class CreativeService {
 
     const creativeType = input.creativeType || 'ARTICLE_THUMBNAIL';
     const aspectRatio = input.aspectRatio || '16:9';
-    const variantCount = Math.max(1, Math.min(4, input.variantCount || 3));
+    const variantCount = Math.max(1, Math.min(4, input.variantCount || 1));
 
     // 3. Idempotency check: prevent rapid accidental duplicate generations within 2 minutes
-    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-    const { data: existingRecent } = await (admin.from('ai_creatives') as any)
-      .select('*, ai_creative_variants(*)')
-      .eq('created_by', staff.user.id)
-      .eq('prompt', trimmedPrompt)
-      .eq('creative_type', creativeType)
-      .gte('created_at', twoMinutesAgo)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    if (!input.skipIdempotency) {
+      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+      const { data: existingRecent } = await (admin.from('ai_creatives') as any)
+        .select('*, ai_creative_variants(*)')
+        .eq('created_by', staff.user.id)
+        .eq('prompt', trimmedPrompt)
+        .eq('creative_type', creativeType)
+        .gte('created_at', twoMinutesAgo)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    if (existingRecent && existingRecent.ai_creative_variants?.length > 0) {
-      return existingRecent;
+      if (existingRecent && existingRecent.ai_creative_variants?.length > 0) {
+        return existingRecent;
+      }
     }
 
     // 4. Resolve Image Provider

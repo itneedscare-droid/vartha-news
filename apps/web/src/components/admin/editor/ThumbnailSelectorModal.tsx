@@ -92,8 +92,8 @@ export function ThumbnailSelectorModal({
   if (!isOpen) return null;
 
   // Handle Real AI Generation via Phase 6 API
-  async function handleGenerateAiVariants() {
-    if (!aiPrompt.trim()) return;
+  async function handleGenerateAiImage(skipIdempotency = false) {
+    if (isGenerating || !aiPrompt.trim()) return;
     setIsGenerating(true);
     setGenerationError(null);
 
@@ -104,9 +104,10 @@ export function ThumbnailSelectorModal({
         body: JSON.stringify({
           prompt: aiPrompt.trim(),
           aspectRatio,
-          variantCount: 3,
+          variantCount: 1,
           creativeType: 'ARTICLE_THUMBNAIL',
           categorySlug,
+          skipIdempotency,
         }),
       });
 
@@ -128,7 +129,17 @@ export function ThumbnailSelectorModal({
         setSensitiveWarning(creative.generation_metadata.sensitive_warning);
       }
     } catch (err: any) {
-      setGenerationError(err.message || 'An error occurred during image generation.');
+      const msg = err?.message || '';
+      if (
+        msg.includes('429') ||
+        msg.includes('RESOURCE_EXHAUSTED') ||
+        msg.toLowerCase().includes('rate limit') ||
+        msg.toLowerCase().includes('quota')
+      ) {
+        setGenerationError('AI image generation is temporarily rate-limited. Please try again later.');
+      } else {
+        setGenerationError(msg || 'An error occurred during image generation.');
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -151,9 +162,21 @@ export function ThumbnailSelectorModal({
   }
 
   // Handle Confirming and using AI variant
-  function handleUseSelectedVariant() {
+  async function handleUseSelectedVariant() {
     const selectedVariant = generatedVariants.find((v) => v.id === selectedVariantId);
     if (!selectedVariant) return;
+
+    if (creativeId) {
+      try {
+        await fetch(`/api/ai/creatives/${creativeId}/select`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ variantId: selectedVariant.id }),
+        });
+      } catch (err) {
+        console.error('Failed to register variant selection:', err);
+      }
+    }
 
     const is_ai_thumbnail = true;
     const imageUrl =
@@ -405,14 +428,14 @@ export function ThumbnailSelectorModal({
                   />
                   <button
                     type="button"
-                    onClick={handleGenerateAiVariants}
+                    onClick={() => handleGenerateAiImage(false)}
                     disabled={isGenerating || (isSensitive && !sensitiveConfirmed)}
                     className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg transition-colors flex items-center gap-2"
                   >
                     {isGenerating ? (
-                      <span>{locale === 'kn' ? 'ರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Generating 3 Variants...'}</span>
+                      <span>{locale === 'kn' ? 'ರಚಿಸಲಾಗುತ್ತಿದೆ...' : 'Generating Image...'}</span>
                     ) : (
-                      <span>{locale === 'kn' ? '3 ರೂಪಾಂತರಗಳನ್ನು ರಚಿಸಿ' : 'Generate 3 Variants'}</span>
+                      <span>{locale === 'kn' ? 'ಚಿತ್ರ ರಚಿಸಿ' : 'Generate Image'}</span>
                     )}
                   </button>
                 </div>
@@ -425,12 +448,12 @@ export function ThumbnailSelectorModal({
                 </div>
               )}
 
-              {/* Multi-Variant Grid Staging */}
-              {generatedVariants.length > 0 && (
+              {/* Single Image Preview */}
+              {generatedVariants.length > 0 && selectedVariant && (
                 <div className="space-y-4 pt-2 border-t border-gray-100">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-gray-800 uppercase tracking-wide">
-                      Select Variant ({generatedVariants.length} generated)
+                      {locale === 'kn' ? 'ರಚಿಸಲಾದ ಚಿತ್ರ' : 'Generated Image'}
                     </span>
                     <label className="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
                       <input
@@ -439,74 +462,58 @@ export function ThumbnailSelectorModal({
                         onChange={(e) => setShowTextOverlayPreview(e.target.checked)}
                         className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                       />
-                      <span>Preview Non-Destructive Text Overlay</span>
+                      <span>{locale === 'kn' ? 'ಪಠ್ಯ ಪ್ರಿವ್ಯೂ' : 'Preview Non-Destructive Text Overlay'}</span>
                     </label>
                   </div>
 
-                  {/* Variants Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {generatedVariants.map((variant) => {
-                      const isSelected = variant.id === selectedVariantId;
-                      const variantImgUrl =
-                        (variant.generation_metadata as any)?.public_url ||
-                        (variant as any).image_url ||
-                        variant.storage_path;
-                      const variantNum =
-                        variant.variant_number || (variant as any).variant_index || 1;
+                  {/* Single Image Card */}
+                  {(() => {
+                    const variantImgUrl =
+                      (selectedVariant.generation_metadata as any)?.public_url ||
+                      (selectedVariant as any).image_url ||
+                      selectedVariant.storage_path;
 
-                      return (
+                    const aspectClass =
+                      aspectRatio === '1:1'
+                        ? 'aspect-square max-w-sm'
+                        : aspectRatio === '4:5'
+                        ? 'aspect-[4/5] max-w-sm'
+                        : aspectRatio === '9:16'
+                        ? 'aspect-[9/16] max-w-xs'
+                        : 'aspect-[16/9] max-w-xl';
+
+                    return (
+                      <div className="flex flex-col items-center">
                         <div
-                          key={variant.id}
-                          onClick={() => handleSelectVariant(variant.id)}
-                          className={`cursor-pointer rounded-xl overflow-hidden border-2 transition-all relative bg-gray-900 group ${
-                            isSelected
-                              ? 'border-primary-600 ring-2 ring-primary-500/30 shadow-md'
-                              : 'border-gray-200 hover:border-gray-400'
-                          }`}
+                          className={`relative w-full ${aspectClass} rounded-2xl overflow-hidden border-2 border-primary-500 shadow-md bg-gray-950`}
                         >
-                          <div className="relative aspect-[16/9] w-full overflow-hidden bg-gray-950">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={variantImgUrl}
-                              alt={`Variant ${variantNum}`}
-                              className="w-full h-full object-contain"
-                            />
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={variantImgUrl}
+                            alt="Generated AI Thumbnail"
+                            className="w-full h-full object-contain"
+                          />
 
-                            {/* Non-destructive text overlay preview */}
-                            {showTextOverlayPreview && (
-                              <div className="absolute inset-0 p-2.5 flex flex-col justify-between bg-black/30 pointer-events-none">
-                                <span className="self-start px-2 py-0.5 rounded text-[9px] font-bold bg-primary-600 text-white shadow-xs">
-                                  {categorySlug.toUpperCase() || 'NEWS'}
-                                </span>
-                                <div className="bg-black/70 backdrop-blur-xs p-1.5 rounded text-white text-[11px] font-bold leading-snug line-clamp-2">
-                                  {articleHeadline || 'ಮುಖ್ಯ ಲೇಖನದ ಮುಖ್ಯಾಂಶ'}
-                                </div>
+                          {/* Non-destructive text overlay preview */}
+                          {showTextOverlayPreview && (
+                            <div className="absolute inset-0 p-4 flex flex-col justify-between bg-black/30 pointer-events-none">
+                              <span className="self-start px-2.5 py-1 rounded text-xs font-bold bg-primary-600 text-white shadow-xs">
+                                {categorySlug.toUpperCase() || 'NEWS'}
+                              </span>
+                              <div className="bg-black/75 backdrop-blur-xs p-2.5 rounded-lg text-white text-sm font-bold leading-snug line-clamp-2 shadow-sm">
+                                {articleHeadline || 'ಮುಖ್ಯ ಲೇಖನದ ಮುಖ್ಯಾಂಶ'}
                               </div>
-                            )}
-
-                            {/* Badge */}
-                            <div className="absolute top-1.5 right-1.5 bg-black/75 backdrop-blur-xs text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
-                              V{variantNum}
                             </div>
+                          )}
 
-
-                            {isSelected && (
-                              <div className="absolute bottom-1.5 left-1.5 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1 shadow-sm">
-                                ✓ SELECTED
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="p-2 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-600">
-                            <span>{variant.width} × {variant.height}</span>
-                            <span className="font-semibold text-primary-700">
-                              {isSelected ? 'Ready to Apply' : 'Click to Select'}
-                            </span>
+                          {/* Badge */}
+                          <div className="absolute top-2 right-2 bg-black/75 backdrop-blur-xs text-white text-[11px] font-semibold px-2 py-0.5 rounded-md">
+                            {selectedVariant.width} × {selectedVariant.height}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Actions Footer */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100">
@@ -517,17 +524,20 @@ export function ThumbnailSelectorModal({
                       className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors shadow-xs flex items-center gap-1.5"
                     >
                       <span>✓</span>
-                      <span>USE THIS (SELECTED VARIANT)</span>
+                      <span>{locale === 'kn' ? 'ಈ ಚಿತ್ರವನ್ನು ಬಳಸಿ' : 'USE THIS IMAGE'}</span>
                     </button>
 
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={handleGenerateAiVariants}
+                        onClick={() => handleGenerateAiImage(true)}
                         disabled={isGenerating}
-                        className="px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-semibold"
+                        className="px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 disabled:opacity-50 text-gray-700 rounded-lg text-xs font-semibold flex items-center gap-1.5"
                       >
-                        GENERATE ANOTHER
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>{locale === 'kn' ? 'ಮತ್ತೊಂದು ಚಿತ್ರ ರಚಿಸಿ' : 'GENERATE ANOTHER'}</span>
                       </button>
                       <button
                         type="button"

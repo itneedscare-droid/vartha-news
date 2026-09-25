@@ -12,14 +12,31 @@ export async function POST(req: Request) {
     const result = await CreativeService.generateCreative(body);
     return NextResponse.json({ success: true, creative: result });
   } catch (err: any) {
-    const status = err.message?.includes('Forbidden')
+    const rawMessage = err?.message || '';
+    console.error('[AI_CREATIVE_ERROR]', err);
+
+    const isRateLimit =
+      rawMessage.includes('HTTP 429') ||
+      rawMessage.includes('RESOURCE_EXHAUSTED') ||
+      rawMessage.toLowerCase().includes('rate limit') ||
+      rawMessage.toLowerCase().includes('quota');
+
+    if (isRateLimit) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'AI image generation is temporarily rate-limited. Please try again later.',
+        },
+        { status: 429 }
+      );
+    }
+
+    const status = rawMessage.includes('Forbidden')
       ? 403
-      : err.message?.includes('Rate limit')
-      ? 429
-      : err.message?.includes('required')
+      : rawMessage.includes('required')
       ? 400
       : 500;
-    return NextResponse.json({ success: false, error: err.message || 'Generation failed' }, { status });
+    return NextResponse.json({ success: false, error: rawMessage || 'Generation failed' }, { status });
   }
 }
 

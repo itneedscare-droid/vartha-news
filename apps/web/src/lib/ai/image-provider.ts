@@ -35,7 +35,7 @@ export class MockAIImageProvider implements AIImageProvider {
   }
 
   async generateImages(input: GenerateCreativeImageInput): Promise<GenerateCreativeImageOutput> {
-    const variantCount = Math.max(1, Math.min(4, input.variantCount || 3));
+    const variantCount = Math.max(1, Math.min(4, input.variantCount || 1));
     const dimensions = ASPECT_RATIO_DIMENSIONS[input.aspectRatio] || {
       width: 1200,
       height: 675,
@@ -177,7 +177,7 @@ export class GeminiAIImageProvider implements AIImageProvider {
   async generateImages(input: GenerateCreativeImageInput): Promise<GenerateCreativeImageOutput> {
     this.ensureAvailable();
 
-    const variantCount = Math.max(1, Math.min(4, input.variantCount || 3));
+    const variantCount = Math.max(1, Math.min(4, input.variantCount || 1));
     const dimensions = ASPECT_RATIO_DIMENSIONS[input.aspectRatio] || {
       width: 1200,
       height: 675,
@@ -205,6 +205,11 @@ export class GeminiAIImageProvider implements AIImageProvider {
       const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout for image models
 
       try {
+        const promptText =
+          variantCount > 1
+            ? `${augmentedPrompt} (Variant variation ${variantIndex} of ${variantCount})`
+            : augmentedPrompt;
+
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -214,7 +219,7 @@ export class GeminiAIImageProvider implements AIImageProvider {
               {
                 parts: [
                   {
-                    text: `${augmentedPrompt} (Variant variation ${variantIndex} of ${variantCount})`,
+                    text: promptText,
                   },
                 ],
               },
