@@ -48,10 +48,10 @@ export async function POST(
       if (result.success) {
         await finalizePublished(admin, claimed.post_id, claimed.claim_id, result.externalPostId ?? '', result.externalUrl ?? '');
         await admin.rpc('log_audit_event', {
-          p_action: 'SOCIAL_POST_PUBLISHED',
+          p_event_type: 'SOCIAL_POST_PUBLISHED',
+          p_entity_type: 'social_posts',
+          p_entity_id: postId,
           p_actor_id: staff.user.id,
-          p_resource_type: 'social_post',
-          p_resource_id: postId,
           p_metadata: { externalPostId: result.externalPostId },
         } as any).maybeSingle();
         return NextResponse.json({ success: true, externalUrl: result.externalUrl });

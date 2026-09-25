@@ -104,7 +104,6 @@ export class CreativeService {
       .select('*, ai_creative_variants(*)')
       .eq('created_by', staff.user.id)
       .eq('prompt', trimmedPrompt)
-      .eq('aspect_ratio', aspectRatio)
       .eq('creative_type', creativeType)
       .gte('created_at', twoMinutesAgo)
       .order('created_at', { ascending: false })
@@ -122,17 +121,17 @@ export class CreativeService {
     const { data: creativeRecord, error: insertErr } = await (admin.from('ai_creatives') as any)
       .insert({
         creative_type: creativeType,
-        source_type: input.sourceType || 'PROMPT',
-        aspect_ratio: aspectRatio,
+        source_type: input.sourceType || 'AI_GENERATED',
         article_id: input.articleId || null,
         prompt: trimmedPrompt,
         negative_prompt: input.negativePrompt || null,
-        status: 'draft',
-        ai_provider: imageProvider.name,
-        ai_model: imageProvider.model,
-        text_overlay: input.textOverlay || null,
+        status: 'DRAFT',
+        provider: imageProvider.name,
+        model: imageProvider.model,
         created_by: staff.user.id,
-        metadata: {
+        generation_metadata: {
+          aspect_ratio: aspectRatio,
+          text_overlay: input.textOverlay || null,
           style: input.style || null,
           category_slug: input.categorySlug || null,
           sensitive_warning: sensitiveWarning,
@@ -216,8 +215,8 @@ export class CreativeService {
       // Mark creative status as generated
       await (admin.from('ai_creatives') as any)
         .update({
-          status: 'generated',
-          ai_model: result.modelUsed,
+          status: 'GENERATED',
+          model: result.modelUsed,
         })
         .eq('id', creativeRecord.id);
 
@@ -238,16 +237,16 @@ export class CreativeService {
 
       return {
         ...creativeRecord,
-        status: 'generated',
-        ai_model: result.modelUsed,
+        status: 'GENERATED',
+        model: result.modelUsed,
         ai_creative_variants: insertedVariants,
       };
     } catch (err: any) {
       // Mark creative failed
       await (admin.from('ai_creatives') as any)
         .update({
-          status: 'rejected',
-          review_notes: `Generation failed: ${err.message}`,
+          status: 'FAILED',
+          rejection_reason: `Generation failed: ${err.message}`,
         })
         .eq('id', creativeRecord.id);
 
@@ -294,11 +293,23 @@ export class CreativeService {
       .update({ is_selected: true })
       .eq('id', variantId);
 
-    // Update parent creative
+    // Update parent creative — store selection in generation_metadata since
+    // selected_variant_id/selected_at are not dedicated columns
+    const { data: currentCreative } = await (admin.from('ai_creatives') as any)
+      .select('generation_metadata')
+      .eq('id', creativeId)
+      .single();
+
+    const updatedMetadata = {
+      ...(currentCreative?.generation_metadata || {}),
+      selected_variant_id: variantId,
+      selected_at: new Date().toISOString(),
+    };
+
     const { data: updatedCreative, error: updateErr } = await (admin.from('ai_creatives') as any)
       .update({
-        selected_variant_id: variantId,
-        selected_at: new Date().toISOString(),
+        generation_metadata: updatedMetadata,
+        updated_at: new Date().toISOString(),
       })
       .eq('id', creativeId)
       .select('*, ai_creative_variants(*)')
@@ -342,15 +353,24 @@ export class CreativeService {
 
     const admin = createAdminClient();
 
-    const newStatus = action === 'approve' ? 'approved' : 'rejected';
+    // Map to actual DB columns: approved_by/approved_at vs rejected_by/rejected_at/rejection_reason
+    const newStatus = action === 'approve' ? 'APPROVED' : 'REJECTED';
+    const reviewUpdate: Record<string, any> = {
+      status: newStatus,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (action === 'approve') {
+      reviewUpdate.approved_by = staff.user.id;
+      reviewUpdate.approved_at = new Date().toISOString();
+    } else {
+      reviewUpdate.rejected_by = staff.user.id;
+      reviewUpdate.rejected_at = new Date().toISOString();
+      reviewUpdate.rejection_reason = reviewNotes || null;
+    }
+
     const { data: updated, error: updateErr } = await (admin.from('ai_creatives') as any)
-      .update({
-        status: newStatus,
-        reviewed_by: staff.user.id,
-        reviewed_at: new Date().toISOString(),
-        review_notes: reviewNotes || null,
-        updated_at: new Date().toISOString(),
-      })
+      .update(reviewUpdate)
       .eq('id', creativeId)
       .select('*, ai_creative_variants(*)')
       .single();
@@ -429,10 +449,20 @@ export class CreativeService {
         throw new Error('Forbidden: You cannot modify other reporters AI creatives');
       }
     }
+    // text_overlay is stored inside generation_metadata JSONB (no dedicated column)
+    const { data: current } = await (admin.from('ai_creatives') as any)
+      .select('generation_metadata')
+      .eq('id', creativeId)
+      .single();
+
+    const mergedMetadata = {
+      ...(current?.generation_metadata || {}),
+      text_overlay: overlay,
+    };
 
     const { data: updated, error } = await (admin.from('ai_creatives') as any)
       .update({
-        text_overlay: overlay,
+        generation_metadata: mergedMetadata,
         updated_at: new Date().toISOString(),
       })
       .eq('id', creativeId)

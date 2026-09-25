@@ -124,8 +124,8 @@ export function ThumbnailSelectorModal({
         setSelectedVariantId(variants[0].id);
       }
 
-      if (creative.metadata?.sensitive_warning) {
-        setSensitiveWarning(creative.metadata.sensitive_warning);
+      if (creative.generation_metadata?.sensitive_warning) {
+        setSensitiveWarning(creative.generation_metadata.sensitive_warning);
       }
     } catch (err: any) {
       setGenerationError(err.message || 'An error occurred during image generation.');

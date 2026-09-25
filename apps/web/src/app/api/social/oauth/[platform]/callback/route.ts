@@ -88,10 +88,10 @@ export async function GET(
 
     // Log audit event
     await admin.rpc('log_audit_event', {
-      p_action: 'SOCIAL_ACCOUNT_CONNECTED',
+      p_event_type: 'SOCIAL_ACCOUNT_CONNECTED',
+      p_entity_type: 'social_accounts',
+      p_entity_id: account.id,
       p_actor_id: staff.user.id,
-      p_resource_type: 'social_account',
-      p_resource_id: account.id,
       p_metadata: { platform, displayName: result.accountInfo.displayName },
     } as any).maybeSingle();
 

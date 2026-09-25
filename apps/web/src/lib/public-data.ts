@@ -288,7 +288,6 @@ export const getPublicArticleBySlug = cache(async function getPublicArticleBySlu
             .select('title, subtitle, content, content_plain, excerpt, seo_title, seo_description')
             .eq('article_id', fullArticle.id)
             .eq('locale', 'en')
-            .is('deleted_at', null)
             .maybeSingle();
 
           const translation = (translationRaw as unknown) as {

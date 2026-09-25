@@ -379,7 +379,7 @@ export async function transitionArticleStatusAction(
 
   const { data: articleData, error: fetchError } = await supabase
     .from('articles')
-    .select('id, title, slug, status, author_id, published_at')
+    .select('id, title, slug, status, author_id, published_at, ai_generated_fields')
     .eq('id', articleId)
     .single();
 
@@ -394,6 +394,7 @@ export async function transitionArticleStatusAction(
     status: ArticleStatus;
     author_id: string;
     published_at: string | null;
+    ai_generated_fields: Record<string, unknown> | null;
   };
 
   const currentStatus = article.status;
@@ -474,9 +475,13 @@ export async function transitionArticleStatusAction(
     updatePayload.deleted_at = null;
   }
 
-  // If reason provided, append to ai_generated_fields / review notes
+  // If reason provided, merge with existing ai_generated_fields rather than overwriting
   if (options.reason) {
+    const existingAiFields = (article.ai_generated_fields && typeof article.ai_generated_fields === 'object')
+      ? (article.ai_generated_fields as Record<string, unknown>)
+      : {};
     updatePayload.ai_generated_fields = {
+      ...existingAiFields,
       review_note: options.reason.trim(),
       reviewed_by: staff.user.id,
       reviewed_at: new Date().toISOString(),
