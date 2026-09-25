@@ -167,7 +167,12 @@ export class CreativeService {
 
       // 7. Store generated variant assets in Supabase Storage bucket 'ai-creatives'
       for (const variant of result.variants) {
-        const ext = variant.mimeType === 'image/svg+xml' ? 'svg' : 'png';
+        const ext =
+          variant.mimeType === 'image/svg+xml'
+            ? 'svg'
+            : variant.mimeType === 'image/jpeg'
+            ? 'jpg'
+            : 'png';
         const storagePath = `creatives/${creativeRecord.id}/variant_${variant.variantIndex}.${ext}`;
 
         const { error: uploadErr } = await admin.storage

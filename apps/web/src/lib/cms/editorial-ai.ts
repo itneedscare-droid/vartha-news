@@ -127,7 +127,7 @@ export async function requestEditorialSuggestionsAction(
     const providerMode: EditorialAiProviderMode =
       provider.name === 'mock'
         ? 'MOCK'
-        : provider.name === 'gemini'
+        : provider.name === 'gemini' || provider.name === 'groq'
         ? 'LIVE_AI'
         : 'UNAVAILABLE';
 
@@ -306,7 +306,7 @@ export async function getEditorialAIStatusAction(): Promise<{
   const providerMode: EditorialAiProviderMode =
     provider.name === 'mock'
       ? 'MOCK'
-      : provider.name === 'gemini'
+      : provider.name === 'gemini' || provider.name === 'groq'
       ? 'LIVE_AI'
       : 'UNAVAILABLE';
 
