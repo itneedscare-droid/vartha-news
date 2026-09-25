@@ -362,7 +362,7 @@ export function AIAssistPanel({
       });
 
       // Discard out-of-order or stale response if another request has started
-      if (currentRequestId !== activeRequestIdRef.current || currentRequestId !== suggestionsReqIdRef.current) return;
+      if (currentRequestId !== suggestionsReqIdRef.current) return;
 
       if (res.error) {
         setSuggestionsError(res.error);

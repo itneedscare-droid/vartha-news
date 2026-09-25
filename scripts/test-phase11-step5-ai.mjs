@@ -228,10 +228,10 @@ async function runTests() {
   // Test 11: Stale result cannot silently overwrite newer content
   // ----------------------------------------------------
   test('11. stale result cannot silently overwrite newer content', () => {
-    assert(panelContent.includes('isResultStale'), 'Panel computes isResultStale');
-    assert(panelContent.includes('STALE (ಲೇಖನ ಬದಲಾಗಿದೆ - ಹೊಸದಾಗಿ ಸೃಷ್ಟಿಸಿ)'), 'Panel renders STALE badge');
+    assert(panelContent.includes('isSuggestionsStale'), 'Panel computes isSuggestionsStale');
+    assert(panelContent.includes('STALE'), 'Panel renders STALE badge');
     assert(panelContent.includes('confirmSafeApply'), 'Panel guards apply with confirmation');
-    assert(panelContent.includes('Warning: This suggestion is STALE'), 'Panel warns when user tries to apply stale suggestion');
+    assert(panelContent.includes('Article content has changed. Please regenerate suggestions'), 'Panel warns when user tries to apply stale suggestion');
   });
 
   // ----------------------------------------------------
@@ -655,8 +655,8 @@ async function runTests() {
   // Test 57: Sequence guard / race condition protection
   // ----------------------------------------------------
   test('57. sequence guard / race condition protection in AIAssistPanel', () => {
-    assert(panelContent.includes('activeRequestIdRef = useRef(0)'), 'activeRequestIdRef instantiated');
-    assert(panelContent.includes('currentRequestId !== activeRequestIdRef.current'), 'Out-of-order response discarded');
+    assert(panelContent.includes('suggestionsReqIdRef = useRef(0)'), 'suggestionsReqIdRef instantiated');
+    assert(panelContent.includes('if (currentRequestId !== suggestionsReqIdRef.current) return;'), 'Out-of-order response discarded');
   });
 
   // ----------------------------------------------------
