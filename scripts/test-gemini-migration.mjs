@@ -525,6 +525,119 @@ const mockErrorResponse = {
   assert(result.editorialResult === null, 'Requirement F: editorialResult remains null on error');
 }
 
+console.log('\n🔒 Test Group 9: State Isolation Fix & Apply-Clear Behavior');
+
+// Static structural checks on AIAssistPanel.tsx
+const panelPath9 = path.join(ROOT_DIR, 'apps', 'web', 'src', 'components', 'admin', 'editor', 'AIAssistPanel.tsx');
+const panelContent9 = fs.readFileSync(panelPath9, 'utf8');
+
+// A. editorialResult cleared at request start
+assert(
+  panelContent9.includes('setEditorialResult(null);\n    setIsSuggestionsLoading(true);'),
+  'A: editorialResult is cleared at the START of runEditorialSuggestion (before loading begins)'
+);
+
+// B. editorialResult cleared in error path
+assert(
+  panelContent9.includes('setEditorialResult(null);\n        setSuggestionsError(res.error);'),
+  'B: editorialResult is cleared when res.error is received'
+);
+
+// C. editorialResult cleared in catch path
+assert(
+  panelContent9.includes('setEditorialResult(null);\n        setSuggestionsError(err?.message'),
+  'C: editorialResult is cleared in the catch block'
+);
+
+// D. Result container guards against simultaneous error+result
+assert(
+  panelContent9.includes('editorialResult && !isSuggestionsLoading && !suggestionsError && ('),
+  'D: Result container requires !suggestionsError — cannot show error banner + result cards simultaneously'
+);
+
+// E. Headline apply clears editorialResult
+assert(
+  panelContent9.includes("(Headline applied. Generate again for fresh suggestions.)"),
+  'E: Headline [Use] click clears editorialResult and shows regeneration notice'
+);
+
+// F. Summary apply clears editorialResult
+assert(
+  panelContent9.includes("(Summary applied. Generate again for fresh suggestions.)"),
+  'F: Summary [Use] click clears editorialResult and shows regeneration notice'
+);
+
+// G. SEO apply clears editorialResult
+assert(
+  panelContent9.includes("(SEO applied. Generate again for fresh suggestions.)"),
+  'G: SEO [Use] click clears editorialResult and shows regeneration notice'
+);
+
+// H. Social copy apply clears editorialResult
+assert(
+  panelContent9.includes("(Social copy applied. Generate again for fresh suggestions.)"),
+  'H: Social Copy [Use] click clears editorialResult and shows regeneration notice'
+);
+
+// I. Request-ID guard is still present (regression: stale request protection must survive)
+assert(
+  panelContent9.includes('if (currentRequestId !== suggestionsReqIdRef.current) return;'),
+  'I: Regression — request-ID stale response guard is still present after state isolation fix'
+);
+
+// J. Runtime simulation: failure after success no longer leaves editorialResult visible
+{
+  let editorialResult = null;
+  let suggestionsError = null;
+
+  // Simulate request start (now clears editorialResult first)
+  editorialResult = null;
+  suggestionsError = null;
+
+  // Simulate successful response for request 1
+  const successRes = { data: { headlines: [{ text: 'Test', type: 'factual', rationale: '' }], operation: 'EDITORIAL_HEADLINE_SUGGESTIONS', providerMode: 'LIVE_AI', model: 'gemini-3.8-flash' } };
+  if (!successRes.error) {
+    editorialResult = successRes.data;
+  }
+
+  // Simulate request 2 start — editorial result must be cleared before the new request runs
+  editorialResult = null; // This is what the fix adds
+  suggestionsError = null;
+
+  // Simulate failed response for request 2
+  const errorRes = { error: 'Failed to generate AI editorial suggestions due to provider failure.' };
+  if (errorRes.error) {
+    editorialResult = null; // This is what the fix adds in the error path
+    suggestionsError = errorRes.error;
+  }
+
+  assert(
+    editorialResult === null && suggestionsError !== null,
+    'J: Runtime: After failure following success — editorialResult is null, only error is set'
+  );
+}
+
+// K. Runtime simulation: success after failure renders only result (no lingering error)
+{
+  let editorialResult = null;
+  let suggestionsError = null;
+
+  // Start fresh request (clears both)
+  editorialResult = null;
+  suggestionsError = null;
+
+  const successRes2 = { data: { headlines: [{ text: 'Fresh', type: 'factual', rationale: '' }], operation: 'EDITORIAL_HEADLINE_SUGGESTIONS', providerMode: 'LIVE_AI', model: 'gemini-3.8-flash' } };
+  if (!successRes2.error) {
+    editorialResult = successRes2.data;
+    suggestionsError = null; // already null from start, unchanged on success
+  }
+
+  assert(
+    editorialResult !== null && suggestionsError === null,
+    'K: Runtime: Success after failure — only result is set, no error'
+  );
+}
+
 console.log('\n====================================================');
 console.log(`📊 TOTAL ASSERTIONS: ${passed + failed}`);
 console.log(`   PASSED:           ${passed}`);

@@ -343,6 +343,8 @@ export function AIAssistPanel({
   // Run Phase 11.5 Step 2 Editorial Suggestion (Headlines, Summary, SEO, Social Copy)
   const runEditorialSuggestion = async (operation: EditorialAiOperation) => {
     const currentRequestId = ++suggestionsReqIdRef.current;
+    // Clear any prior result immediately so a previous success never co-exists with a new error
+    setEditorialResult(null);
     setIsSuggestionsLoading(true);
     setSuggestionsError(null);
     setSuggestionsNotice(null);
@@ -365,6 +367,8 @@ export function AIAssistPanel({
       if (currentRequestId !== suggestionsReqIdRef.current) return;
 
       if (res.error) {
+        // Ensure no stale result cards remain visible alongside an error banner
+        setEditorialResult(null);
         setSuggestionsError(res.error);
       } else if (res.data) {
         setEditorialResult(res.data);
@@ -372,6 +376,8 @@ export function AIAssistPanel({
       }
     } catch (err: any) {
       if (currentRequestId === suggestionsReqIdRef.current) {
+        // Ensure no stale result cards remain visible alongside an error banner
+        setEditorialResult(null);
         setSuggestionsError(err?.message || 'Failed to generate editorial suggestions.');
       }
     } finally {
@@ -808,7 +814,7 @@ export function AIAssistPanel({
               )}
 
               {/* Suggestions Result Container */}
-              {editorialResult && !isSuggestionsLoading && (
+              {editorialResult && !isSuggestionsLoading && !suggestionsError && (
                 <div className="bg-white rounded-xl border border-indigo-200 p-4 shadow-xs space-y-4">
                   <div className="flex items-center justify-between border-b pb-2 flex-wrap gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -861,6 +867,11 @@ export function AIAssistPanel({
                                 if (!confirmSafeApply(title, 'ಶೀರ್ಷಿಕೆ (Title)')) return;
                                 onApplyTitle(item.text);
                                 recordProvenance('EDITORIAL_HEADLINE_SUGGESTIONS');
+                                // Clear suggestions after applying a headline — the remaining alternatives
+                                // were generated from the old title and must not be silently retained.
+                                // The user can click "Suggest Headlines" again to generate fresh options.
+                                setEditorialResult(null);
+                                setSuggestionsNotice('ಶೀರ್ಷಿಕೆ ಅನ್ವಯಿಸಲಾಗಿದೆ. ಹೊಸ ಸಲಹೆಗಳಿಗಾಗಿ ಮತ್ತೆ ಸೃಷ್ಟಿಸಿ. (Headline applied. Generate again for fresh suggestions.)');
                               }}
                               className={`shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg shadow-xs transition ${
                                 isSuggestionsStale
@@ -908,6 +919,9 @@ export function AIAssistPanel({
                               if (!confirmSafeApply(existingSubtitle, 'ಸಾರಾಂಶ / ಮುಖ್ಯಾಂಶ (Subtitle / Summary)')) return;
                               onApplySummary(editorialResult.summary!.text, editorialResult.summary!.text);
                               recordProvenance('ARTICLE_SUMMARY');
+                              // Clear result after applying — the session was tied to the article at generation time.
+                              setEditorialResult(null);
+                              setSuggestionsNotice('ಸಾರಾಂಶ ಅನ್ವಯಿಸಲಾಗಿದೆ. ಹೊಸ ಸಲಹೆಗಳಿಗಾಗಿ ಮತ್ತೆ ಸೃಷ್ಟಿಸಿ. (Summary applied. Generate again for fresh suggestions.)');
                             }}
                             className={`text-xs font-medium px-3 py-1.5 rounded-lg shadow-xs transition ${
                               isSuggestionsStale
@@ -967,6 +981,9 @@ export function AIAssistPanel({
                                 ''
                               );
                               recordProvenance('SEO_METADATA');
+                              // Clear result after applying — the session was tied to the article at generation time.
+                              setEditorialResult(null);
+                              setSuggestionsNotice('SEO ಮೆಟಾಡೇಟಾ ಅನ್ವಯಿಸಲಾಗಿದೆ. ಹೊಸ ಸಲಹೆಗಳಿಗಾಗಿ ಮತ್ತೆ ಸೃಷ್ಟಿಸಿ. (SEO applied. Generate again for fresh suggestions.)');
                             }}
                             className={`text-xs font-medium px-3 py-1.5 rounded-lg shadow-xs transition ${
                               isSuggestionsStale
@@ -1022,6 +1039,9 @@ export function AIAssistPanel({
                                 alert('ಸಾಮಾಜಿಕ ಜಾಲತಾಣ ಮುಖ್ಯಾಂಶವನ್ನು ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ನಕಲಿಸಲಾಗಿದೆ (Copied to clipboard).');
                               }
                               recordProvenance('SOCIAL_COPY');
+                              // Clear result after applying — the session was tied to the article at generation time.
+                              setEditorialResult(null);
+                              setSuggestionsNotice('ಸಾಮಾಜಿಕ ಜಾಲತಾಣ ಮುಖ್ಯಾಂಶ ಅನ್ವಯಿಸಲಾಗಿದೆ. ಹೊಸ ಸಲಹೆಗಳಿಗಾಗಿ ಮತ್ತೆ ಸೃಷ್ಟಿಸಿ. (Social copy applied. Generate again for fresh suggestions.)');
                             }}
                             className={`text-xs font-medium px-3 py-1.5 rounded-lg shadow-xs transition ${
                               isSuggestionsStale
