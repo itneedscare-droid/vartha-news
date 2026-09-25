@@ -1029,7 +1029,8 @@ export class GroqAIProvider implements AIProvider {
   private apiKey: string | null = null;
 
   constructor(model?: string) {
-    this.apiKey = process.env.GROQ_API_KEY?.trim() || null;
+    const rawKey = process.env.GROQ_API_KEY?.trim() || '';
+    this.apiKey = rawKey.replace(/^["']|["']$/g, '').trim() || null;
     this.model = model || process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
   }
 
@@ -1080,7 +1081,16 @@ export class GroqAIProvider implements AIProvider {
 
       if (!res.ok) {
         const errorBody = await res.text().catch(() => '');
-        throw new Error(`Groq API returned HTTP ${res.status}: ${errorBody.slice(0, 200)}`);
+        let detail = `HTTP ${res.status}`;
+        try {
+          const parsedErr = JSON.parse(errorBody);
+          if (parsedErr?.error?.message) {
+            detail = `HTTP ${res.status} (${parsedErr.error.message})`;
+          }
+        } catch {
+          if (errorBody) detail = `HTTP ${res.status}: ${errorBody.slice(0, 100)}`;
+        }
+        throw new Error(`Groq API returned ${detail}`);
       }
 
       const data = await res.json();
@@ -1120,7 +1130,12 @@ Return JSON with structure:
     try {
       const cleanedJson = extractCleanJson(raw);
       const parsed = JSON.parse(cleanedJson);
-      return { options: parsed.options, confidence: 'HIGH' };
+      const options = Array.isArray(parsed.options)
+        ? parsed.options
+        : Array.isArray(parsed)
+        ? parsed
+        : parsed.headlines || [];
+      return { options, confidence: 'HIGH' };
     } catch {
       throw new Error('Failed to parse Groq headline response as JSON.');
     }

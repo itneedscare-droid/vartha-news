@@ -280,11 +280,20 @@ export async function requestEditorialSuggestionsAction(
     if (rawMsg.includes('quota') || rawMsg.includes('429') || rawMsg.includes('ResourceExhausted')) {
       return { error: 'AI provider rate limit exceeded. Please try again later.' };
     }
+    if (rawMsg.includes('401') || rawMsg.includes('invalid_api_key') || rawMsg.includes('Invalid API Key')) {
+      return { error: 'Groq API Key is invalid or not authorized (HTTP 401). Please verify your GROQ_API_KEY in Vercel.' };
+    }
+    if (rawMsg.includes('Groq API returned')) {
+      return { error: rawMsg };
+    }
+    if (rawMsg.includes('Failed to parse Groq')) {
+      return { error: rawMsg };
+    }
     if (rawMsg.includes('Forbidden') || rawMsg.includes('Unauthorized') || rawMsg.includes('not have permission')) {
       return { error: rawMsg };
     }
-    // Return sanitized generic error to avoid leaking raw endpoints, API keys, or stack traces
-    return { error: 'Failed to generate AI editorial suggestions due to provider failure.' };
+    // Return informative sanitized error
+    return { error: `Failed to generate AI editorial suggestions: ${rawMsg || 'provider failure'}` };
   }
 }
 
