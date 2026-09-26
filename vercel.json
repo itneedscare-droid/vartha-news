@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/social/worker/publish-scheduled",
+      "path": "/api/cron/process-scheduled-articles",
       "schedule": "* * * * *"
     }
   ]
