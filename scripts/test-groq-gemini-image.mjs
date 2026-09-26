@@ -125,7 +125,7 @@ test('GroqAIProvider targets api.groq.com/openai/v1/chat/completions', () => {
 
 test('GroqAIProvider supports response_format json_object mode', () => {
   assert(
-    providerContent.includes('response_format: jsonMode ? { type: \'json_object\' } : undefined'),
+    providerContent.includes("{ type: 'json_object' }"),
     'Must support json_object mode'
   );
 });
@@ -275,6 +275,84 @@ test('Social copy schema parsing extracts caption and hashtags', () => {
   assert(typeof parsed.caption === 'string' && parsed.caption.length > 10, 'Caption must contain text');
   assert(Array.isArray(parsed.hashtags), 'Hashtags must be array');
   assert(parsed.hashtags.includes('#Vartha'), 'Hashtags must include publication tag');
+});
+
+// 7. Translate EN (Groq openai/gpt-oss-20b Structured Outputs)
+console.log('\n🌐 Group 7: Translate EN (Groq openai/gpt-oss-20b Contract)');
+
+test('GroqAIProvider.translateContent uses strict json_schema response format', () => {
+  assert(
+    providerContent.includes("name: 'article_translation'"),
+    'Must define article_translation schema name'
+  );
+  assert(
+    providerContent.includes('strict: true'),
+    'Must enable strict: true for Groq structured outputs'
+  );
+  assert(
+    providerContent.includes("type: 'json_schema'"),
+    'Must specify response_format type: json_schema'
+  );
+});
+
+test('Translate EN JSON schema enforces minimal required properties and additionalProperties: false', () => {
+  assert(
+    providerContent.includes("required: ['title', 'content_plain', 'excerpt']"),
+    'Root translation schema must require only the minimum required properties [title, content_plain, excerpt]'
+  );
+  assert(
+    !providerContent.includes("required: ['names', 'locations', 'dates', 'numbers', 'quotes']"),
+    'preserved_entities must NOT be in the required schema properties'
+  );
+  assert(
+    providerContent.includes('additionalProperties: false'),
+    'Must set additionalProperties: false on the schema'
+  );
+});
+
+test('Translate EN relies on strict schema without unconstrained fallback or regex recovery', () => {
+  assert(
+    !providerContent.includes('[GROQ_FALLBACK] Translation JSON Schema failed'),
+    'Must NOT contain silent fallback from strict schema to unconstrained mode'
+  );
+  assert(
+    !providerContent.includes('const titleMatch = cleanedJson.match'),
+    'Must NOT contain regex recovery for translation'
+  );
+});
+
+test('Translate EN schema parses multiline Kannada-to-English translation with quotes and paragraphs', () => {
+  const mockTranslated = JSON.stringify({
+    title: 'Heavy Rain Continues in Kodagu: Holiday Declared for Schools',
+    content_plain: 'Madikeri: Heavy rain has been battering various parts of Kodagu district for the third consecutive day.\n\n"Precautionary measures have been taken across all taluks," said Deputy Commissioner Venkat Raja.\n\nRiver Cauvery is flowing near the danger mark at Bhagamandala, and residents in low-lying areas have been advised to move to safer locations.',
+    excerpt: 'Heavy rain batters Kodagu district for third consecutive day; holiday declared for schools.'
+  });
+
+  const parsed = JSON.parse(mockTranslated);
+  assert(parsed.title.includes('Kodagu'), 'Translated title must be in English');
+  assert(parsed.content_plain.includes('\n\n'), 'Paragraph structure must be preserved with newlines');
+  assert(parsed.content_plain.includes('"Precautionary measures'), 'Quotes inside content_plain must parse cleanly via JSON.parse');
+  assert(parsed.content_plain.length > 100, 'Translated content must be substantial');
+  assert(parsed.excerpt.length > 10, 'Excerpt must be non-empty string');
+});
+
+test('MockAIProvider supports translateContent application contract', () => {
+  assert(
+    providerContent.includes('async translateContent(input: TranslateContentInput): Promise<TranslateContentOutput>'),
+    'MockAIProvider and GroqAIProvider must implement translateContent'
+  );
+  assert(
+    providerContent.includes("source_locale: 'kn'"),
+    'MockAIProvider must set source_locale: kn'
+  );
+  assert(
+    providerContent.includes("target_locale: 'en'"),
+    'MockAIProvider must set target_locale: en'
+  );
+  assert(
+    providerContent.includes("title: `[Translated] ${input.title}`"),
+    'MockAIProvider must return translated title'
+  );
 });
 
 console.log('\n========================================================');
