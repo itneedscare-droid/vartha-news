@@ -292,100 +292,6 @@ export class GeminiAIImageProvider implements AIImageProvider {
 }
 
 /**
- * Pollinations Live AI Image Provider.
- * Generates photorealistic and editorial news visuals using FLUX.1.
- * 100% free, requires zero API keys, and has no quota limits.
- */
-export class PollinationsAIImageProvider implements AIImageProvider {
-  readonly name = 'pollinations';
-  readonly model = 'flux';
-
-  isAvailable(): boolean {
-    return true;
-  }
-
-  async generateImages(input: GenerateCreativeImageInput): Promise<GenerateCreativeImageOutput> {
-    const variantCount = Math.max(1, Math.min(4, input.variantCount || 1));
-    const dimensions = ASPECT_RATIO_DIMENSIONS[input.aspectRatio] || {
-      width: 1200,
-      height: 675,
-      label: input.aspectRatio,
-    };
-
-    const augmentedPrompt = [
-      `Professional news editorial visual for Kannada news publication.`,
-      `Context: ${input.prompt}.`,
-      input.style ? `Visual Style: ${input.style}.` : `Visual Style: High quality editorial photojournalism documentary style.`,
-      `Aspect Ratio: ${input.aspectRatio} (${dimensions.width}x${dimensions.height}).`,
-      `Strict Newsroom Constraint: DO NOT include rendered text, garbled letters, fake signatures, logos, or burnt-in words in the generated image. Pure visual composition only.`,
-    ].join(' ');
-
-    const variants: GeneratedImageVariant[] = [];
-
-    for (let i = 0; i < variantCount; i++) {
-      const variantIndex = i + 1;
-      const seed = input.seed ? input.seed + i : Math.floor(Math.random() * 1000000) + 1;
-      const promptText =
-        variantCount > 1
-          ? `${augmentedPrompt} (Variant variation ${variantIndex} of ${variantCount})`
-          : augmentedPrompt;
-
-      const encodedPrompt = encodeURIComponent(promptText);
-      const url = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${dimensions.width}&height=${dimensions.height}&model=flux&nologo=true&seed=${seed}`;
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 35000); // 35s timeout for FLUX
-
-      try {
-        const res = await fetch(url, {
-          method: 'GET',
-          signal: controller.signal,
-        });
-
-        if (!res.ok) {
-          const errorBody = await res.text().catch(() => '');
-          throw new Error(
-            `Pollinations Image API returned HTTP ${res.status} for model ${this.model}: ${errorBody.slice(0, 200)}`
-          );
-        }
-
-        const arrayBuffer = await res.arrayBuffer();
-        const imageBuffer = Buffer.from(arrayBuffer);
-        const contentType = res.headers.get('content-type') || 'image/jpeg';
-        const mimeType = contentType.includes('png') ? 'image/png' : 'image/jpeg';
-
-        variants.push({
-          variantIndex,
-          imageBuffer,
-          mimeType,
-          width: dimensions.width,
-          height: dimensions.height,
-          promptUsed: promptText,
-          negativePromptUsed: input.negativePrompt,
-          modelUsed: this.model,
-          seed,
-        });
-      } finally {
-        clearTimeout(timeout);
-      }
-    }
-
-    return {
-      variants,
-      modelUsed: this.model,
-      provider: this.name,
-      confidence: 'HIGH',
-      metadata: {
-        model: this.model,
-        variantCount: variants.length,
-        aspectRatio: input.aspectRatio,
-        generatedAt: new Date().toISOString(),
-      },
-    };
-  }
-}
-
-/**
  * Unavailable AI Image Provider.
  * Active in production or staging when live credentials are not present.
  * Prevents silent fallback to mock data in production environments.
@@ -413,7 +319,7 @@ let cachedImageProvider: AIImageProvider | null = null;
 
 /**
  * Factory to resolve the active AI Image Provider.
- * Respects configuration: AI_IMAGE_PROVIDER (pollinations | gemini | mock).
+ * Respects configuration: AI_IMAGE_PROVIDER (gemini | mock).
  * Protects production/staging environments against fabricated mock assets.
  */
 export function getAIImageProvider(): AIImageProvider {
@@ -421,14 +327,12 @@ export function getAIImageProvider(): AIImageProvider {
 
   const isProdOrStaging = isProductionOrStagingEnvironment();
   const providerType = (
-    process.env.AI_IMAGE_PROVIDER || (isProdOrStaging ? 'pollinations' : 'mock')
+    process.env.AI_IMAGE_PROVIDER || (isProdOrStaging ? 'gemini' : 'mock')
   )
     .toLowerCase()
     .trim();
 
-  if (providerType === 'pollinations') {
-    cachedImageProvider = new PollinationsAIImageProvider();
-  } else if (providerType === 'gemini') {
+  if (providerType === 'gemini') {
     const gemini = new GeminiAIImageProvider();
     if (!gemini.isAvailable()) {
       if (isProdOrStaging) {
@@ -444,14 +348,16 @@ export function getAIImageProvider(): AIImageProvider {
   } else if (providerType === 'mock') {
     if (isProdOrStaging) {
       cachedImageProvider = new UnavailableAIImageProvider(
-        'MockAIImageProvider is strictly forbidden in staging and production environments to prevent fabricated outputs. Configure AI_IMAGE_PROVIDER=pollinations or gemini.'
+        'MockAIImageProvider is strictly forbidden in staging and production environments to prevent fabricated outputs. Configure a live image provider.'
       );
     } else {
       cachedImageProvider = new MockAIImageProvider();
     }
   } else {
     if (isProdOrStaging) {
-      cachedImageProvider = new PollinationsAIImageProvider();
+      cachedImageProvider = new UnavailableAIImageProvider(
+        `AI image provider '${providerType}' is not recognized or configured for production/staging.`
+      );
     } else {
       cachedImageProvider = new MockAIImageProvider();
     }
