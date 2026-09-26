@@ -316,8 +316,99 @@ test('7.3: Error banner rendered with accessible dismiss control', () => {
 
 test('7.4: Toolbar button has accessible title and aria-label', () => {
   assert(
-    editorContent.includes('aria-label={locale === \'kn\' ? \'ಚಿತ್ರ ಸೇರಿಸಿ\' : \'Insert Image\'}'),
-    'Toolbar button must have aria-label'
+    editorContent.includes('title="Insert Image"'),
+    'Toolbar button must have title="Insert Image"'
+  );
+  assert(
+    editorContent.includes('aria-label="Insert Image"'),
+    'Toolbar button must have aria-label="Insert Image"'
+  );
+});
+
+// ----------------------------------------------------
+// Test Group 8: Server Actions Limit & Error Hardening
+// ----------------------------------------------------
+console.log('\n🔒 Test Group 8: Server Actions Limit & Error Hardening');
+
+const nextConfigFile = path.join(ROOT_DIR, 'apps/web/next.config.ts');
+const nextConfigContent = fs.readFileSync(nextConfigFile, 'utf8');
+
+test('8.1: bodySizeLimit is configured to 15mb in next.config.ts', () => {
+  assert(
+    nextConfigContent.includes("bodySizeLimit: '15mb'"),
+    'next.config.ts must configure bodySizeLimit to 15mb'
+  );
+  assert(
+    nextConfigContent.includes('serverActions:'),
+    'next.config.ts must configure serverActions'
+  );
+});
+
+test('8.2: Toolbar visible label is uniformly Kannada "ಚಿತ್ರ ಸೇರಿಸಿ"', () => {
+  assert(
+    editorContent.includes('<span>ಚಿತ್ರ ಸೇರಿಸಿ</span>'),
+    'Visible toolbar label must be <span>ಚಿತ್ರ ಸೇರಿಸಿ</span>'
+  );
+  assert(
+    !editorContent.includes("<span>{locale === 'kn' ? 'ಚಿತ್ರ ಸೇರಿಸಿ' : 'Insert Image'}</span>"),
+    'Must NOT make visible label conditional on locale'
+  );
+});
+
+test('8.3: English title/accessibility label remains "Insert Image"', () => {
+  assert(
+    editorContent.includes('title="Insert Image"'),
+    'Must retain English title="Insert Image"'
+  );
+  assert(
+    editorContent.includes('aria-label="Insert Image"'),
+    'Must retain English aria-label="Insert Image"'
+  );
+});
+
+test('8.4: Raw Server Components error is not exposed to users', () => {
+  assert(
+    editorContent.includes("errMsg.includes('Server Components render')"),
+    'Must detect Server Components render error'
+  );
+  assert(
+    editorContent.includes("errMsg.includes('digest')"),
+    'Must detect digest error'
+  );
+});
+
+test('8.5: Friendly upload error is shown for the 413/body-limit condition', () => {
+  assert(
+    editorContent.includes('ಚಿತ್ರ ಅಪ್ಲೋಡ್ ವಿಫಲವಾಗಿದೆ. ಚಿತ್ರದ ಗಾತ್ರ ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ ಅಥವಾ ಸರ್ವರ್ ದೋಷ ಉಂಟಾಗಿದೆ.'),
+    'Must provide friendly Kannada error for 413/body-limit'
+  );
+  assert(
+    editorContent.includes('Image upload failed. The file is too large or a server error occurred.'),
+    'Must provide friendly English error for 413/body-limit'
+  );
+});
+
+test('8.6: Existing 15 MB client-side validation remains unchanged', () => {
+  assert(
+    editorContent.includes('const maxSize = 15 * 1024 * 1024;'),
+    '15 MB validation must remain unchanged'
+  );
+});
+
+test('8.7: Existing uploadMediaItem pipeline remains unchanged', () => {
+  assert(
+    editorContent.includes('const mediaRecord = await uploadMediaItem(formData);'),
+    'uploadMediaItem invocation must remain unchanged'
+  );
+  const mediaFile = path.join(ROOT_DIR, 'apps/web/src/lib/cms/media.ts');
+  const mediaContent = fs.readFileSync(mediaFile, 'utf8');
+  assert(
+    mediaContent.includes('export async function uploadMediaItem(formData: FormData)'),
+    'uploadMediaItem must be exported from media.ts'
+  );
+  assert(
+    mediaContent.includes('if (file.size > 15 * 1024 * 1024)'),
+    'media.ts 15MB limit must remain intact'
   );
 });
 

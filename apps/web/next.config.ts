@@ -101,6 +101,11 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 60,
     remotePatterns,
   },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '15mb',
+    },
+  },
   async headers() {
     return [
       {

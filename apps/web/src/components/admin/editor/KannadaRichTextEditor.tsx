@@ -495,10 +495,27 @@ export function KannadaRichTextEditor({
 
       insertImageAtCursor(publicUrl, file.name.replace(/\.[^/.]+$/, ''));
     } catch (err: any) {
-      setUploadError(
-        err.message ||
-          (locale === 'kn' ? 'ಚಿತ್ರ ಅಪ್‌ಲೋಡ್ ವಿಫಲವಾಗಿದೆ.' : 'Image upload failed.')
-      );
+      const errMsg = String(err?.message || '');
+      const isServerActionLimit =
+        errMsg.includes('Server Components render') ||
+        errMsg.includes('Body exceeded') ||
+        errMsg.includes('digest') ||
+        errMsg.includes('413') ||
+        errMsg.includes('too large') ||
+        err?.statusCode === 413;
+
+      if (isServerActionLimit) {
+        setUploadError(
+          locale === 'kn'
+            ? 'ಚಿತ್ರ ಅಪ್ಲೋಡ್ ವಿಫಲವಾಗಿದೆ. ಚಿತ್ರದ ಗಾತ್ರ ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ ಅಥವಾ ಸರ್ವರ್ ದೋಷ ಉಂಟಾಗಿದೆ.'
+            : 'Image upload failed. The file is too large or a server error occurred.'
+        );
+      } else {
+        setUploadError(
+          errMsg ||
+            (locale === 'kn' ? 'ಚಿತ್ರ ಅಪ್‌ಲೋಡ್ ವಿಫಲವಾಗಿದೆ.' : 'Image upload failed.')
+        );
+      }
     } finally {
       setIsUploading(false);
     }
@@ -624,8 +641,8 @@ export function KannadaRichTextEditor({
           className={`px-2.5 py-1 rounded-md text-gray-700 transition-colors flex items-center gap-1 ${
             isUploading ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'hover:bg-gray-200'
           }`}
-          title={locale === 'kn' ? 'ಚಿತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಸೇರಿಸಿ' : 'Upload & Insert Image'}
-          aria-label={locale === 'kn' ? 'ಚಿತ್ರ ಸೇರಿಸಿ' : 'Insert Image'}
+          title="Insert Image"
+          aria-label="Insert Image"
         >
           {isUploading ? (
             <>
@@ -640,7 +657,7 @@ export function KannadaRichTextEditor({
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span>{locale === 'kn' ? 'ಚಿತ್ರ ಸೇರಿಸಿ' : 'Insert Image'}</span>
+              <span>ಚಿತ್ರ ಸೇರಿಸಿ</span>
             </>
           )}
         </button>
