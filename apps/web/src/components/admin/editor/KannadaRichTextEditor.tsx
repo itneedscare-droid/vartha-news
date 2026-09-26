@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { uploadMediaItem } from '@/lib/cms/media';
 
 interface TiptapNode {
   type: string;
@@ -103,32 +104,85 @@ function domToTiptapDoc(container: HTMLElement): { doc: TiptapDoc; plainText: st
       } else if (tag === 'figure' || tag === 'img') {
         const img = tag === 'img' ? (el as HTMLImageElement) : el.querySelector('img');
         if (img && img.src) {
+          const caption = el.querySelector('figcaption')?.textContent || img.title || '';
           contentNodes.push({
             type: 'image',
             attrs: {
               src: img.src,
               alt: img.alt || '',
-              title: img.title || '',
+              title: caption,
             },
           });
         }
       } else {
         // Paragraph / div fallback
-        const text = el.textContent || '';
-        if (text.trim() || el.querySelector('img')) {
-          const img = el.querySelector('img');
-          if (img && img.src) {
-            contentNodes.push({
-              type: 'image',
-              attrs: { src: img.src, alt: img.alt || '', title: img.title || '' },
-            });
-          }
+        const hasImg = el.querySelector('img');
+        if (!hasImg) {
+          const text = el.textContent || '';
           if (text.trim()) {
             contentNodes.push({
               type: 'paragraph',
               content: [{ type: 'text', text }],
             });
             plainTextAcc += text + '\n\n';
+          }
+        } else {
+          // Element contains an image, possibly with text before and/or after
+          const childList = Array.from(el.childNodes);
+          let currentText = '';
+          for (const c of childList) {
+            if (c.nodeType === Node.TEXT_NODE) {
+              currentText += c.textContent || '';
+            } else if (c.nodeType === Node.ELEMENT_NODE) {
+              const cel = c as HTMLElement;
+              const ctag = cel.tagName.toLowerCase();
+              if (ctag === 'img') {
+                const img = cel as HTMLImageElement;
+                if (currentText.trim()) {
+                  contentNodes.push({
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: currentText.trim() }],
+                  });
+                  plainTextAcc += currentText.trim() + '\n\n';
+                  currentText = '';
+                }
+                if (img.src) {
+                  contentNodes.push({
+                    type: 'image',
+                    attrs: { src: img.src, alt: img.alt || '', title: img.title || '' },
+                  });
+                }
+              } else if (ctag === 'figure') {
+                const img = cel.querySelector('img');
+                if (currentText.trim()) {
+                  contentNodes.push({
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: currentText.trim() }],
+                  });
+                  plainTextAcc += currentText.trim() + '\n\n';
+                  currentText = '';
+                }
+                if (img && img.src) {
+                  contentNodes.push({
+                    type: 'image',
+                    attrs: {
+                      src: img.src,
+                      alt: img.alt || '',
+                      title: cel.querySelector('figcaption')?.textContent || img.title || '',
+                    },
+                  });
+                }
+              } else {
+                currentText += cel.textContent || '';
+              }
+            }
+          }
+          if (currentText.trim()) {
+            contentNodes.push({
+              type: 'paragraph',
+              content: [{ type: 'text', text: currentText.trim() }],
+            });
+            plainTextAcc += currentText.trim() + '\n\n';
           }
         }
       }
@@ -237,7 +291,11 @@ export function KannadaRichTextEditor({
   locale = 'kn',
 }: KannadaRichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const savedRangeRef = useRef<Range | null>(null);
   const [wordCount, setWordCount] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (editorRef.current) {
@@ -257,6 +315,17 @@ export function KannadaRichTextEditor({
     onChange(doc, plainText);
   }
 
+  function saveSelection() {
+    if (typeof window === 'undefined') return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (editorRef.current && editorRef.current.contains(range.commonAncestorContainer)) {
+        savedRangeRef.current = range.cloneRange();
+      }
+    }
+  }
+
   function executeCommand(command: string, value: string | undefined = undefined) {
     document.execCommand(command, false, value);
     handleInput();
@@ -267,16 +336,194 @@ export function KannadaRichTextEditor({
     handleInput();
   }
 
-  function insertImageUrlPrompt() {
-    const url = window.prompt(locale === 'kn' ? 'ಚಿತ್ರದ URL ನಮೂದಿಸಿ:' : 'Enter Image URL:');
-    if (url && url.trim()) {
-      document.execCommand('insertImage', false, url.trim());
-      handleInput();
+  function triggerImagePicker() {
+    saveSelection();
+    setUploadError(null);
+    fileInputRef.current?.click();
+  }
+
+  function insertImageAtCursor(imageUrl: string, altText = '') {
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    editor.focus();
+
+    let range = savedRangeRef.current;
+
+    // If selection was lost or never inside editor, point to end of editor
+    if (!range || !editor.contains(range.commonAncestorContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+    }
+
+    const figure = document.createElement('figure');
+    figure.className = 'my-4';
+    const img = document.createElement('img');
+    img.src = imageUrl;
+    img.alt = altText || '';
+    img.className = 'rounded-lg max-h-[400px] w-auto shadow-sm';
+    figure.appendChild(img);
+
+    const figcaption = document.createElement('figcaption');
+    figcaption.className = 'text-xs text-gray-500 italic mt-1 text-center';
+    figure.appendChild(figcaption);
+
+    // Find the top-level block within editor containing the range
+    let block: Node | null = range.startContainer;
+    while (block && block.parentNode !== editor) {
+      block = block.parentNode;
+    }
+
+    if (block && editor.contains(block)) {
+      const isBlockEmpty =
+        (!block.textContent || block.textContent.trim() === '') &&
+        !(block as HTMLElement).querySelector?.('img');
+
+      if (isBlockEmpty) {
+        // Replace empty block with figure and a trailing editable paragraph
+        editor.replaceChild(figure, block);
+        const nextP = document.createElement('p');
+        nextP.innerHTML = '<br>';
+        editor.insertBefore(nextP, figure.nextSibling);
+
+        const newRange = document.createRange();
+        newRange.setStart(nextP, 0);
+        newRange.collapse(true);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(newRange);
+        savedRangeRef.current = newRange;
+      } else {
+        // Block has content: split at cursor position
+        range.deleteContents();
+
+        const afterRange = document.createRange();
+        afterRange.setStart(range.endContainer, range.endOffset);
+        afterRange.setEndAfter(block.lastChild || block);
+        const afterContent = afterRange.extractContents();
+
+        editor.insertBefore(figure, block.nextSibling);
+
+        const tag = (block as HTMLElement).tagName?.toLowerCase() || 'p';
+        const afterBlock = document.createElement(tag);
+        afterBlock.appendChild(afterContent);
+        if (!afterBlock.textContent?.trim() && !afterBlock.querySelector('img')) {
+          afterBlock.innerHTML = '<br>';
+        }
+        editor.insertBefore(afterBlock, figure.nextSibling);
+
+        const newRange = document.createRange();
+        newRange.setStart(afterBlock, 0);
+        newRange.collapse(true);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(newRange);
+        savedRangeRef.current = newRange;
+      }
+    } else {
+      // Range is directly on the editor container root
+      range.deleteContents();
+      range.insertNode(figure);
+
+      const nextP = document.createElement('p');
+      nextP.innerHTML = '<br>';
+      editor.insertBefore(nextP, figure.nextSibling);
+
+      const newRange = document.createRange();
+      newRange.setStart(nextP, 0);
+      newRange.collapse(true);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(newRange);
+      savedRangeRef.current = newRange;
+    }
+
+    handleInput();
+  }
+
+  async function handleImageFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow selecting same file again if retrying
+    if (!file) return;
+
+    // 1. Validate file format
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
+    const allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'];
+    const fileExt = (file.name.split('.').pop() || '').toLowerCase();
+    const fileMime = (file.type || '').toLowerCase();
+
+    if (!allowedTypes.includes(fileMime) || !allowedExts.includes(fileExt)) {
+      setUploadError(
+        locale === 'kn'
+          ? 'ಅಮಾನ್ಯ ಚಿತ್ರ ಸ್ವರೂಪ. ಕೇವಲ JPEG, PNG, WebP, AVIF, GIF ಬೆಂಬಲಿತವಾಗಿದೆ.'
+          : 'Unsupported image format. Allowed: JPEG, PNG, WebP, AVIF, GIF.'
+      );
+      return;
+    }
+
+    // 2. Validate file size (15MB max)
+    const maxSize = 15 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setUploadError(
+        locale === 'kn'
+          ? 'ಚಿತ್ರದ ಗಾತ್ರ 15MB ಗಿಂತ ಹೆಚ್ಚಿರಬಾರದು.'
+          : 'Image file size exceeds maximum limit of 15MB.'
+      );
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('alt_text_kn', file.name.replace(/\.[^/.]+$/, ''));
+      formData.append('caption_kn', '');
+
+      const mediaRecord = await uploadMediaItem(formData);
+      const publicUrl = mediaRecord?.storage_path_public;
+
+      if (!publicUrl) {
+        throw new Error(
+          locale === 'kn'
+            ? 'ಚಿತ್ರದ URL ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
+            : 'Failed to retrieve uploaded image URL.'
+        );
+      }
+
+      insertImageAtCursor(publicUrl, file.name.replace(/\.[^/.]+$/, ''));
+    } catch (err: any) {
+      setUploadError(
+        err.message ||
+          (locale === 'kn' ? 'ಚಿತ್ರ ಅಪ್‌ಲೋಡ್ ವಿಫಲವಾಗಿದೆ.' : 'Image upload failed.')
+      );
+    } finally {
+      setIsUploading(false);
     }
   }
 
   return (
     <div className="border border-gray-300 rounded-xl overflow-hidden bg-white shadow-xs focus-within:ring-2 focus-within:ring-primary-500/20 focus:border-primary-500 transition-all">
+      {/* Upload error banner */}
+      {uploadError && (
+        <div className="bg-red-50 border-b border-red-200 px-4 py-2 text-xs text-red-700 flex items-center justify-between">
+          <span className="flex items-center gap-1.5">
+            <span>⚠️</span>
+            <span>{uploadError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setUploadError(null)}
+            className="text-red-500 hover:text-red-700 font-bold ml-2 text-sm leading-none"
+            aria-label="Dismiss error"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* Formatting Toolbar */}
       <div className="bg-gray-50 border-b border-gray-200 px-3 py-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-700 select-none">
         {/* Headings */}
@@ -368,15 +615,43 @@ export function KannadaRichTextEditor({
         {/* Media Embed */}
         <button
           type="button"
-          onClick={insertImageUrlPrompt}
-          className="px-2.5 py-1 rounded-md hover:bg-gray-200 text-gray-700 transition-colors flex items-center gap-1"
-          title="Insert Image"
+          disabled={isUploading}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            saveSelection();
+          }}
+          onClick={triggerImagePicker}
+          className={`px-2.5 py-1 rounded-md text-gray-700 transition-colors flex items-center gap-1 ${
+            isUploading ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'hover:bg-gray-200'
+          }`}
+          title={locale === 'kn' ? 'ಚಿತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಸೇರಿಸಿ' : 'Upload & Insert Image'}
+          aria-label={locale === 'kn' ? 'ಚಿತ್ರ ಸೇರಿಸಿ' : 'Insert Image'}
         >
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-          <span>ಚಿತ್ರ ಸೇರಿಸಿ</span>
+          {isUploading ? (
+            <>
+              <svg className="w-3.5 h-3.5 animate-spin text-primary-600" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+              </svg>
+              <span>{locale === 'kn' ? 'ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Uploading...'}</span>
+            </>
+          ) : (
+            <>
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>{locale === 'kn' ? 'ಚಿತ್ರ ಸೇರಿಸಿ' : 'Insert Image'}</span>
+            </>
+          )}
         </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+          onChange={handleImageFileSelect}
+          className="hidden"
+          aria-hidden="true"
+        />
 
         {/* Word count display */}
         <div className="ml-auto text-xs text-gray-400 font-mono">
@@ -389,6 +664,11 @@ export function KannadaRichTextEditor({
         ref={editorRef}
         contentEditable
         onInput={handleInput}
+        onKeyUp={saveSelection}
+        onMouseUp={saveSelection}
+        onTouchEnd={saveSelection}
+        onSelect={saveSelection}
+        onBlur={saveSelection}
         data-placeholder={placeholder}
         className="min-h-[380px] p-6 text-gray-900 text-lg leading-relaxed focus:outline-hidden font-sans font-normal [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-4 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:my-3 [&_p]:mb-4 [&_blockquote]:border-l-4 [&_blockquote]:border-primary-500 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:my-4 [&_blockquote]:bg-gray-50 [&_blockquote]:py-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-4 [&_img]:rounded-lg [&_img]:my-4 [&_img]:max-h-[400px]"
       />
