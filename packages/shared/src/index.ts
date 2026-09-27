@@ -5,6 +5,7 @@ export * from './constants/permissions';
 export * from './constants/workflow';
 export * from './constants/locales';
 export * from './constants/assignments';
+export * from './constants/branding';
 export * from './types/enums';
 export * from './types/database';
 export * from './types/models';

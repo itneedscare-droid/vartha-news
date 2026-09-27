@@ -10,6 +10,7 @@ import {
   getPublicActiveLiveStories,
 } from '@/lib/public-data';
 import { ArticleCard } from '@/components/public/ArticleCard';
+import { HeroFeaturedRotator } from '@/components/public/HeroFeaturedRotator';
 import { AdSlot } from '@/components/public/AdSlot';
 import { WeatherWidget } from '@/components/public/WeatherWidget';
 import { MultimediaDesk } from '@/components/public/MultimediaDesk';
@@ -74,7 +75,7 @@ export default async function HomePage({
     activePoll,
     activeLiveStories,
   ] = await Promise.all([
-    getPublicArticles({ isFeatured: true, limit: 1 }),
+    getPublicArticles({ isFeatured: true, limit: 5 }),
     getPublicArticles({ limit: 12 }),
     getPublicArticles({ categorySlug: 'kodagu', limit: 4 }),
     getPublicArticles({ categorySlug: 'karnataka', limit: 3 }),
@@ -87,10 +88,12 @@ export default async function HomePage({
 
   const activeLiveStory = activeLiveStories[0] || null;
 
-  const heroArticle = featuredArticles[0] || latestArticles[0];
-  const subStoryArticles = heroArticle
-    ? latestArticles.filter((a) => a.id !== heroArticle.id).slice(0, 2)
-    : [];
+  const featuredIds = new Set(featuredArticles.map((a) => a.id));
+  const fallbackHero = featuredArticles[0] || latestArticles[0];
+
+  const subStoryArticles = latestArticles
+    .filter((a) => !featuredIds.has(a.id) && a.id !== fallbackHero?.id)
+    .slice(0, 2);
 
   const subStories = subStoryArticles.map((story, idx) => ({
     ...story,
@@ -98,7 +101,7 @@ export default async function HomePage({
   }));
 
   const trendingStories = latestArticles
-    .filter((a) => a.id !== heroArticle?.id && !subStoryArticles.some((s) => s.id === a.id))
+    .filter((a) => !featuredIds.has(a.id) && a.id !== fallbackHero?.id && !subStoryArticles.some((s) => s.id === a.id))
     .slice(0, 4)
     .map((story, idx) => ({
       ...story,
@@ -114,7 +117,7 @@ export default async function HomePage({
     { slug: 'ponnampet', label: isKn ? 'ಪೊನ್ನಂಪೇಟೆ' : 'Ponnampet' },
   ];
 
-  const hasAnyArticles = Boolean(heroArticle || latestArticles.length > 0);
+  const hasAnyArticles = Boolean(fallbackHero || latestArticles.length > 0 || featuredArticles.length > 0);
 
   return (
     <div className="space-y-10">
@@ -149,9 +152,11 @@ export default async function HomePage({
           <section aria-label={t('top_stories')} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left Column (8 cols): Dominant Lead Story + 2 Sub-Stories */}
             <div className="lg:col-span-8 flex flex-col gap-4">
-              {heroArticle && (
-                <ArticleCard article={heroArticle} variant="hero" locale={locale} priorityImage={true} />
-              )}
+              <HeroFeaturedRotator
+                articles={featuredArticles}
+                fallbackArticle={latestArticles[0] || null}
+                locale={locale}
+              />
 
               {/* Sub-Stories Split Grid (2-columns) */}
               {subStories.length > 0 && (

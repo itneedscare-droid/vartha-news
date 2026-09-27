@@ -93,6 +93,12 @@ const remotePatterns: Array<{
     hostname: 'images.unsplash.com',
     pathname: '/**',
   },
+  // Canonical YouTube video and live stream thumbnails
+  {
+    protocol: 'https',
+    hostname: 'i.ytimg.com',
+    pathname: '/vi/**',
+  },
 ];
 
 if (customSupabasePattern) {

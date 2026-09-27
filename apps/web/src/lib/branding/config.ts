@@ -11,6 +11,7 @@ const DEFAULTS: Record<string, string> = {
   primary_color: '#1a365d',
   secondary_color: '#e53e3e',
   logo_url: '',
+  logo_mobile_url: '',
   copyright_text_kn: '© 2026 ವಾರ್ತಾ',
   copyright_text_en: '© 2026 Vartha',
 };

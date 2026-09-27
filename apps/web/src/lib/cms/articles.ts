@@ -22,6 +22,8 @@ export interface AdminArticleFilter {
   categoryId?: string;
   authorId?: string;
   priority?: string;
+  isBreaking?: boolean;
+  sortBy?: 'updated_at' | 'breaking';
   page?: number;
   limit?: number;
 }
@@ -130,13 +132,23 @@ export async function listAdminArticles(filters: AdminArticleFilter = {}) {
     query = query.eq('priority', filters.priority);
   }
 
+  // Breaking news filter
+  if (filters.isBreaking !== undefined) {
+    query = query.eq('is_breaking', filters.isBreaking);
+  }
+
   // Text search on title
   if (filters.search && filters.search.trim()) {
     query = query.ilike('title', `%${filters.search.trim()}%`);
   }
 
-  // Order by updated_at descending
-  query = query.order('updated_at', { ascending: false }).range(offset, offset + limit - 1);
+  // Order
+  if (filters.sortBy === 'breaking') {
+    query = query.order('is_breaking', { ascending: false }).order('updated_at', { ascending: false });
+  } else {
+    query = query.order('updated_at', { ascending: false });
+  }
+  query = query.range(offset, offset + limit - 1);
 
   const { data, error, count } = await query;
 
@@ -834,4 +846,79 @@ export async function permanentDeleteArticleAction(articleId: string) {
   }
 
   return { success: true };
+}
+
+/**
+ * Toggles an article's breaking news status directly without opening the editor.
+ * Strict RBAC: Editors and Chief Editors only. Reporters cannot toggle breaking status.
+ * Must NOT unpublish, retract, or delete the article.
+ * Generates audit log with BREAKING_STATUS_REMOVED or BREAKING_STATUS_ADDED.
+ */
+export async function toggleArticleBreakingAction(
+  articleId: string,
+  isBreaking: boolean
+): Promise<{ success: boolean; is_breaking: boolean; error?: string }> {
+  const staff = await requireStaffUser();
+
+  const canManageBreaking =
+    staff.role === ROLES.CHIEF_EDITOR ||
+    staff.role === ROLES.EDITOR ||
+    staff.hasPermission(PERMISSIONS.ARTICLE_EDIT);
+
+  if (!canManageBreaking) {
+    throw new Error('Unauthorized: Only Editors and Chief Editors can manage breaking news status');
+  }
+
+  const admin = createAdminClient();
+
+  // Fetch article state
+  const { data: article, error: fetchErr } = await (admin.from('articles') as any)
+    .select('id, title, is_breaking, status, slug')
+    .eq('id', articleId)
+    .maybeSingle();
+
+  if (fetchErr || !article) {
+    throw new Error(`Article not found: ${fetchErr?.message || articleId}`);
+  }
+
+  // Update ONLY is_breaking and updated_at. Status and publication state remain untouched.
+  const { error: updateErr } = await (admin.from('articles') as any)
+    .update({
+      is_breaking: isBreaking,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', articleId);
+
+  if (updateErr) {
+    throw new Error(`Failed to update breaking status: ${updateErr.message}`);
+  }
+
+  // Record audit log
+  try {
+    await (admin.from('audit_log') as any).insert({
+      event_type: isBreaking ? 'BREAKING_STATUS_ADDED' : 'BREAKING_STATUS_REMOVED',
+      entity_type: 'article',
+      entity_id: articleId,
+      actor_id: staff.user.id,
+      old_data: { is_breaking: article.is_breaking, status: article.status },
+      new_data: { is_breaking: isBreaking, status: article.status },
+      metadata: { title: article.title, direct_action: true },
+    });
+  } catch {
+    // Non-blocking
+  }
+
+  // Revalidate caches
+  try {
+    safeRevalidateTag('public-breaking-news');
+    safeRevalidateTag('breaking-news');
+    safeRevalidateTag('articles');
+    if (article.slug) {
+      safeRevalidateTag(`article:${article.slug}`);
+    }
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true, is_breaking: isBreaking };
 }

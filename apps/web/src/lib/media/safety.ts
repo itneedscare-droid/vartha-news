@@ -139,6 +139,11 @@ export function isOptimizableImageUrl(url: string): boolean {
       return true;
     }
 
+    // Canonical YouTube video and live thumbnails
+    if (hostname === 'i.ytimg.com' || hostname === 'img.youtube.com') {
+      return pathname.startsWith('/vi/');
+    }
+
     return false;
   } catch {
     return false;

@@ -65,17 +65,47 @@ export function YouTubeLiveBanner({
             />
           </div>
         ) : (
-          <a
-            href={config.youtube_url || `https://www.youtube.com/watch?v=${config.youtube_video_id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors shadow"
-          >
-            <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-            </svg>
-            <span>{locale === 'kn' ? 'ಲೈವ್ ವೀಕ್ಷಿಸಿ' : 'Watch Live on YouTube'}</span>
-          </a>
+          <div className="space-y-4">
+            <div className="relative w-full aspect-video rounded-lg overflow-hidden bg-black shadow-inner group">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://i.ytimg.com/vi/${config.youtube_video_id}/maxresdefault.jpg`}
+                alt={title}
+                data-testid="live-banner-thumbnail"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  if (!target.src.includes('hqdefault.jpg')) {
+                    target.src = `https://i.ytimg.com/vi/${config.youtube_video_id}/hqdefault.jpg`;
+                  }
+                }}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+              <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                <a
+                  href={config.youtube_url || `https://www.youtube.com/watch?v=${config.youtube_video_id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-16 h-16 rounded-full bg-red-600/90 hover:bg-red-600 text-white flex items-center justify-center shadow-lg transition-transform hover:scale-110"
+                  aria-label={locale === 'kn' ? 'ಲೈವ್ ವೀಕ್ಷಿಸಿ' : 'Watch Live'}
+                >
+                  <svg className="w-8 h-8 fill-current ml-1" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                </a>
+              </div>
+            </div>
+            <a
+              href={config.youtube_url || `https://www.youtube.com/watch?v=${config.youtube_video_id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors shadow"
+            >
+              <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+              </svg>
+              <span>{locale === 'kn' ? 'ಲೈವ್ ವೀಕ್ಷಿಸಿ' : 'Watch Live on YouTube'}</span>
+            </a>
+          </div>
         )}
       </div>
     </div>

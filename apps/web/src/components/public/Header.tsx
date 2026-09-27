@@ -178,15 +178,28 @@ export function Header({
           {/* Masthead Branding */}
           <div className="text-center lg:text-left flex-1 lg:flex-none shrink-0">
             <Link href={locale === 'en' ? '/en' : '/'} className="inline-block group" data-testid="header-brand-link">
-              {branding.logo_url && isSafePublicImageUrl(branding.logo_url) ? (
+              {(branding.logo_url && isSafePublicImageUrl(branding.logo_url)) || (branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url)) ? (
                 <div className="flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={branding.logo_url}
-                    alt={siteName}
-                    data-testid="header-logo"
-                    className="h-10 sm:h-12 w-auto object-contain"
-                  />
+                  {/* Desktop Logo (hidden on mobile if separate mobile logo is configured) */}
+                  {branding.logo_url && isSafePublicImageUrl(branding.logo_url) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={branding.logo_url}
+                      alt={siteName}
+                      data-testid="header-logo"
+                      className={`${branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url) ? 'hidden sm:block' : 'block'} h-10 sm:h-12 w-auto object-contain`}
+                    />
+                  )}
+                  {/* Mobile Logo (visible on mobile viewports) */}
+                  {branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={branding.logo_mobile_url}
+                      alt={siteName}
+                      data-testid="header-mobile-logo"
+                      className="block sm:hidden h-8 sm:h-10 w-auto object-contain"
+                    />
+                  )}
                   <div className="hidden sm:block">
                     <span className="font-serif-kn text-xl sm:text-2xl font-black text-[#a1000c] tracking-tight leading-none group-hover:text-[#c81e1e] transition-colors block">
                       {siteName}

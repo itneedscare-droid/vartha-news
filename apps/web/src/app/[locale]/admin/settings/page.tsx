@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { getAdminSiteSettings, updateSiteSettingAction } from '@/lib/cms/settings';
+import { LOGO_DIMENSIONS } from '@vartha/shared';
+import { LogoUploadSection } from '@/components/admin/settings/LogoUploadSection';
 
 export default function SettingsAdminPage() {
   const [settings, setSettings] = useState<Record<string, any>>({});
@@ -10,6 +12,7 @@ export default function SettingsAdminPage() {
 
   // Form fields
   const [logoUrl, setLogoUrl] = useState('');
+  const [logoMobileUrl, setLogoMobileUrl] = useState('');
   const [siteNameKn, setSiteNameKn] = useState('');
   const [siteNameEn, setSiteNameEn] = useState('');
   const [taglineKn, setTaglineKn] = useState('');
@@ -28,6 +31,7 @@ export default function SettingsAdminPage() {
       const data = await getAdminSiteSettings();
       setSettings(data);
       setLogoUrl(String(data.logo_url || ''));
+      setLogoMobileUrl(String(data.logo_mobile_url || ''));
       setSiteNameKn(String(data.site_name_kn || 'ವಾರ್ತಾ'));
       setSiteNameEn(String(data.site_name_en || 'Vartha'));
       setTaglineKn(String(data.site_tagline_kn || 'ಕೊಡಗಿನ ಧ್ವನಿ'));
@@ -58,6 +62,7 @@ export default function SettingsAdminPage() {
     try {
       await Promise.all([
         updateSiteSettingAction('logo_url', logoUrl.trim()),
+        updateSiteSettingAction('logo_mobile_url', logoMobileUrl.trim()),
         updateSiteSettingAction('site_name_kn', siteNameKn.trim()),
         updateSiteSettingAction('site_name_en', siteNameEn.trim()),
         updateSiteSettingAction('site_tagline_kn', taglineKn.trim()),
@@ -103,38 +108,25 @@ export default function SettingsAdminPage() {
             </div>
           )}
 
-          {/* Logo URL and Preview */}
-          <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">
-            <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-              ವೆಬ್‌ಸೈಟ್ ಲೋಗೋ URL (Website Logo URL)
-            </label>
-            <div className="flex flex-col sm:flex-row items-center gap-4 mt-2">
-              <input
-                type="url"
-                value={logoUrl}
-                onChange={(e) => setLogoUrl(e.target.value)}
-                placeholder="https://... (PNG/SVG/WebP logo image URL)"
-                className="w-full p-2.5 text-sm border border-gray-300 rounded-xl font-mono text-xs"
-              />
-              <div className="h-12 w-32 shrink-0 bg-white border border-gray-300 rounded-lg flex items-center justify-center p-1 overflow-hidden">
-                {logoUrl.trim() ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={logoUrl.trim()}
-                    alt="Logo Preview"
-                    className="max-h-full max-w-full object-contain"
-                    onError={(e) => {
-                      (e.target as HTMLElement).style.display = 'none';
-                    }}
-                  />
-                ) : (
-                  <span className="text-[10px] text-gray-400 font-bold uppercase">No Logo</span>
-                )}
-              </div>
-            </div>
-            <p className="text-[11px] text-gray-400 mt-1">
-              ಲೋಗೋ URL ಹೊಂದಿಸಿದ್ದರೆ ಹೆಡರ್‌ನಲ್ಲಿ ಚಿತ್ರ ಪ್ರದರ್ಶಿತವಾಗುತ್ತದೆ. ಇಲ್ಲದಿದ್ದರೆ ಪಠ್ಯ ಶೀರ್ಷಿಕೆ ಗೋಚರಿಸುತ್ತದೆ.
-            </p>
+          {/* Masthead Branding Logos: Desktop and Mobile with Central Dimension Specs */}
+          <div className="space-y-4">
+            <LogoUploadSection
+              label="ಡೆಸ್ಕ್‌ಟಾಪ್ ಲೋಗೋ (Desktop Logo)"
+              dimensionSpec={LOGO_DIMENSIONS.DESKTOP}
+              value={logoUrl}
+              onChange={setLogoUrl}
+              locale="kn"
+              testIdPrefix="desktop-logo"
+            />
+
+            <LogoUploadSection
+              label="ಮೊಬೈಲ್ ಲೋಗೋ (Mobile Logo)"
+              dimensionSpec={LOGO_DIMENSIONS.MOBILE}
+              value={logoMobileUrl}
+              onChange={setLogoMobileUrl}
+              locale="kn"
+              testIdPrefix="mobile-logo"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -10,6 +10,7 @@ import {
 } from '@vartha/shared';
 import { DeleteDraftListButton } from '@/components/admin/articles/DeleteDraftListButton';
 import { BulkDeleteDraftsButton } from '@/components/admin/articles/BulkDeleteDraftsButton';
+import { ToggleBreakingButton } from '@/components/admin/articles/ToggleBreakingButton';
 
 interface ArticlesPageProps {
   params: Promise<{ locale: string }>;
@@ -17,6 +18,8 @@ interface ArticlesPageProps {
     status?: string;
     category?: string;
     q?: string;
+    breaking?: string;
+    sort?: string;
     page?: string;
   }>;
 }
@@ -29,12 +32,18 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
   const statusFilter = (sParams.status as ArticleStatus | 'all') || 'all';
   const categoryFilter = sParams.category || '';
   const search = sParams.q || '';
+  const breakingParam = sParams.breaking;
+  const breakingFilter = breakingParam === 'true' ? true : breakingParam === 'false' ? false : undefined;
+  const sortParam = sParams.sort;
+  const sortBy = sortParam === 'breaking' ? 'breaking' : 'updated_at';
   const page = parseInt(sParams.page || '1', 10);
 
   const [articlesRes, categories] = await Promise.all([
     listAdminArticles({
       status: statusFilter,
       categoryId: categoryFilter || undefined,
+      isBreaking: breakingFilter,
+      sortBy,
       search,
       page,
       limit: 15,
@@ -94,7 +103,7 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
       {/* Status Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
         {statusTabs.map((tab) => {
-          const isActive = statusFilter === tab.id;
+          const isActive = statusFilter === tab.id && breakingFilter === undefined;
           const href = `${prefix}/articles?status=${tab.id}${categoryFilter ? `&category=${categoryFilter}` : ''}${search ? `&q=${search}` : ''}`;
           return (
             <Link
@@ -110,12 +119,28 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
             </Link>
           );
         })}
+
+        {/* Quick Breaking News Filter Tab */}
+        <Link
+          href={`${prefix}/articles?breaking=${breakingFilter === true ? '' : 'true'}${statusFilter !== 'all' ? `&status=${statusFilter}` : ''}${categoryFilter ? `&category=${categoryFilter}` : ''}`}
+          data-testid="filter-breaking-tab"
+          className={`px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition-colors flex items-center gap-1 shrink-0 ${
+            breakingFilter === true
+              ? 'bg-red-600 text-white shadow-xs'
+              : 'bg-white border border-red-200 text-red-700 hover:bg-red-50'
+          }`}
+        >
+          <span>🚨</span>
+          <span>{locale === 'kn' ? 'ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್ / BREAKING NEWS' : 'Breaking News'}</span>
+          {breakingFilter === true && <span className="ml-1 text-xs">✕</span>}
+        </Link>
       </div>
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
         <form method="GET" action={`${prefix}/articles`} className="flex-1 flex flex-wrap items-center gap-3">
           <input type="hidden" name="status" value={statusFilter} />
+          {breakingParam && <input type="hidden" name="breaking" value={breakingParam} />}
 
           <div className="relative flex-1 min-w-[200px]">
             <input
@@ -141,6 +166,15 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
                 {locale === 'kn' ? c.name_kn : c.name_en}
               </option>
             ))}
+          </select>
+
+          <select
+            name="sort"
+            defaultValue={sortParam || ''}
+            className="p-2 border border-gray-300 rounded-lg text-xs bg-white font-medium"
+          >
+            <option value="">{locale === 'kn' ? 'ಇತ್ತೀಚಿನ ನವೀಕರಣ' : 'Sort: Recently Updated'}</option>
+            <option value="breaking">{locale === 'kn' ? 'ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್ ಮೊದಲು' : 'Sort: Breaking First'}</option>
           </select>
 
           <button
@@ -195,13 +229,19 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
                           >
                             {article.title}
                           </Link>
-                          {article.is_breaking && (
-                            <span className="text-[10px] text-red-600 font-bold mr-2">🚨 Breaking</span>
-                          )}
-                          {article.is_featured && (
-                            <span className="text-[10px] text-primary-700 font-bold mr-2">⭐ Featured</span>
-                          )}
-                          <span className="text-[10px] text-gray-400 font-mono">v{article.version || 1}</span>
+                          <div className="flex items-center gap-2 mt-1">
+                            <ToggleBreakingButton
+                              articleId={article.id}
+                              isBreaking={Boolean(article.is_breaking)}
+                              articleTitle={article.title}
+                              locale={locale}
+                              canManage={staff.role !== ROLES.REPORTER}
+                            />
+                            {article.is_featured && (
+                              <span className="text-[10px] text-primary-700 font-bold">⭐ Featured</span>
+                            )}
+                            <span className="text-[10px] text-gray-400 font-mono">v{article.version || 1}</span>
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -288,7 +328,7 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
           <div className="flex gap-2">
             {articlesRes.page > 1 && (
               <Link
-                href={`${prefix}/articles?page=${articlesRes.page - 1}&status=${statusFilter}`}
+                href={`${prefix}/articles?page=${articlesRes.page - 1}&status=${statusFilter}${categoryFilter ? `&category=${categoryFilter}` : ''}${breakingParam ? `&breaking=${breakingParam}` : ''}${sortParam ? `&sort=${sortParam}` : ''}${search ? `&q=${encodeURIComponent(search)}` : ''}`}
                 className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg font-semibold hover:bg-gray-50"
               >
                 ← Previous
@@ -296,7 +336,7 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
             )}
             {articlesRes.page < articlesRes.totalPages && (
               <Link
-                href={`${prefix}/articles?page=${articlesRes.page + 1}&status=${statusFilter}`}
+                href={`${prefix}/articles?page=${articlesRes.page + 1}&status=${statusFilter}${categoryFilter ? `&category=${categoryFilter}` : ''}${breakingParam ? `&breaking=${breakingParam}` : ''}${sortParam ? `&sort=${sortParam}` : ''}${search ? `&q=${encodeURIComponent(search)}` : ''}`}
                 className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg font-semibold hover:bg-gray-50"
               >
                 Next →

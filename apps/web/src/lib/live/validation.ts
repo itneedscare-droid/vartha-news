@@ -119,3 +119,28 @@ export function validateAndCanonicalizeYouTubeInput(rawInput: unknown): YouTubeV
     canonicalUrl: `https://www.youtube.com/watch?v=${extractedId}`,
   };
 }
+
+/**
+ * Returns canonical YouTube thumbnail URLs for a validated video ID.
+ * Returns null if the video ID does not match the strict 11-character regex.
+ */
+export function getYouTubeThumbnailUrls(videoId: string | null | undefined): {
+  maxres: string;
+  hq: string;
+  mq: string;
+  default: string;
+} | null {
+  if (!videoId || typeof videoId !== 'string') {
+    return null;
+  }
+  const cleanId = videoId.trim();
+  if (!YOUTUBE_VIDEO_ID_REGEX.test(cleanId)) {
+    return null;
+  }
+  return {
+    maxres: `https://i.ytimg.com/vi/${cleanId}/maxresdefault.jpg`,
+    hq: `https://i.ytimg.com/vi/${cleanId}/hqdefault.jpg`,
+    mq: `https://i.ytimg.com/vi/${cleanId}/mqdefault.jpg`,
+    default: `https://i.ytimg.com/vi/${cleanId}/default.jpg`,
+  };
+}

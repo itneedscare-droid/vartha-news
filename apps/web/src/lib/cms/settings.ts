@@ -50,10 +50,10 @@ export async function updateSiteSettingAction(key: string, value: unknown) {
     }
   }
 
-  // Strict validation for logo_url to prevent malicious URL schemes
-  if (key === 'logo_url' && value && typeof value === 'string' && value.trim()) {
+  // Strict validation for logo_url and logo_mobile_url to prevent malicious URL schemes
+  if ((key === 'logo_url' || key === 'logo_mobile_url') && value && typeof value === 'string' && value.trim()) {
     if (!isSafePublicImageUrl(value.trim())) {
-      throw new Error('Invalid logo URL: dangerous protocol or invalid URL scheme');
+      throw new Error(`Invalid ${key}: dangerous protocol or invalid URL scheme`);
     }
   }
 
