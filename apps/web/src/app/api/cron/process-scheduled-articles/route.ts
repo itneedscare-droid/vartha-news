@@ -98,3 +98,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+/**
+ * POST /api/cron/process-scheduled-articles
+ *
+ * Supported for pg_net / Supabase Cron HTTP POST callers.
+ */
+export async function POST(request: NextRequest) {
+  return GET(request);
+}

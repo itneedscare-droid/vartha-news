@@ -1,12 +1,1 @@
-{
-  "crons": [
-    {
-      "path": "/api/cron/process-scheduled-articles",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/social/worker/publish-scheduled",
-      "schedule": "* * * * *"
-    }
-  ]
-}
+{}

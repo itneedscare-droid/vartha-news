@@ -310,19 +310,16 @@ test('next.config.ts: serverActions bodySizeLimit set', () =>
 // ============================================================
 console.log('\n── Track 4: Cron & Production Readiness ─────────────────────');
 
-test('vercel.json: cron for process-scheduled-articles exists', () => {
+test('vercel.json: crons array removed for Vercel Hobby plan compatibility', () => {
   const content = readFile('vercel.json');
   if (!content) return false;
   const config = JSON.parse(content);
-  return config.crons?.some(c => c.path === '/api/cron/process-scheduled-articles');
+  return !config.crons || config.crons.length === 0;
 });
 
-test('vercel.json: cron for social worker publish-scheduled exists', () => {
-  const content = readFile('vercel.json');
-  if (!content) return false;
-  const config = JSON.parse(content);
-  return config.crons?.some(c => c.path === '/api/social/worker/publish-scheduled');
-});
+test('cron article publisher route: exports POST handler for Supabase pg_net', () =>
+  fileContains('apps/web/src/app/api/cron/process-scheduled-articles/route.ts', 'export async function POST')
+);
 
 test('.env.example: CRON_SECRET documented', () =>
   fileContains('.env.example', 'CRON_SECRET')
