@@ -69,3 +69,46 @@ export async function markAllNotificationsReadAction() {
 
   return { success: true };
 }
+
+/**
+ * Deletes a single read notification for the current staff user.
+ * Unread notifications cannot be cleared to prevent accidental loss of unacknowledged alerts.
+ */
+export async function clearNotificationAction(id: string) {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+
+  const { error } = await (supabase
+    .from('notifications') as any)
+    .delete()
+    .eq('id', id)
+    .eq('user_id', staff.user.id)
+    .eq('is_read', true);
+
+  if (error) {
+    throw new Error(`Failed to clear notification: ${error.message}`);
+  }
+
+  return { success: true };
+}
+
+/**
+ * Bulk deletes all read notifications for current staff user while strictly preserving unread notifications.
+ */
+export async function clearReadNotificationsAction() {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+
+  const { error } = await (supabase
+    .from('notifications') as any)
+    .delete()
+    .eq('user_id', staff.user.id)
+    .eq('is_read', true);
+
+  if (error) {
+    throw new Error(`Failed to clear read notifications: ${error.message}`);
+  }
+
+  return { success: true };
+}
+

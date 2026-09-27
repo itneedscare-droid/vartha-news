@@ -11,6 +11,9 @@ interface ChiefEditorDashboardProps {
   scheduledArticles: Article[];
   breakingCount: number;
   activeStaffCount: number;
+  pollsRunningCount?: number;
+  totalVotesCount?: number;
+  isLiveOn?: boolean;
   locale?: string;
 }
 
@@ -21,6 +24,9 @@ export function ChiefEditorDashboard({
   scheduledArticles,
   breakingCount,
   activeStaffCount,
+  pollsRunningCount = 0,
+  totalVotesCount = 0,
+  isLiveOn = false,
   locale = 'kn',
 }: ChiefEditorDashboardProps) {
   const prefix = locale === 'en' ? '/en/admin' : '/admin';
@@ -85,41 +91,155 @@ export function ChiefEditorDashboard({
         </div>
       </div>
 
-      {/* KPI Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-          <div className="text-xs text-gray-500 font-medium">
-            {locale === 'kn' ? 'ಅನುಮೋದನೆಗೆ ಬಾಕಿ' : 'Pending Approval'}
-          </div>
-          <div className="text-3xl font-black text-amber-600 mt-1">{pendingApproval.length}</div>
+      {/* Editorial Workflow Metrics */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+            {locale === 'kn' ? 'ಸುದ್ದಿಮನೆ ಕಾರ್ಯಕ್ಷಮತೆ (Editorial Workflow)' : 'Editorial Workflow'}
+          </h3>
         </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <Link
+            href={`${prefix}/approval-queue`}
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs hover:border-amber-300 transition-all block group"
+          >
+            <div className="text-xs text-gray-500 font-medium group-hover:text-amber-700 transition-colors">
+              {locale === 'kn' ? 'ಅನುಮೋದನೆಗೆ ಬಾಕಿ' : 'Pending Approval'}
+            </div>
+            <div className="text-3xl font-black text-amber-600 mt-1">{pendingApproval.length}</div>
+            <div className="text-[10px] text-gray-400 mt-1">
+              {locale === 'kn' ? 'ಪರಿಶೀಲನೆ ಕಾಯುತ್ತಿರುವ ಲೇಖನಗಳು' : 'Articles awaiting review'}
+            </div>
+          </Link>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-          <div className="text-xs text-gray-500 font-medium">
-            {locale === 'kn' ? 'ಇಂದು ಪ್ರಕಟಗೊಂಡವು' : 'Published Today'}
-          </div>
-          <div className="text-3xl font-black text-emerald-600 mt-1">{publishedToday.length}</div>
+          <Link
+            href={`${prefix}/articles?status=published`}
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs hover:border-emerald-300 transition-all block group"
+          >
+            <div className="text-xs text-gray-500 font-medium group-hover:text-emerald-700 transition-colors">
+              {locale === 'kn' ? 'ಇಂದು ಪ್ರಕಟಗೊಂಡವು' : 'Published Today'}
+            </div>
+            <div className="text-3xl font-black text-emerald-600 mt-1">{publishedToday.length}</div>
+            <div className="text-[10px] text-gray-400 mt-1">
+              {locale === 'kn' ? 'ಇಂದು ಲೈವ್ ಆದ ಸುದ್ದಿಗಳು' : 'Stories published today'}
+            </div>
+          </Link>
+
+          <Link
+            href={`${prefix}/articles?status=scheduled`}
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs hover:border-purple-300 transition-all block group"
+          >
+            <div className="text-xs text-gray-500 font-medium group-hover:text-purple-700 transition-colors">
+              {locale === 'kn' ? 'ವೇಳಾಪಟ್ಟಿ ನಿಗದಿತ' : 'Scheduled'}
+            </div>
+            <div className="text-3xl font-black text-purple-600 mt-1">{scheduledArticles.length}</div>
+            <div className="text-[10px] text-gray-400 mt-1">
+              {locale === 'kn' ? 'ಸ್ವಯಂ ಪ್ರಕಟಣೆಗೆ ನಿಗದಿಯಾದವು' : 'Auto-publishing queue'}
+            </div>
+          </Link>
+
+          <Link
+            href={`${prefix}/users`}
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs hover:border-primary-300 transition-all block group"
+          >
+            <div className="text-xs text-gray-500 font-medium group-hover:text-primary-700 transition-colors">
+              {locale === 'kn' ? 'ಸಕ್ರಿಯ ಸಿಬ್ಬಂದಿ' : 'Active Staff'}
+            </div>
+            <div className="text-3xl font-black text-primary-600 mt-1">{activeStaffCount}</div>
+            <div className="text-[10px] text-gray-400 mt-1">
+              {locale === 'kn' ? 'ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತಿರುವ ಪತ್ರಕರ್ತರು' : 'Active reporters & editors'}
+            </div>
+          </Link>
         </div>
+      </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-          <div className="text-xs text-gray-500 font-medium">
-            {locale === 'kn' ? 'ವೇಳಾಪಟ್ಟಿ ನಿಗದಿತ' : 'Scheduled'}
-          </div>
-          <div className="text-3xl font-black text-purple-600 mt-1">{scheduledArticles.length}</div>
+      {/* Live Channels & Audience Engagement KPIs */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
+            {locale === 'kn' ? 'ಲೈವ್ ಮತ್ತು ಸಾರ್ವಜನಿಕ ಎಂಗೇಜ್‌ಮೆಂಟ್ (Live Channels & Audience)' : 'Live Channels & Audience'}
+          </h3>
         </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {/* 1. Breaking News */}
+          <Link
+            href={`${prefix}/articles?priority=breaking`}
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs hover:border-red-300 transition-all block group"
+          >
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-gray-500 font-medium group-hover:text-red-700 transition-colors">
+                {locale === 'kn' ? 'ಬ್ರೇಕಿಂಗ್ ಲೇಖನಗಳು' : 'Breaking News'}
+              </div>
+              {breakingCount > 0 && (
+                <span className="flex h-2 w-2 relative">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
+                </span>
+              )}
+            </div>
+            <div className="text-3xl font-black text-red-600 mt-1">{breakingCount}</div>
+            <div className="text-[10px] text-gray-400 mt-1">
+              {locale === 'kn' ? 'ಲೈವ್ ಬ್ರೇಕಿಂಗ್ ಕವರೇಜ್' : 'Active breaking stories'}
+            </div>
+          </Link>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-          <div className="text-xs text-gray-500 font-medium">
-            {locale === 'kn' ? 'ಬ್ರೇಕಿಂಗ್ ಲೇಖನಗಳು' : 'Breaking News'}
-          </div>
-          <div className="text-3xl font-black text-red-600 mt-1">{breakingCount}</div>
-        </div>
+          {/* 2. Polls Running */}
+          <Link
+            href={`${prefix}/polls`}
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs hover:border-blue-300 transition-all block group"
+          >
+            <div className="text-xs text-gray-500 font-medium group-hover:text-blue-700 transition-colors">
+              {locale === 'kn' ? 'ಚಾಲ್ತಿಯಲ್ಲಿರುವ ಸಮೀಕ್ಷೆಗಳು' : 'Polls Running'}
+            </div>
+            <div className="text-3xl font-black text-blue-600 mt-1">{pollsRunningCount}</div>
+            <div className="text-[10px] text-gray-400 mt-1">
+              {locale === 'kn' ? 'ಸಕ್ರಿಯ ಸಾರ್ವಜನಿಕ ಸಮೀಕ್ಷೆಗಳು' : 'Active public surveys'}
+            </div>
+          </Link>
 
-        <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
-          <div className="text-xs text-gray-500 font-medium">
-            {locale === 'kn' ? 'ಸಕ್ರಿಯ ಸಿಬ್ಬಂದಿ' : 'Active Staff'}
-          </div>
-          <div className="text-3xl font-black text-primary-600 mt-1">{activeStaffCount}</div>
+          {/* 3. Votes Received */}
+          <Link
+            href={`${prefix}/polls`}
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs hover:border-indigo-300 transition-all block group"
+          >
+            <div className="text-xs text-gray-500 font-medium group-hover:text-indigo-700 transition-colors">
+              {locale === 'kn' ? 'ದಾಖಲಾದ ಒಟ್ಟು ಮತಗಳು' : 'Votes Received'}
+            </div>
+            <div className="text-3xl font-black text-indigo-600 mt-1">{totalVotesCount.toLocaleString()}</div>
+            <div className="text-[10px] text-gray-400 mt-1">
+              {locale === 'kn' ? 'ಓದುಗರ ಒಟ್ಟು ಮತಗಳು' : 'Total poll votes recorded'}
+            </div>
+          </Link>
+
+          {/* 4. YouTube Live */}
+          <Link
+            href={`${prefix}/live`}
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs hover:border-emerald-300 transition-all block group"
+          >
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-gray-500 font-medium group-hover:text-emerald-700 transition-colors">
+                {locale === 'kn' ? 'ಯೂಟ್ಯೂಬ್ ಲೈವ್' : 'YouTube Live'}
+              </div>
+              <span className="flex h-2 w-2 relative">
+                {isLiveOn ? (
+                  <>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  </>
+                ) : (
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-gray-300" />
+                )}
+              </span>
+            </div>
+            <div className={`text-2xl font-black mt-2 ${isLiveOn ? 'text-emerald-600' : 'text-gray-400'}`}>
+              {isLiveOn ? 'LIVE ON' : 'OFF'}
+            </div>
+            <div className="text-[10px] text-gray-400 mt-1">
+              {isLiveOn
+                ? locale === 'kn' ? 'ವಾಹಿನಿಯಲ್ಲಿ ನೇರ ಪ್ರಸಾರ' : 'Broadcast active'
+                : locale === 'kn' ? 'ಪ್ರಸ್ತುತ ಆಫ್ ಆಗಿದೆ' : 'No active broadcast'}
+            </div>
+          </Link>
         </div>
       </div>
 

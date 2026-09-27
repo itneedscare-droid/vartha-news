@@ -8,6 +8,7 @@ import {
   ARTICLE_STATUSES,
   type ArticleStatus,
 } from '@vartha/shared';
+import { DeleteDraftListButton } from '@/components/admin/articles/DeleteDraftListButton';
 
 interface ArticlesPageProps {
   params: Promise<{ locale: string }>;
@@ -240,6 +241,13 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
                         >
                           {locale === 'kn' ? 'ಸಂಪಾದಿಸಿ' : 'Edit'}
                         </Link>
+                        {(article.status === 'draft' || article.status === 'changes_requested') && (
+                          <DeleteDraftListButton
+                            articleId={article.id}
+                            articleTitle={article.title}
+                            locale={locale}
+                          />
+                        )}
                         {article.status === 'published' && (
                           <Link
                             href={`/news/${article.slug}`}

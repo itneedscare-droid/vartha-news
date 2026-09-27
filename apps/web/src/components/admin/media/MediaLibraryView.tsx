@@ -2,7 +2,14 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { uploadMediaItem, updateMediaMetadataAction, deleteMediaItemAction } from '@/lib/cms/media';
+import {
+  uploadMediaItem,
+  updateMediaMetadataAction,
+  deleteMediaItemAction,
+  bulkDeleteMediaAction,
+  checkMediaReferencesAction,
+  type MediaReferenceCheckResult,
+} from '@/lib/cms/media';
 import type { Media, Role } from '@vartha/shared';
 
 interface MediaLibraryViewProps {
@@ -25,6 +32,13 @@ export function MediaLibraryView({
   const [selectedItem, setSelectedItem] = useState<Media | null>(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [filterType, setFilterType] = useState<'ALL' | 'REAL' | 'AI'>('ALL');
+
+  // Multi-select and bulk deletion state
+  const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
+  const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
+  const [checkingReferences, setCheckingReferences] = useState(false);
+  const [referenceCheckResult, setReferenceCheckResult] = useState<MediaReferenceCheckResult | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Upload state
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -99,6 +113,62 @@ export function MediaLibraryView({
     }
   }
 
+  function toggleSelectMedia(id: string) {
+    setSelectedMediaIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  function selectAllVisible(visibleIds: string[]) {
+    const allSelected = visibleIds.every((id) => selectedMediaIds.includes(id));
+    if (allSelected) {
+      setSelectedMediaIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedMediaIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  }
+
+  function clearSelection() {
+    setSelectedMediaIds([]);
+  }
+
+  async function openBulkDeleteConfirm() {
+    if (selectedMediaIds.length === 0) return;
+    setCheckingReferences(true);
+    setBulkDeleteModalOpen(true);
+    try {
+      const result = await checkMediaReferencesAction(selectedMediaIds);
+      setReferenceCheckResult(result);
+    } catch (err: any) {
+      alert(`Reference check error: ${err.message}`);
+      setBulkDeleteModalOpen(false);
+    } finally {
+      setCheckingReferences(false);
+    }
+  }
+
+  async function handleConfirmBulkDelete() {
+    if (!referenceCheckResult || referenceCheckResult.deletableIds.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const res = await bulkDeleteMediaAction(referenceCheckResult.deletableIds);
+      const msg =
+        locale === 'kn'
+          ? `${res.deletedCount} ಮೀಡಿಯಾ ಕಡತಗಳನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ.`
+          : `Successfully deleted ${res.deletedCount} media asset(s).`;
+      alert(msg);
+      setMediaList((prev) => prev.filter((m) => !res.deletedIds.includes(m.id)));
+      setSelectedMediaIds([]);
+      setBulkDeleteModalOpen(false);
+      setReferenceCheckResult(null);
+      router.refresh();
+    } catch (err: any) {
+      alert(`Bulk delete error: ${err.message}`);
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Top action bar */}
@@ -126,43 +196,80 @@ export function MediaLibraryView({
         </button>
       </div>
 
-      {/* Media Type / Source Filter Tabs */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setFilterType('ALL')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-            filterType === 'ALL'
-              ? 'bg-gray-900 text-white'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        >
-          {locale === 'kn' ? 'ಎಲ್ಲಾ ಮೀಡಿಯಾ' : 'All Media'} ({mediaList.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setFilterType('REAL')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-            filterType === 'REAL'
-              ? 'bg-gray-900 text-white'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        >
-          📷 {locale === 'kn' ? 'ನೈಜ ಛಾಯಾಚಿತ್ರಗಳು' : 'Real Photography'} (
-          {mediaList.filter((m) => !(m as any).is_ai_generated).length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setFilterType('AI')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-            filterType === 'AI'
-              ? 'bg-purple-700 text-white'
-              : 'bg-purple-50 text-purple-700 hover:bg-purple-100'
-          }`}
-        >
-          ✨ {locale === 'kn' ? 'AI ಕ್ರಿಯೇಟಿವ್' : 'AI Generated / Creative'} (
-          {mediaList.filter((m) => (m as any).is_ai_generated).length})
-        </button>
+      {/* Media Type / Source Filter Tabs & Bulk Selection Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFilterType('ALL')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              filterType === 'ALL'
+                ? 'bg-gray-900 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            {locale === 'kn' ? 'ಎಲ್ಲಾ ಮೀಡಿಯಾ' : 'All Media'} ({mediaList.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterType('REAL')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              filterType === 'REAL'
+                ? 'bg-gray-900 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            📷 {locale === 'kn' ? 'ನೈಜ ಛಾಯಾಚಿತ್ರಗಳು' : 'Real Photography'} (
+            {mediaList.filter((m) => !(m as any).is_ai_generated).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterType('AI')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              filterType === 'AI'
+                ? 'bg-purple-700 text-white'
+                : 'bg-purple-50 text-purple-700 hover:bg-purple-100'
+            }`}
+          >
+            ✨ {locale === 'kn' ? 'AI ಕ್ರಿಯೇಟಿವ್' : 'AI Generated / Creative'} (
+            {mediaList.filter((m) => (m as any).is_ai_generated).length})
+          </button>
+        </div>
+
+        {/* Quick select controls */}
+        {(() => {
+          const visibleList = mediaList.filter((m) => {
+            if (filterType === 'REAL') return !(m as any).is_ai_generated;
+            if (filterType === 'AI') return (m as any).is_ai_generated;
+            return true;
+          });
+          const visibleIds = visibleList.map((m) => m.id);
+          const allVisibleSelected =
+            visibleIds.length > 0 && visibleIds.every((id) => selectedMediaIds.includes(id));
+
+          return (
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => selectAllVisible(visibleIds)}
+                className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md font-semibold text-[11px] transition-colors"
+              >
+                {allVisibleSelected
+                  ? locale === 'kn' ? 'ಎಲ್ಲವನ್ನೂ ಅನ್‌ಸೆಲೆಕ್ಟ್ ಮಾಡಿ' : 'Deselect All Visible'
+                  : locale === 'kn' ? 'ಎಲ್ಲವನ್ನೂ ಆಯ್ಕೆಮಾಡಿ' : 'Select All Visible'}
+              </button>
+              {selectedMediaIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  className="px-2.5 py-1 text-gray-500 hover:text-gray-800 text-[11px] font-semibold"
+                >
+                  {locale === 'kn' ? 'ಆಯ್ಕೆ ರದ್ದು' : 'Clear Selection'} ({selectedMediaIds.length})
+                </button>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Media Grid */}
@@ -187,39 +294,57 @@ export function MediaLibraryView({
 
         return (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {filteredList.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => setSelectedItem(item)}
-                className="bg-white rounded-xl border border-gray-200 overflow-hidden group cursor-pointer hover:shadow-md transition-all relative flex flex-col"
-              >
-                <div className="aspect-video bg-gray-100 relative overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={item.storage_path_public || item.thumbnail_path || ''}
-                    alt={item.alt_text_kn || item.file_name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                  />
-                  <span className="absolute top-1 left-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">
-                    {item.media_type}
-                  </span>
-                  {(item as any).is_ai_generated && (
-                    <span className="absolute top-1 right-1 bg-purple-600/90 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shadow-xs">
-                      AI
+            {filteredList.map((item) => {
+              const isSelected = selectedMediaIds.includes(item.id);
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => setSelectedItem(item)}
+                  className={`bg-white rounded-xl border overflow-hidden group cursor-pointer hover:shadow-md transition-all relative flex flex-col ${
+                    isSelected ? 'border-primary-500 ring-2 ring-primary-500/40' : 'border-gray-200'
+                  }`}
+                >
+                  {/* Select Checkbox */}
+                  <div
+                    className="absolute top-1.5 left-1.5 z-20"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelectMedia(item.id)}
+                      className="h-4 w-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer shadow-xs bg-white/90 border-gray-300"
+                    />
+                  </div>
+
+                  <div className="aspect-video bg-gray-100 relative overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.storage_path_public || item.thumbnail_path || ''}
+                      alt={item.alt_text_kn || item.file_name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    />
+                    <span className="absolute top-1.5 left-7 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">
+                      {item.media_type}
                     </span>
-                  )}
-                </div>
-                <div className="p-2.5 flex-1 flex flex-col justify-between">
-                  <div className="text-xs font-bold text-gray-800 truncate" title={item.file_name}>
-                    {item.caption_kn || item.file_name}
+                    {(item as any).is_ai_generated && (
+                      <span className="absolute top-1.5 right-1.5 bg-purple-600/90 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shadow-xs">
+                        AI
+                      </span>
+                    )}
                   </div>
-                  <div className="text-[10px] text-gray-400 mt-1 flex items-center justify-between">
-                    <span>{item.credit || 'Vartha'}</span>
-                    <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                  <div className="p-2.5 flex-1 flex flex-col justify-between">
+                    <div className="text-xs font-bold text-gray-800 truncate" title={item.file_name}>
+                      {item.caption_kn || item.file_name}
+                    </div>
+                    <div className="text-[10px] text-gray-400 mt-1 flex items-center justify-between">
+                      <span>{item.credit || 'Vartha'}</span>
+                      <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         );
       })()}
@@ -434,6 +559,122 @@ export function MediaLibraryView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Sticky Bulk Action Bar */}
+      {selectedMediaIds.length > 0 && (
+        <div className="fixed bottom-6 inset-x-0 z-40 flex justify-center px-4 pointer-events-none">
+          <div className="bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-4 border border-gray-800 pointer-events-auto">
+            <span className="text-xs font-bold text-gray-200">
+              {selectedMediaIds.length} {locale === 'kn' ? 'ಮಾಧ್ಯಮಗಳು ಆಯ್ಕೆಯಾಗಿವೆ' : 'assets selected'}
+            </span>
+            <div className="h-4 w-px bg-gray-700" />
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="text-xs text-gray-400 hover:text-white transition-colors"
+            >
+              {locale === 'kn' ? 'ಆಯ್ಕೆ ರದ್ದು' : 'Clear'}
+            </button>
+            <button
+              type="button"
+              onClick={openBulkDeleteConfirm}
+              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shadow-xs"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              <span>{locale === 'kn' ? 'ಆಯ್ಕೆಮಾಡಿದವುಗಳನ್ನು ಅಳಿಸಿ' : 'Delete Selected'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Reference-Check & Confirmation Modal */}
+      {bulkDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 my-8 space-y-4">
+            <h4 className="text-base font-bold text-gray-900">
+              {locale === 'kn' ? 'ಆಯ್ಕೆಮಾಡಿದ ಮೀಡಿಯಾ ಅಳಿಸುವಿಕೆ ಪರಿಶೀಲನೆ' : 'Bulk Media Deletion Check'}
+            </h4>
+
+            {checkingReferences ? (
+              <div className="py-8 text-center text-xs text-gray-500">
+                <div className="animate-spin h-6 w-6 border-2 border-primary-600 border-t-transparent rounded-full mx-auto mb-2" />
+                <span>
+                  {locale === 'kn'
+                    ? 'ಪ್ರಕಟಿತ ಲೇಖನಗಳು ಮತ್ತು ಜಾಹೀರಾತುಗಳ ಉಲ್ಲೇಖಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...'
+                    : 'Verifying story and advertisement references...'}
+                </span>
+              </div>
+            ) : referenceCheckResult ? (
+              <div className="space-y-3 text-xs">
+                {/* Protected items warning */}
+                {Object.keys(referenceCheckResult.protectedMap).length > 0 && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-amber-900">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <span>⚠️</span>
+                      <span>
+                        {locale === 'kn'
+                          ? `${Object.keys(referenceCheckResult.protectedMap).length} ಕಡತಗಳು ಪ್ರಕಟಿತ ಲೇಖನ ಅಥವಾ ಸಕ್ರಿಯ ಜಾಹೀರಾತುಗಳಲ್ಲಿ ಬಳಕೆಯಲ್ಲಿದ್ದು, ಅಳಿಸಲಾಗುವುದಿಲ್ಲ:`
+                          : `${Object.keys(referenceCheckResult.protectedMap).length} asset(s) are protected by published stories or active ads and will be skipped:`}
+                      </span>
+                    </div>
+                    <ul className="list-disc list-inside space-y-1 text-[11px] max-h-28 overflow-y-auto">
+                      {Object.values(referenceCheckResult.protectedMap).map((p: any) => (
+                        <li key={p.mediaId} className="truncate">
+                          <strong>{p.fileName}</strong> — {locale === 'kn' ? p.reasonKn : p.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Deletable count info */}
+                <div className="p-3 bg-gray-50 rounded-xl space-y-1 text-gray-700">
+                  <p>
+                    <strong>{referenceCheckResult.deletableIds.length}</strong>{' '}
+                    {locale === 'kn'
+                      ? 'ಮೀಡಿಯಾ ಕಡತಗಳು ಸುರಕ್ಷಿತವಾಗಿ ಅಳಿಸಲು ಲಭ್ಯವಿವೆ (ಸ್ಟೋರೇಜ್ ಮತ್ತು ಡೇಟಾಬೇಸ್‌ನಿಂದ ಶಾಶ್ವತವಾಗಿ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ).'
+                      : 'asset(s) can be safely deleted (will be removed from storage and database).'}
+                  </p>
+                  {referenceCheckResult.deletableIds.length === 0 && (
+                    <p className="text-red-600 font-semibold mt-1">
+                      {locale === 'kn'
+                        ? 'ಆಯ್ಕೆಮಾಡಿದ ಎಲ್ಲಾ ಕಡತಗಳು ಸಂರಕ್ಷಿತವಾಗಿವೆ. ಅಳಿಸಲು ಯಾವುದೇ ಕಡತಗಳು ಲಭ್ಯವಿಲ್ಲ.'
+                        : 'All selected assets are protected. No assets can be deleted.'}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkDeleteModalOpen(false);
+                      setReferenceCheckResult(null);
+                    }}
+                    className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50"
+                  >
+                    {locale === 'kn' ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkDeleting || referenceCheckResult.deletableIds.length === 0}
+                    onClick={handleConfirmBulkDelete}
+                    className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors"
+                  >
+                    {bulkDeleting
+                      ? locale === 'kn' ? 'ಅಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Deleting...'
+                      : locale === 'kn'
+                      ? `${referenceCheckResult.deletableIds.length} ಕಡತಗಳನ್ನು ಅಳಿಸಿ`
+                      : `Delete ${referenceCheckResult.deletableIds.length} Asset(s)`}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

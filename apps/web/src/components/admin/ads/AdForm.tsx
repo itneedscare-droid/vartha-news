@@ -43,14 +43,23 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
   const [internalNotes, setInternalNotes] = useState(initialAd?.internal_notes || '');
 
   const [submitting, setSubmitting] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingDesktop, setUploadingDesktop] = useState(false);
+  const [uploadingMobile, setUploadingMobile] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedPlacement = placements.find((p) => p.code === placement) || placements[0];
+  const desktopWidth = selectedPlacement?.width || 728;
+  const desktopHeight = selectedPlacement?.height || 90;
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>, isMobile = false) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setUploadingImage(true);
+    if (isMobile) {
+      setUploadingMobile(true);
+    } else {
+      setUploadingDesktop(true);
+    }
     setError(null);
 
     try {
@@ -67,7 +76,11 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
     } catch (err: any) {
       setError(err.message || 'Image upload failed');
     } finally {
-      setUploadingImage(false);
+      if (isMobile) {
+        setUploadingMobile(false);
+      } else {
+        setUploadingDesktop(false);
+      }
     }
   }
 
@@ -245,9 +258,14 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
 
         {/* Desktop Banner Image */}
         <div className="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-3">
-          <label className="block text-sm font-semibold text-gray-700">
-            {locale === 'kn' ? 'ಡೆಸ್ಕ್‌ಟಾಪ್ ಬ್ಯಾನರ್ ಚಿತ್ರ *' : 'Desktop Banner Image *'}
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="block text-sm font-semibold text-gray-700">
+              {locale === 'kn' ? 'ಡೆಸ್ಕ್‌ಟಾಪ್ ಬ್ಯಾನರ್ ಚಿತ್ರ *' : 'Desktop Banner Image *'}
+            </label>
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium">
+              {locale === 'kn' ? 'ಶಿಫಾರಸು ಗಾತ್ರ:' : 'Recommended size:'} {desktopWidth} × {desktopHeight} px (728 × 90 / 970 × 250)
+            </span>
+          </div>
           <div className="flex flex-col sm:flex-row gap-3 items-center">
             <input
               type="text"
@@ -266,7 +284,7 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
                   d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
                 />
               </svg>
-              <span>{uploadingImage ? 'Uploading...' : 'Upload Image'}</span>
+              <span>{uploadingDesktop ? (locale === 'kn' ? 'ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Uploading...') : (imageUrl ? (locale === 'kn' ? 'ಚಿತ್ರ ಬದಲಾಯಿಸಿ' : 'Replace Image') : (locale === 'kn' ? 'ಚಿತ್ರ ಅಪ್‌ಲೋಡ್' : 'Upload Image'))}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
@@ -276,24 +294,39 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
             </label>
           </div>
           {imageUrl && (
-            <div className="p-2 bg-white rounded-lg border border-gray-200 inline-block max-w-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={imageUrl} alt="Banner Preview" className="max-h-28 object-contain rounded" />
+            <div className="p-3 bg-white rounded-xl border border-gray-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imageUrl} alt="Desktop Banner Preview" className="max-h-24 object-contain rounded border border-gray-100" />
+                <span className="text-xs text-gray-500 font-mono break-all line-clamp-1">{imageUrl}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImageUrl('')}
+                className="text-xs text-red-600 hover:text-red-800 font-semibold px-2.5 py-1 rounded-md hover:bg-red-50 border border-red-200 transition-colors"
+              >
+                {locale === 'kn' ? 'ತೆಗೆದುಹಾಕಿ (Remove)' : 'Remove Image'}
+              </button>
             </div>
           )}
         </div>
 
         {/* Mobile Banner Image */}
         <div className="border border-gray-200 rounded-xl p-4 bg-gray-50/50 space-y-3">
-          <label className="block text-sm font-semibold text-gray-700">
-            {locale === 'kn' ? 'ಮೊಬೈಲ್ ಬ್ಯಾನರ್ ಚಿತ್ರ (ಐಚ್ಛಿಕ)' : 'Mobile Banner Image (Optional)'}
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="block text-sm font-semibold text-gray-700">
+              {locale === 'kn' ? 'ಮೊಬೈಲ್ ಬ್ಯಾನರ್ ಚಿತ್ರ (ಐಚ್ಛಿಕ)' : 'Mobile Banner Image (Optional)'}
+            </label>
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+              {locale === 'kn' ? 'ಶಿಫಾರಸು ಗಾತ್ರ: 320 × 100 px' : 'Recommended size: 320 × 100 px'}
+            </span>
+          </div>
           <div className="flex flex-col sm:flex-row gap-3 items-center">
             <input
               type="text"
               value={imageMobileUrl}
               onChange={(e) => setImageMobileUrl(e.target.value)}
-              placeholder="https://... mobile image URL"
+              placeholder="https://... mobile image URL or upload"
               className="flex-1 px-3.5 py-2.5 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-500 outline-hidden text-sm"
             />
             <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-sm font-semibold shadow-2xs shrink-0">
@@ -305,7 +338,7 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
                   d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
                 />
               </svg>
-              <span>Upload Mobile</span>
+              <span>{uploadingMobile ? (locale === 'kn' ? 'ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Uploading...') : (imageMobileUrl ? (locale === 'kn' ? 'ಮೊಬೈಲ್ ಚಿತ್ರ ಬದಲಾಯಿಸಿ' : 'Replace Mobile') : (locale === 'kn' ? 'ಮೊಬೈಲ್ ಚಿತ್ರ ಅಪ್‌ಲೋಡ್' : 'Upload Mobile'))}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
@@ -314,6 +347,22 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
               />
             </label>
           </div>
+          {imageMobileUrl && (
+            <div className="p-3 bg-white rounded-xl border border-gray-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imageMobileUrl} alt="Mobile Banner Preview" className="max-h-24 object-contain rounded border border-gray-100" />
+                <span className="text-xs text-gray-500 font-mono break-all line-clamp-1">{imageMobileUrl}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setImageMobileUrl('')}
+                className="text-xs text-red-600 hover:text-red-800 font-semibold px-2.5 py-1 rounded-md hover:bg-red-50 border border-red-200 transition-colors"
+              >
+                {locale === 'kn' ? 'ತೆಗೆದುಹಾಕಿ (Remove)' : 'Remove Mobile'}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Alt Text & Priority */}

@@ -15,6 +15,7 @@ import {
   saveArticleAction,
   transitionArticleStatusAction,
   permanentDeleteArticleAction,
+  deleteDraftAction,
 } from '@/lib/cms/articles';
 import {
   ROLES,
@@ -91,6 +92,7 @@ export function ArticleForm({
   const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
 
   // Status & Auto-save
+  const [currentArticleId, setCurrentArticleId] = useState<string | undefined>(initialArticle?.id);
   const [currentStatus, setCurrentStatus] = useState<ArticleStatus>(
     (initialArticle?.status as ArticleStatus) || ARTICLE_STATUSES.DRAFT
   );
@@ -115,8 +117,8 @@ export function ArticleForm({
 
       setAutoSaveStatus('saving');
       try {
-        await saveArticleAction({
-          id: initialArticle?.id,
+        const saved = await saveArticleAction({
+          id: currentArticleId,
           title,
           slug,
           subtitle,
@@ -133,7 +135,19 @@ export function ArticleForm({
           source_url: sourceUrl,
           location_name: locationName,
           ai_generated_fields: aiGeneratedFields,
+          is_autosave: true,
         });
+
+        const savedId = (saved as any)?.id;
+        if (savedId && !currentArticleId) {
+          setCurrentArticleId(savedId);
+          const targetPath =
+            locale === 'en'
+              ? `/en/admin/articles/${savedId}/edit`
+              : `/admin/articles/${savedId}/edit`;
+          window.history.replaceState(null, '', targetPath);
+        }
+
         setAutoSaveStatus('saved');
         setLastSavedAt(new Date());
       } catch {
@@ -158,9 +172,10 @@ export function ArticleForm({
     source,
     locationName,
     currentStatus,
-    initialArticle?.id,
+    currentArticleId,
     aiGeneratedFields,
     sourceUrl,
+    locale,
   ]);
 
   // Manual save
@@ -174,7 +189,7 @@ export function ArticleForm({
     setAutoSaveStatus('saving');
     try {
       const saved = await saveArticleAction({
-        id: initialArticle?.id,
+        id: currentArticleId,
         title,
         slug,
         subtitle,
@@ -198,13 +213,14 @@ export function ArticleForm({
       setAutoSaveStatus('saved');
       setLastSavedAt(new Date());
 
-      // If creating new, navigate to edit page
+      // If creating new, update currentArticleId and browser URL seamlessly
       const savedId = (saved as any)?.id;
-      if (!initialArticle?.id && savedId) {
+      if (savedId && !currentArticleId) {
+        setCurrentArticleId(savedId);
         const targetPath = locale === 'en'
           ? `/en/admin/articles/${savedId}/edit`
           : `/admin/articles/${savedId}/edit`;
-        router.push(targetPath);
+        window.history.replaceState(null, '', targetPath);
       }
     } catch (err: any) {
       setAutoSaveStatus('error');
@@ -219,14 +235,41 @@ export function ArticleForm({
     newStatus: ArticleStatus,
     options?: { reason?: string; scheduledAt?: string }
   ) {
-    if (!initialArticle?.id) {
-      await handleSaveDraft();
-      return;
+    let targetId = currentArticleId;
+    if (!targetId) {
+      const saved = await saveArticleAction({
+        title,
+        slug,
+        subtitle,
+        content: contentDoc,
+        content_plain: contentPlain,
+        category_id: categoryId,
+        thumbnail_url: thumbnailUrl,
+        priority,
+        is_featured: isFeatured,
+        is_breaking: isBreaking,
+        seo_title: seoTitle,
+        seo_description: seoDescription,
+        source,
+        source_url: sourceUrl,
+        location_name: locationName,
+        ai_generated_fields: aiGeneratedFields,
+      });
+      targetId = (saved as any)?.id;
+      if (targetId) {
+        setCurrentArticleId(targetId);
+        const targetPath = locale === 'en'
+          ? `/en/admin/articles/${targetId}/edit`
+          : `/admin/articles/${targetId}/edit`;
+        window.history.replaceState(null, '', targetPath);
+      }
     }
+
+    if (!targetId) return;
 
     setIsSubmitting(true);
     try {
-      const updated = await transitionArticleStatusAction(initialArticle.id, newStatus, options);
+      const updated = await transitionArticleStatusAction(targetId, newStatus, options);
       if (updated) {
         setCurrentStatus(newStatus);
         if (newStatus === ARTICLE_STATUSES.PUBLISHED) {
@@ -251,11 +294,33 @@ export function ArticleForm({
     }
   }
 
+  // Handle draft deletion (soft-deletes draft and unlinks active assignments)
+  async function handleDeleteDraft() {
+    const targetId = currentArticleId;
+    if (!targetId) return;
+
+    setIsSubmitting(true);
+    try {
+      await deleteDraftAction(targetId);
+      alert(
+        locale === 'kn'
+          ? 'ಕರಡನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ'
+          : 'Draft article successfully deleted'
+      );
+      const targetPath = locale === 'en' ? '/en/admin/articles' : '/admin/articles';
+      router.push(targetPath);
+    } catch (err: any) {
+      alert(`Draft deletion failed: ${err.message}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   // Handle permanent deletion
   async function handlePermanentDelete() {
-    if (!initialArticle?.id) return;
+    if (!currentArticleId) return;
     try {
-      await permanentDeleteArticleAction(initialArticle.id);
+      await permanentDeleteArticleAction(currentArticleId);
       router.push(locale === 'en' ? '/en/admin/articles' : '/admin/articles');
     } catch (err: any) {
       alert(`Deletion error: ${err.message}`);
@@ -370,7 +435,7 @@ export function ArticleForm({
       <AutoSaveManager
         status={autoSaveStatus}
         lastSavedAt={lastSavedAt}
-        draftKey={initialArticle?.id || 'new_article'}
+        draftKey={currentArticleId || 'new_article'}
         currentData={{ title, subtitle, contentDoc, contentPlain }}
         onRecoverLocalDraft={(recovered) => {
           if (recovered.title) setTitle(recovered.title);
@@ -696,13 +761,14 @@ export function ArticleForm({
 
       {/* Workflow Actions Sticky Bar */}
       <ArticleWorkflowBar
-        articleId={initialArticle?.id}
+        articleId={currentArticleId}
         currentStatus={currentStatus}
         role={role}
         isSaving={isSubmitting}
         onSaveDraft={handleSaveDraft}
         onTransitionStatus={handleTransitionStatus}
         onPermanentDelete={handlePermanentDelete}
+        onDeleteDraft={handleDeleteDraft}
         locale={locale}
       />
 
@@ -730,7 +796,7 @@ export function ArticleForm({
       <VersionHistoryModal
         isOpen={versionModalOpen}
         onClose={() => setVersionModalOpen(false)}
-        articleId={initialArticle?.id}
+        articleId={currentArticleId}
         currentVersion={initialArticle?.version || 1}
         articleStatus={currentStatus}
         role={role}
@@ -742,7 +808,7 @@ export function ArticleForm({
       <EditorialCorrectionModal
         isOpen={correctionModalOpen}
         onClose={() => setCorrectionModalOpen(false)}
-        articleId={initialArticle?.id}
+        articleId={currentArticleId}
         articleTitle={title}
         role={role}
         versions={versions}

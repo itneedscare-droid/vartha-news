@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaffUser, type AuthenticatedStaff } from './auth';
 import { PERMISSIONS, ROLES } from '@vartha/shared';
 import { safeRevalidateTag } from '@/lib/cache';
@@ -417,7 +418,7 @@ export async function createAdAction(input: CreateAdInput): Promise<AdItem> {
   // Verify placement exists in ad_placements
   const { data: placementExists } = await supabase
     .from('ad_placements')
-    .select('code')
+    .select('code, width, height')
     .eq('code', input.placement.trim())
     .maybeSingle();
 
@@ -425,20 +426,24 @@ export async function createAdAction(input: CreateAdInput): Promise<AdItem> {
     throw new Error(`Invalid placement code: '${input.placement}' does not exist`);
   }
 
+  const defaultSize = (placementExists as any)?.width && (placementExists as any)?.height
+    ? `${(placementExists as any).width}x${(placementExists as any).height}`
+    : null;
+
   const payload = {
     title: input.title.trim(),
     advertiser_name: input.advertiser_name.trim(),
     advertiser_contact: input.advertiser_contact?.trim() || null,
     placement: input.placement.trim(),
-    size_code: input.size_code?.trim() || null,
+    size_code: input.size_code?.trim() || defaultSize,
     image_url: input.image_url.trim(),
     image_mobile_url: input.image_mobile_url?.trim() || null,
     destination_url: input.destination_url.trim(),
     alt_text: input.alt_text?.trim() || null,
     is_active: input.is_active ?? false,
     priority: typeof input.priority === 'number' ? Math.max(0, Math.floor(input.priority)) : 0,
-    start_date: input.start_date ? new Date(input.start_date).toISOString() : null,
-    end_date: input.end_date ? new Date(input.end_date).toISOString() : null,
+    start_date: input.start_date && !isNaN(Date.parse(input.start_date)) ? new Date(input.start_date).toISOString() : null,
+    end_date: input.end_date && !isNaN(Date.parse(input.end_date)) ? new Date(input.end_date).toISOString() : null,
     internal_notes: input.internal_notes?.trim() || null,
     created_by: staff.user.id,
   };
@@ -752,10 +757,10 @@ export async function uploadAdBannerAction(formData: FormData): Promise<{ succes
   const cleanName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
   const storagePath = `banners/${Date.now()}-${cleanName}`;
 
-  const supabase = await createClient();
+  const admin = createAdminClient();
   const fileBuffer = await file.arrayBuffer();
 
-  const { error: uploadError } = await supabase.storage
+  const { error: uploadError } = await admin.storage
     .from('ads')
     .upload(storagePath, fileBuffer, {
       contentType: file.type,
@@ -766,7 +771,7 @@ export async function uploadAdBannerAction(formData: FormData): Promise<{ succes
     throw new Error(`Banner upload failed: ${uploadError.message}`);
   }
 
-  const { data: publicUrlData } = supabase.storage
+  const { data: publicUrlData } = admin.storage
     .from('ads')
     .getPublicUrl(storagePath);
 

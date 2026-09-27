@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -10,9 +10,36 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [branding, setBranding] = useState<{ site_name_kn: string; site_name_en: string; logo_url: string }>({
+    site_name_kn: 'ವಾರ್ತಾ',
+    site_name_en: 'Vartha',
+    logo_url: '',
+  });
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations('auth');
+
+  useEffect(() => {
+    async function loadPublicBranding() {
+      try {
+        const supabase = createClient();
+        const { data } = await supabase
+          .from('site_settings')
+          .select('key, value')
+          .in('key', ['site_name_kn', 'site_name_en', 'logo_url']);
+        if (data && data.length > 0) {
+          const map: Record<string, string> = {};
+          data.forEach((r: any) => {
+            map[r.key] = typeof r.value === 'string' ? r.value : String(r.value || '');
+          });
+          setBranding((prev) => ({ ...prev, ...map }));
+        }
+      } catch {
+        // Fallback to defaults
+      }
+    }
+    loadPublicBranding();
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +85,19 @@ export default function LoginPage() {
     <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-primary-500">ವಾರ್ತಾ</h1>
+          {branding.logo_url ? (
+            <div className="flex justify-center mb-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={branding.logo_url}
+                alt={branding.site_name_kn || 'Vartha'}
+                className="h-12 w-auto object-contain"
+              />
+            </div>
+          ) : null}
+          <h1 className="text-3xl font-bold text-primary-500 font-serif-kn">
+            {branding.site_name_kn || 'ವಾರ್ತಾ'}
+          </h1>
           <p className="text-gray-600 mt-1">{t('newsroom_login')}</p>
         </div>
 

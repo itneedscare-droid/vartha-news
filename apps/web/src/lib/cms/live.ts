@@ -142,6 +142,7 @@ export async function saveLiveConfigAction(
   try {
     revalidatePath('/', 'layout');
     safeRevalidateTag('youtube-live');
+    safeRevalidateTag('public-youtube-live');
   } catch {
     // Gracefully ignored when invoked outside Next.js request context
   }
@@ -193,6 +194,7 @@ export async function activateLiveAction(): Promise<{
   try {
     revalidatePath('/', 'layout');
     safeRevalidateTag('youtube-live');
+    safeRevalidateTag('public-youtube-live');
   } catch {
     // Gracefully ignored when invoked outside Next.js request context
   }
@@ -236,6 +238,7 @@ export async function deactivateLiveAction(): Promise<{
   try {
     revalidatePath('/', 'layout');
     safeRevalidateTag('youtube-live');
+    safeRevalidateTag('public-youtube-live');
   } catch {
     // Gracefully ignored when invoked outside Next.js request context
   }

@@ -76,7 +76,8 @@ export function AdsDashboard({
   const [formEndDate, setFormEndDate] = useState('');
   const [formNotes, setFormNotes] = useState('');
   const [formSubmitting, setFormSubmitting] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingDesktop, setUploadingDesktop] = useState(false);
+  const [uploadingMobile, setUploadingMobile] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Helper translations
@@ -169,7 +170,11 @@ export function AdsDashboard({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setUploadingImage(true);
+    if (isMobile) {
+      setUploadingMobile(true);
+    } else {
+      setUploadingDesktop(true);
+    }
     setFormError(null);
 
     try {
@@ -186,7 +191,11 @@ export function AdsDashboard({
     } catch (err: any) {
       setFormError(err.message || 'Image upload failed');
     } finally {
-      setUploadingImage(false);
+      if (isMobile) {
+        setUploadingMobile(false);
+      } else {
+        setUploadingDesktop(false);
+      }
     }
   }
 
@@ -872,7 +881,7 @@ export function AdsDashboard({
       {/* CREATE / EDIT MODAL */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-gray-200 pb-3 mb-4">
               <h2 className="text-lg font-bold text-gray-900">
                 {editingAd
@@ -994,60 +1003,85 @@ export function AdsDashboard({
               </div>
 
               {/* Desktop Banner Image */}
-              <div className="border border-gray-200 rounded-xl p-3 bg-gray-50/50">
-                <label className="block font-semibold text-gray-700 mb-1">
-                  {locale === 'kn' ? 'ಡೆಸ್ಕ್‌ಟಾಪ್ ಬ್ಯಾನರ್ ಚಿತ್ರ *' : 'Desktop Banner Image *'}
-                </label>
-                <div className="flex flex-col sm:flex-row gap-3 items-center">
-                  <input
-                    type="text"
-                    required
-                    value={formImageUrl}
-                    onChange={(e) => setFormImageUrl(e.target.value)}
-                    placeholder="https://... image URL or upload below"
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-500 outline-hidden text-xs"
-                  />
-                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-semibold shadow-2xs shrink-0">
-                    <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+              {(() => {
+                const placementObj = placements.find((p) => p.code === formPlacement) || placements[0];
+                const dWidth = placementObj?.width || 728;
+                const dHeight = placementObj?.height || 90;
+
+                return (
+                  <div className="border border-gray-200 rounded-xl p-3 bg-gray-50/50 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <label className="block font-semibold text-gray-700 text-xs">
+                        {locale === 'kn' ? 'ಡೆಸ್ಕ್‌ಟಾಪ್ ಬ್ಯಾನರ್ ಚಿತ್ರ *' : 'Desktop Banner Image *'}
+                      </label>
+                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium">
+                        {locale === 'kn' ? 'ಶಿಫಾರಸು ಗಾತ್ರ:' : 'Recommended size:'} {dWidth} × {dHeight} px
+                      </span>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2 items-center">
+                      <input
+                        type="text"
+                        required
+                        value={formImageUrl}
+                        onChange={(e) => setFormImageUrl(e.target.value)}
+                        placeholder="https://... image URL or upload"
+                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-500 outline-hidden text-xs"
                       />
-                    </svg>
-                    <span>{uploadingImage ? 'Uploading...' : 'Upload to Bucket'}</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e, false)}
-                    />
-                  </label>
-                </div>
-                {formImageUrl && (
-                  <div className="mt-2 p-2 bg-white rounded-lg border border-gray-200 inline-block max-w-full">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={formImageUrl}
-                      alt="Banner Preview"
-                      className="max-h-20 object-contain rounded"
-                    />
+                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-semibold shadow-2xs shrink-0">
+                        <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                          />
+                        </svg>
+                        <span>{uploadingDesktop ? (locale === 'kn' ? 'ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Uploading...') : (formImageUrl ? (locale === 'kn' ? 'ಬದಲಾಯಿಸಿ' : 'Replace') : (locale === 'kn' ? 'ಚಿತ್ರ ಅಪ್‌ಲೋಡ್' : 'Upload Image'))}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          className="hidden"
+                          onChange={(e) => handleFileUpload(e, false)}
+                        />
+                      </label>
+                    </div>
+                    {formImageUrl && (
+                      <div className="p-2.5 bg-white rounded-lg border border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={formImageUrl}
+                          alt="Banner Preview"
+                          className="max-h-20 object-contain rounded border border-gray-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setFormImageUrl('')}
+                          className="text-xs text-red-600 hover:text-red-800 font-semibold px-2 py-1 rounded hover:bg-red-50"
+                        >
+                          {locale === 'kn' ? 'ತೆಗೆದುಹಾಕಿ' : 'Remove Image'}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                );
+              })()}
 
               {/* Mobile Banner Image (Optional) */}
-              <div className="border border-gray-200 rounded-xl p-3 bg-gray-50/50">
-                <label className="block font-semibold text-gray-700 mb-1">
-                  {locale === 'kn' ? 'ಮೊಬೈಲ್ ಬ್ಯಾನರ್ ಚಿತ್ರ (ಐಚ್ಛಿಕ)' : 'Mobile Banner Image (Optional)'}
-                </label>
-                <div className="flex flex-col sm:flex-row gap-3 items-center">
+              <div className="border border-gray-200 rounded-xl p-3 bg-gray-50/50 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <label className="block font-semibold text-gray-700 text-xs">
+                    {locale === 'kn' ? 'ಮೊಬೈಲ್ ಬ್ಯಾನರ್ ಚಿತ್ರ (ಐಚ್ಛಿಕ)' : 'Mobile Banner Image (Optional)'}
+                  </label>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+                    {locale === 'kn' ? 'ಶಿಫಾರಸು ಗಾತ್ರ: 320 × 100 px' : 'Recommended size: 320 × 100 px'}
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 items-center">
                   <input
                     type="text"
                     value={formImageMobileUrl}
                     onChange={(e) => setFormImageMobileUrl(e.target.value)}
-                    placeholder="https://... mobile image URL"
+                    placeholder="https://... mobile image URL or upload"
                     className="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-500 outline-hidden text-xs"
                   />
                   <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-semibold shadow-2xs shrink-0">
@@ -1059,7 +1093,7 @@ export function AdsDashboard({
                         d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
                       />
                     </svg>
-                    <span>Upload Mobile</span>
+                    <span>{uploadingMobile ? (locale === 'kn' ? 'ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Uploading...') : (formImageMobileUrl ? (locale === 'kn' ? 'ಬದಲಾಯಿಸಿ' : 'Replace') : (locale === 'kn' ? 'ಮೊಬೈಲ್ ಅಪ್‌ಲೋಡ್' : 'Upload Mobile'))}</span>
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/gif"
@@ -1068,6 +1102,23 @@ export function AdsDashboard({
                     />
                   </label>
                 </div>
+                {formImageMobileUrl && (
+                  <div className="p-2.5 bg-white rounded-lg border border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={formImageMobileUrl}
+                      alt="Mobile Preview"
+                      className="max-h-20 object-contain rounded border border-gray-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFormImageMobileUrl('')}
+                      className="text-xs text-red-600 hover:text-red-800 font-semibold px-2 py-1 rounded hover:bg-red-50"
+                    >
+                      {locale === 'kn' ? 'ತೆಗೆದುಹಾಕಿ' : 'Remove Mobile'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Alt Text & Priority */}

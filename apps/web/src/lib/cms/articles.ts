@@ -49,6 +49,7 @@ export interface SaveArticleInput {
   ai_generated_fields?: Record<string, unknown>;
   correction_notice?: string;
   correction_reason?: string;
+  is_autosave?: boolean;
 }
 
 /**
@@ -91,9 +92,13 @@ export async function listAdminArticles(filters: AdminArticleFilter = {}) {
   // Role visibility: Level 1 Reporter only sees own articles, unless published
   if (staff.role === ROLES.REPORTER) {
     if (filters.status && filters.status !== 'all') {
-      query = query.eq('status', filters.status).eq('author_id', staff.user.id);
+      if (filters.status === 'deleted') {
+        query = query.eq('author_id', staff.user.id).not('deleted_at', 'is', null);
+      } else {
+        query = query.eq('status', filters.status).eq('author_id', staff.user.id).is('deleted_at', null);
+      }
     } else {
-      query = query.or(`author_id.eq.${staff.user.id},status.eq.published`);
+      query = query.or(`author_id.eq.${staff.user.id},status.eq.published`).is('deleted_at', null);
     }
   } else {
     // Level 2 Editor and Level 3 Chief Editor can view all articles
@@ -534,6 +539,93 @@ export async function transitionArticleStatusAction(
   }
 
   return updatedArticle;
+}
+
+/**
+ * Deletes an article draft (authorized for the author reporter, or any editor/chief_editor).
+ * Strictly prevents deleting articles that are published, approved, or scheduled.
+ * Safely unlinks from any active assignments.
+ */
+export async function deleteDraftAction(articleId: string) {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+  const admin = createAdminClient();
+
+  // 1. Fetch article to verify existence and draft status
+  const { data: articleData, error: fetchErr } = await supabase
+    .from('articles')
+    .select('id, title, status, author_id, slug, deleted_at')
+    .eq('id', articleId)
+    .single();
+
+  if (fetchErr || !articleData) {
+    throw new Error('Draft article not found');
+  }
+
+  const article = articleData as {
+    id: string;
+    title: string;
+    status: string;
+    author_id: string;
+    slug: string | null;
+    deleted_at: string | null;
+  };
+
+  // 2. Strict status check: only drafts and changes_requested can be discarded via deleteDraftAction
+  const deletableStatuses = ['draft', 'changes_requested'];
+  if (!deletableStatuses.includes(article.status)) {
+    throw new Error(
+      `Cannot delete article: only drafts or articles with changes requested can be discarded. Current status is '${article.status}'. For published articles, use the unpublish/retract workflow.`
+    );
+  }
+
+  // 3. Authorization check: reporter can only delete own draft; editor/chief_editor can delete any draft
+  if (staff.role === ROLES.REPORTER && article.author_id !== staff.user.id) {
+    throw new Error('Unauthorized: You can only delete your own draft articles');
+  }
+
+  // 4. Safely handle any linked assignments: unlink article_id so assignment remains unblocked
+  try {
+    await admin
+      .from('assignments')
+      .update({ article_id: null })
+      .eq('article_id', articleId);
+  } catch {
+    // Non-blocking
+  }
+
+  // 5. Soft-delete the draft (set status = 'deleted' and deleted_at = now())
+  const { error: deleteErr } = await (supabase.from('articles') as any)
+    .update({
+      status: 'deleted',
+      deleted_at: new Date().toISOString(),
+    })
+    .eq('id', articleId);
+
+  if (deleteErr) {
+    throw new Error(`Failed to delete draft: ${deleteErr.message}`);
+  }
+
+  // 6. Invalidate caches
+  safeRevalidateTag('articles');
+  if (article.slug) {
+    safeRevalidateTag(`article:${article.slug}`);
+  }
+
+  // 7. Audit log
+  try {
+    await admin.from('audit_log').insert({
+      event_type: 'DRAFT_DELETED',
+      entity_type: 'article',
+      entity_id: articleId,
+      actor_id: staff.user.id,
+      old_data: { title: article.title, status: article.status },
+    });
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true };
 }
 
 /**

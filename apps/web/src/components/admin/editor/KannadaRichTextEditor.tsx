@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { uploadMediaItem } from '@/lib/cms/media';
+import { EditorImageModal, type InsertImageData } from './EditorImageModal';
+import { EditorQuoteModal, type InsertQuoteData } from './EditorQuoteModal';
+import { EditorVideoModal, type InsertVideoData } from './EditorVideoModal';
 
 interface TiptapNode {
   type: string;
@@ -61,6 +63,36 @@ function domToTiptapDoc(container: HTMLElement): { doc: TiptapDoc; plainText: st
           content: [{ type: 'text', text: el.textContent || '' }],
         });
         plainTextAcc += (el.textContent || '') + '\n\n';
+      } else if (tag === 'figure' && el.getAttribute('data-type') === 'quote') {
+        const author = el.getAttribute('data-author') || '';
+        const title = el.getAttribute('data-title') || '';
+        const portraitUrl = el.getAttribute('data-portrait') || '';
+        const quoteText = el.querySelector('blockquote')?.textContent || el.getAttribute('data-quote') || '';
+        contentNodes.push({
+          type: 'quote',
+          attrs: { author, title, portraitUrl, quote: quoteText },
+          content: [{
+            type: 'paragraph',
+            content: [{ type: 'text', text: quoteText }],
+          }],
+        });
+        plainTextAcc += `"${quoteText}" — ${author} (${title})\n\n`;
+      } else if (el.getAttribute('data-type') === 'video' || el.querySelector('iframe')) {
+        const iframe = el.querySelector('iframe');
+        const src = el.getAttribute('data-src') || iframe?.getAttribute('src') || '';
+        const videoId = el.getAttribute('data-video-id') || (function() {
+          if (!src) return '';
+          const m = src.match(/(?:embed\/|watch\?v=|youtu\.be\/|v\/|live\/)([a-zA-Z0-9_-]{11})/);
+          return m ? m[1] : '';
+        })();
+        const title = el.getAttribute('data-title') || iframe?.getAttribute('title') || '';
+        if (videoId || src) {
+          contentNodes.push({
+            type: 'video',
+            attrs: { src, videoId, title },
+          });
+          plainTextAcc += `[Video: ${title || videoId || src}]\n\n`;
+        }
       } else if (tag === 'blockquote') {
         contentNodes.push({
           type: 'blockquote',
@@ -105,12 +137,16 @@ function domToTiptapDoc(container: HTMLElement): { doc: TiptapDoc; plainText: st
         const img = tag === 'img' ? (el as HTMLImageElement) : el.querySelector('img');
         if (img && img.src) {
           const caption = el.querySelector('figcaption')?.textContent || img.title || '';
+          const width = el.getAttribute('data-width') || (el.className.includes('w-1/2') ? '50%' : el.className.includes('w-3/4') ? '75%' : '100%');
+          const aspectRatio = el.getAttribute('data-aspect-ratio') || (img.className.includes('aspect-video') ? '16:9' : img.className.includes('aspect-[4/3]') ? '4:3' : img.className.includes('aspect-square') ? '1:1' : 'original');
           contentNodes.push({
             type: 'image',
             attrs: {
               src: img.src,
               alt: img.alt || '',
               title: caption,
+              width,
+              aspectRatio,
             },
           });
         }
@@ -243,6 +279,19 @@ function tiptapDocToHtml(content: unknown, fallbackText?: string): string {
             const text = node.content?.map((c) => c.text).join('') || '';
             return `<h${level}>${escapeHtml(text)}</h${level}>`;
           }
+          if (node.type === 'quote') {
+            const author = escapeHtml(node.attrs?.author || '');
+            const designation = escapeHtml(node.attrs?.title || '');
+            const portraitUrl = escapeHtml(node.attrs?.portraitUrl || '');
+            const quoteText = escapeHtml(node.attrs?.quote || node.content?.[0]?.content?.map((c) => c.text).join('') || '');
+            return `<figure data-type="quote" data-author="${author}" data-title="${designation}" data-portrait="${portraitUrl}" data-quote="${quoteText}" class="my-4 p-4 bg-gray-50 border-l-4 border-primary-500 rounded-r-xl select-none" contenteditable="false"><div class="flex items-start gap-3"><div class="shrink-0">${portraitUrl ? `<img src="${portraitUrl}" alt="${author}" class="w-12 h-12 rounded-full object-cover border border-primary-500/20" />` : `<div class="w-12 h-12 rounded-full bg-gray-200 border flex items-center justify-center text-gray-500"><svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>`}</div><div class="flex-1 min-w-0"><blockquote class="text-gray-800 text-base italic leading-relaxed">&ldquo;${quoteText}&rdquo;</blockquote><figcaption class="mt-2 text-xs"><strong class="font-bold text-gray-900 block">${author}</strong><span class="text-gray-500 block">${designation}</span></figcaption></div></div></figure>`;
+          }
+          if (node.type === 'video') {
+            const src = escapeHtml(node.attrs?.src || '');
+            const videoId = escapeHtml(node.attrs?.videoId || '');
+            const title = escapeHtml(node.attrs?.title || '');
+            return `<div data-type="video" data-src="${src}" data-video-id="${videoId}" data-title="${title}" class="my-4 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-sm" contenteditable="false"><iframe src="https://www.youtube-nocookie.com/embed/${videoId}?rel=0" title="${title}" class="w-full h-full border-0 pointer-events-none" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`;
+          }
           if (node.type === 'blockquote') {
             const text = node.content?.[0]?.content?.map((c) => c.text).join('') || '';
             return `<blockquote>${escapeHtml(text)}</blockquote>`;
@@ -263,7 +312,11 @@ function tiptapDocToHtml(content: unknown, fallbackText?: string): string {
             if (!isSafeEditorImageSrc(node.attrs?.src)) {
               return '';
             }
-            return `<figure><img src="${escapeHtml(node.attrs?.src)}" alt="${escapeHtml(node.attrs?.alt || '')}" /><figcaption>${escapeHtml(node.attrs?.title || '')}</figcaption></figure>`;
+            const width = node.attrs?.width;
+            const widthClass = width === '50%' ? 'w-1/2 mx-auto' : width === '75%' ? 'w-3/4 mx-auto' : 'w-full';
+            const aspect = node.attrs?.aspectRatio;
+            const aspectClass = aspect === '16:9' ? 'aspect-video' : aspect === '4:3' ? 'aspect-[4/3]' : aspect === '1:1' ? 'aspect-square' : '';
+            return `<figure data-width="${escapeHtml(width || '100%')}" data-aspect-ratio="${escapeHtml(aspect || 'original')}" class="my-4 text-center ${widthClass}"><img src="${escapeHtml(node.attrs?.src)}" alt="${escapeHtml(node.attrs?.alt || '')}" title="${escapeHtml(node.attrs?.title || '')}" class="rounded-lg shadow-sm mx-auto ${aspectClass}" /><figcaption class="text-xs text-gray-500 italic mt-1.5 text-center">${escapeHtml(node.attrs?.title || '')}</figcaption></figure>`;
           }
           const pText = node.content?.map((c) => c.text).join('') || '';
           return `<p>${escapeHtml(pText)}</p>`;
@@ -291,11 +344,13 @@ export function KannadaRichTextEditor({
   locale = 'kn',
 }: KannadaRichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
   const [wordCount, setWordCount] = useState(0);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [imageModalData, setImageModalData] = useState<InsertImageData | null>(null);
+  const [editingImage, setEditingImage] = useState<HTMLElement | null>(null);
+  const [quoteModalOpen, setQuoteModalOpen] = useState(false);
+  const [videoModalOpen, setVideoModalOpen] = useState(false);
 
   useEffect(() => {
     if (editorRef.current) {
@@ -338,19 +393,43 @@ export function KannadaRichTextEditor({
 
   function triggerImagePicker() {
     saveSelection();
-    setUploadError(null);
-    fileInputRef.current?.click();
+    setEditingImage(null);
+    setImageModalData(null);
+    setImageModalOpen(true);
   }
 
-  function insertImageAtCursor(imageUrl: string, altText = '') {
+  function handleEditorClick(e: React.MouseEvent) {
+    saveSelection();
+    const target = e.target as HTMLElement;
+    if (target.tagName.toLowerCase() === 'img') {
+      const img = target as HTMLImageElement;
+      const figure = img.closest('figure') || img.parentElement;
+      if (figure && figure.getAttribute('data-type') === 'quote') {
+        return; // Part of quote block
+      }
+      const figEl = (figure?.tagName.toLowerCase() === 'figure' ? figure : img) as HTMLElement;
+      const caption = figEl.querySelector('figcaption')?.textContent || img.title || '';
+      const width = (figEl.getAttribute('data-width') as any) || (figEl.className.includes('w-1/2') ? '50%' : figEl.className.includes('w-3/4') ? '75%' : '100%');
+      const aspectRatio = (figEl.getAttribute('data-aspect-ratio') as any) || (img.className.includes('aspect-video') ? '16:9' : img.className.includes('aspect-[4/3]') ? '4:3' : img.className.includes('aspect-square') ? '1:1' : 'original');
+
+      setEditingImage(figEl);
+      setImageModalData({
+        url: img.src,
+        altText: img.alt || '',
+        caption,
+        width,
+        aspectRatio,
+      });
+      setImageModalOpen(true);
+    }
+  }
+
+  function insertQuoteAtCursor(data: InsertQuoteData) {
     const editor = editorRef.current;
     if (!editor) return;
 
     editor.focus();
-
     let range = savedRangeRef.current;
-
-    // If selection was lost or never inside editor, point to end of editor
     if (!range || !editor.contains(range.commonAncestorContainer)) {
       range = document.createRange();
       range.selectNodeContents(editor);
@@ -358,18 +437,74 @@ export function KannadaRichTextEditor({
     }
 
     const figure = document.createElement('figure');
-    figure.className = 'my-4';
-    const img = document.createElement('img');
-    img.src = imageUrl;
-    img.alt = altText || '';
-    img.className = 'rounded-lg max-h-[400px] w-auto shadow-sm';
-    figure.appendChild(img);
+    figure.setAttribute('data-type', 'quote');
+    figure.setAttribute('data-author', data.author);
+    figure.setAttribute('data-title', data.designation);
+    figure.setAttribute('data-portrait', data.portraitUrl || '');
+    figure.setAttribute('data-quote', data.quote);
+    figure.contentEditable = 'false';
+    figure.className = 'my-4 p-4 bg-gray-50 border-l-4 border-primary-500 rounded-r-xl select-none';
 
-    const figcaption = document.createElement('figcaption');
-    figcaption.className = 'text-xs text-gray-500 italic mt-1 text-center';
-    figure.appendChild(figcaption);
+    figure.innerHTML = `
+      <div class="flex items-start gap-3">
+        <div class="shrink-0">
+          ${data.portraitUrl ? `<img src="${escapeHtml(data.portraitUrl)}" alt="${escapeHtml(data.author)}" class="w-12 h-12 rounded-full object-cover border border-primary-500/20" />` : `<div class="w-12 h-12 rounded-full bg-gray-200 border flex items-center justify-center text-gray-500"><svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>`}
+        </div>
+        <div class="flex-1 min-w-0">
+          <blockquote class="text-gray-800 text-base italic leading-relaxed">&ldquo;${escapeHtml(data.quote)}&rdquo;</blockquote>
+          ${(data.author || data.designation) ? `<figcaption class="mt-2 text-xs"><strong class="font-bold text-gray-900 block">${escapeHtml(data.author)}</strong><span class="text-gray-500 block">${escapeHtml(data.designation)}</span></figcaption>` : ''}
+        </div>
+      </div>
+    `;
 
-    // Find the top-level block within editor containing the range
+    insertNodeAtCursor(figure);
+    handleInput();
+  }
+
+  function insertVideoAtCursor(data: InsertVideoData) {
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    editor.focus();
+    let range = savedRangeRef.current;
+    if (!range || !editor.contains(range.commonAncestorContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+    }
+
+    const container = document.createElement('div');
+    container.setAttribute('data-type', 'video');
+    container.setAttribute('data-src', data.src);
+    container.setAttribute('data-video-id', data.videoId);
+    container.setAttribute('data-title', data.title || '');
+    container.contentEditable = 'false';
+    container.className = 'my-4 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-sm select-none';
+
+    container.innerHTML = `
+      <iframe
+        src="https://www.youtube-nocookie.com/embed/${escapeHtml(data.videoId)}?rel=0"
+        title="${escapeHtml(data.title || 'YouTube Video')}"
+        class="w-full h-full border-0 pointer-events-none"
+        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+      ></iframe>
+    `;
+
+    insertNodeAtCursor(container);
+    handleInput();
+  }
+
+  function insertNodeAtCursor(element: HTMLElement) {
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    let range = savedRangeRef.current;
+    if (!range || !editor.contains(range.commonAncestorContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+    }
+
     let block: Node | null = range.startContainer;
     while (block && block.parentNode !== editor) {
       block = block.parentNode;
@@ -378,171 +513,93 @@ export function KannadaRichTextEditor({
     if (block && editor.contains(block)) {
       const isBlockEmpty =
         (!block.textContent || block.textContent.trim() === '') &&
-        !(block as HTMLElement).querySelector?.('img');
+        !(block as HTMLElement).querySelector?.('img, iframe, figure');
 
       if (isBlockEmpty) {
-        // Replace empty block with figure and a trailing editable paragraph
-        editor.replaceChild(figure, block);
-        const nextP = document.createElement('p');
-        nextP.innerHTML = '<br>';
-        editor.insertBefore(nextP, figure.nextSibling);
-
-        const newRange = document.createRange();
-        newRange.setStart(nextP, 0);
-        newRange.collapse(true);
-        const sel = window.getSelection();
-        sel?.removeAllRanges();
-        sel?.addRange(newRange);
-        savedRangeRef.current = newRange;
+        editor.replaceChild(element, block);
       } else {
-        // Block has content: split at cursor position
-        range.deleteContents();
-
-        const afterRange = document.createRange();
-        afterRange.setStart(range.endContainer, range.endOffset);
-        afterRange.setEndAfter(block.lastChild || block);
-        const afterContent = afterRange.extractContents();
-
-        editor.insertBefore(figure, block.nextSibling);
-
-        const tag = (block as HTMLElement).tagName?.toLowerCase() || 'p';
-        const afterBlock = document.createElement(tag);
-        afterBlock.appendChild(afterContent);
-        if (!afterBlock.textContent?.trim() && !afterBlock.querySelector('img')) {
-          afterBlock.innerHTML = '<br>';
-        }
-        editor.insertBefore(afterBlock, figure.nextSibling);
-
-        const newRange = document.createRange();
-        newRange.setStart(afterBlock, 0);
-        newRange.collapse(true);
-        const sel = window.getSelection();
-        sel?.removeAllRanges();
-        sel?.addRange(newRange);
-        savedRangeRef.current = newRange;
+        editor.insertBefore(element, block.nextSibling);
       }
     } else {
-      // Range is directly on the editor container root
-      range.deleteContents();
-      range.insertNode(figure);
-
-      const nextP = document.createElement('p');
-      nextP.innerHTML = '<br>';
-      editor.insertBefore(nextP, figure.nextSibling);
-
-      const newRange = document.createRange();
-      newRange.setStart(nextP, 0);
-      newRange.collapse(true);
-      const sel = window.getSelection();
-      sel?.removeAllRanges();
-      sel?.addRange(newRange);
-      savedRangeRef.current = newRange;
+      editor.appendChild(element);
     }
 
+    const nextP = document.createElement('p');
+    nextP.innerHTML = '<br>';
+    editor.insertBefore(nextP, element.nextSibling);
+
+    const newRange = document.createRange();
+    newRange.setStart(nextP, 0);
+    newRange.collapse(true);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(newRange);
+    savedRangeRef.current = newRange;
+  }
+
+  function insertImageAtCursor(opts: InsertImageData | string, legacyAlt = '') {
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    const data: InsertImageData =
+      typeof opts === 'string'
+        ? { url: opts, altText: legacyAlt, caption: '', aspectRatio: 'original', width: '100%' }
+        : opts;
+
+    editor.focus();
+
+    const widthClass =
+      data.width === '50%'
+        ? 'w-1/2 mx-auto'
+        : data.width === '75%'
+        ? 'w-3/4 mx-auto'
+        : 'w-full';
+
+    const aspectClass =
+      data.aspectRatio === '16:9'
+        ? 'aspect-video w-full object-cover'
+        : data.aspectRatio === '4:3'
+        ? 'aspect-[4/3] w-full object-cover'
+        : data.aspectRatio === '1:1'
+        ? 'aspect-square w-auto object-cover'
+        : 'w-auto max-h-[500px] object-cover';
+
+    const figure = document.createElement('figure');
+    figure.setAttribute('data-width', data.width);
+    figure.setAttribute('data-aspect-ratio', data.aspectRatio);
+    figure.className = `my-4 text-center ${widthClass}`;
+
+    const img = document.createElement('img');
+    img.src = data.url;
+    img.alt = data.altText || '';
+    img.title = data.caption || data.altText || '';
+    img.className = `rounded-lg shadow-sm mx-auto ${aspectClass}`;
+    figure.appendChild(img);
+
+    if (data.caption) {
+      const figcaption = document.createElement('figcaption');
+      figcaption.className = 'text-xs text-gray-500 italic mt-1.5 text-center';
+      figcaption.textContent = data.caption;
+      figure.appendChild(figcaption);
+    }
+
+    // If we are replacing an existing image in-place:
+    if (editingImage && editor.contains(editingImage)) {
+      editor.replaceChild(figure, editingImage);
+      setEditingImage(null);
+      setImageModalData(null);
+      handleInput();
+      return;
+    }
+
+    insertNodeAtCursor(figure);
     handleInput();
   }
 
-  async function handleImageFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = ''; // allow selecting same file again if retrying
-    if (!file) return;
-
-    // 1. Validate file format
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
-    const allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'];
-    const fileExt = (file.name.split('.').pop() || '').toLowerCase();
-    const fileMime = (file.type || '').toLowerCase();
-
-    if (!allowedTypes.includes(fileMime) || !allowedExts.includes(fileExt)) {
-      setUploadError(
-        locale === 'kn'
-          ? 'ಅಮಾನ್ಯ ಚಿತ್ರ ಸ್ವರೂಪ. ಕೇವಲ JPEG, PNG, WebP, AVIF, GIF ಬೆಂಬಲಿತವಾಗಿದೆ.'
-          : 'Unsupported image format. Allowed: JPEG, PNG, WebP, AVIF, GIF.'
-      );
-      return;
-    }
-
-    // 2. Validate file size (15MB max)
-    const maxSize = 15 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setUploadError(
-        locale === 'kn'
-          ? 'ಚಿತ್ರದ ಗಾತ್ರ 15MB ಗಿಂತ ಹೆಚ್ಚಿರಬಾರದು.'
-          : 'Image file size exceeds maximum limit of 15MB.'
-      );
-      return;
-    }
-
-    setIsUploading(true);
-    setUploadError(null);
-
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('alt_text_kn', file.name.replace(/\.[^/.]+$/, ''));
-      formData.append('caption_kn', '');
-
-      const mediaRecord = await uploadMediaItem(formData);
-      const publicUrl = mediaRecord?.storage_path_public;
-
-      if (!publicUrl) {
-        throw new Error(
-          locale === 'kn'
-            ? 'ಚಿತ್ರದ URL ಪಡೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.'
-            : 'Failed to retrieve uploaded image URL.'
-        );
-      }
-
-      insertImageAtCursor(publicUrl, file.name.replace(/\.[^/.]+$/, ''));
-    } catch (err: any) {
-      const errMsg = String(err?.message || '');
-      const isServerActionLimit =
-        errMsg.includes('Server Components render') ||
-        errMsg.includes('Body exceeded') ||
-        errMsg.includes('digest') ||
-        errMsg.includes('413') ||
-        errMsg.includes('too large') ||
-        err?.statusCode === 413;
-
-      if (isServerActionLimit) {
-        setUploadError(
-          locale === 'kn'
-            ? 'ಚಿತ್ರ ಅಪ್ಲೋಡ್ ವಿಫಲವಾಗಿದೆ. ಚಿತ್ರದ ಗಾತ್ರ ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ ಅಥವಾ ಸರ್ವರ್ ದೋಷ ಉಂಟಾಗಿದೆ.'
-            : 'Image upload failed. The file is too large or a server error occurred.'
-        );
-      } else {
-        setUploadError(
-          errMsg ||
-            (locale === 'kn' ? 'ಚಿತ್ರ ಅಪ್‌ಲೋಡ್ ವಿಫಲವಾಗಿದೆ.' : 'Image upload failed.')
-        );
-      }
-    } finally {
-      setIsUploading(false);
-    }
-  }
-
   return (
-    <div className="border border-gray-300 rounded-xl overflow-hidden bg-white shadow-xs focus-within:ring-2 focus-within:ring-primary-500/20 focus:border-primary-500 transition-all">
-      {/* Upload error banner */}
-      {uploadError && (
-        <div className="bg-red-50 border-b border-red-200 px-4 py-2 text-xs text-red-700 flex items-center justify-between">
-          <span className="flex items-center gap-1.5">
-            <span>⚠️</span>
-            <span>{uploadError}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setUploadError(null)}
-            className="text-red-500 hover:text-red-700 font-bold ml-2 text-sm leading-none"
-            aria-label="Dismiss error"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* Formatting Toolbar */}
-      <div className="bg-gray-50 border-b border-gray-200 px-3 py-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-700 select-none">
+    <div className="border border-gray-300 rounded-xl bg-white shadow-xs focus-within:ring-2 focus-within:ring-primary-500/20 focus:border-primary-500 transition-all">
+      {/* Sticky Formatting Toolbar */}
+      <div className="sticky top-16 z-10 bg-gray-50/95 backdrop-blur-xs border-b border-gray-200 px-3 py-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-700 select-none rounded-t-xl">
         {/* Headings */}
         <button
           type="button"
@@ -629,46 +686,63 @@ export function KannadaRichTextEditor({
 
         <span className="w-px h-5 bg-gray-300 mx-1" />
 
-        {/* Media Embed */}
+        {/* Media Embed: Opens Media Gallery & Upload Modal */}
         <button
           type="button"
-          disabled={isUploading}
           onMouseDown={(e) => {
             e.preventDefault();
             saveSelection();
           }}
           onClick={triggerImagePicker}
-          className={`px-2.5 py-1 rounded-md text-gray-700 transition-colors flex items-center gap-1 ${
-            isUploading ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'hover:bg-gray-200'
-          }`}
-          title="Insert Image"
+          className="px-2.5 py-1 rounded-md text-gray-700 hover:bg-gray-200 transition-colors flex items-center gap-1 cursor-pointer"
+          title="Insert Image (Gallery or Upload)"
           aria-label="Insert Image"
         >
-          {isUploading ? (
-            <>
-              <svg className="w-3.5 h-3.5 animate-spin text-primary-600" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-              </svg>
-              <span>{locale === 'kn' ? 'ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Uploading...'}</span>
-            </>
-          ) : (
-            <>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <span>ಚಿತ್ರ ಸೇರಿಸಿ</span>
-            </>
-          )}
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>ಚಿತ್ರ ಸೇರಿಸಿ</span>
         </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
-          onChange={handleImageFileSelect}
-          className="hidden"
-          aria-hidden="true"
-        />
+
+        {/* Video Embed: Opens YouTube Video Modal */}
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            saveSelection();
+          }}
+          onClick={() => {
+            saveSelection();
+            setVideoModalOpen(true);
+          }}
+          className="px-2.5 py-1 rounded-md text-gray-700 hover:bg-gray-200 transition-colors flex items-center gap-1 cursor-pointer"
+          title="Insert Video"
+          aria-label="Insert Video"
+        >
+          <svg className="w-3.5 h-3.5 text-red-600 fill-current" viewBox="0 0 24 24">
+            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+          </svg>
+          <span>ವೀಡಿಯೋ</span>
+        </button>
+
+        {/* Quote Block: Opens Quote with Person Modal */}
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            saveSelection();
+          }}
+          onClick={() => {
+            saveSelection();
+            setQuoteModalOpen(true);
+          }}
+          className="px-2.5 py-1 rounded-md text-gray-700 hover:bg-gray-200 transition-colors flex items-center gap-1 cursor-pointer"
+          title="Insert Quote with Person"
+          aria-label="Insert Quote"
+        >
+          <span className="font-serif font-black text-primary-700">&ldquo;</span>
+          <span>ಹೇಳಿಕೆ</span>
+        </button>
 
         {/* Word count display */}
         <div className="ml-auto text-xs text-gray-400 font-mono">
@@ -680,6 +754,7 @@ export function KannadaRichTextEditor({
       <div
         ref={editorRef}
         contentEditable
+        onClick={handleEditorClick}
         onInput={handleInput}
         onKeyUp={saveSelection}
         onMouseUp={saveSelection}
@@ -687,8 +762,38 @@ export function KannadaRichTextEditor({
         onSelect={saveSelection}
         onBlur={saveSelection}
         data-placeholder={placeholder}
-        className="min-h-[380px] p-6 text-gray-900 text-lg leading-relaxed focus:outline-hidden font-sans font-normal [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-4 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:my-3 [&_p]:mb-4 [&_blockquote]:border-l-4 [&_blockquote]:border-primary-500 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:my-4 [&_blockquote]:bg-gray-50 [&_blockquote]:py-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-4 [&_img]:rounded-lg [&_img]:my-4 [&_img]:max-h-[400px]"
+        className="min-h-[380px] p-6 text-gray-900 text-lg leading-relaxed focus:outline-hidden font-sans font-normal [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-4 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:my-3 [&_p]:mb-4 [&_blockquote]:border-l-4 [&_blockquote]:border-primary-500 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:my-4 [&_blockquote]:bg-gray-50 [&_blockquote]:py-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-4 [&_img]:rounded-lg [&_img]:my-4 [&_img]:max-h-[500px] [&_figure]:cursor-pointer hover:[&_figure]:ring-1 hover:[&_figure]:ring-primary-400/40 rounded-lg transition-all"
+      />
+
+      {/* Media Selection & Staging Modal */}
+      <EditorImageModal
+        isOpen={imageModalOpen}
+        onClose={() => {
+          setImageModalOpen(false);
+          setEditingImage(null);
+          setImageModalData(null);
+        }}
+        onInsert={(data) => insertImageAtCursor(data)}
+        locale={locale}
+        initialData={imageModalData}
+      />
+
+      {/* Quote Block Modal */}
+      <EditorQuoteModal
+        isOpen={quoteModalOpen}
+        onClose={() => setQuoteModalOpen(false)}
+        onInsert={(data) => insertQuoteAtCursor(data)}
+        locale={locale}
+      />
+
+      {/* Video Embed Modal */}
+      <EditorVideoModal
+        isOpen={videoModalOpen}
+        onClose={() => setVideoModalOpen(false)}
+        onInsert={(data) => insertVideoAtCursor(data)}
+        locale={locale}
       />
     </div>
   );
 }
+

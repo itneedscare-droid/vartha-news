@@ -14,6 +14,7 @@ export interface Database {
           id: string;
           email: string;
           full_name: string;
+          username: string | null;
           display_name_kn: string | null;
           display_name_en: string | null;
           avatar_url: string | null;
@@ -31,6 +32,7 @@ export interface Database {
           id: string;
           email: string;
           full_name: string;
+          username?: string | null;
           display_name_kn?: string | null;
           display_name_en?: string | null;
           avatar_url?: string | null;
@@ -48,6 +50,7 @@ export interface Database {
           id?: string;
           email?: string;
           full_name?: string;
+          username?: string | null;
           display_name_kn?: string | null;
           display_name_en?: string | null;
           avatar_url?: string | null;

@@ -177,13 +177,35 @@ export function Header({
 
           {/* Masthead Branding */}
           <div className="text-center lg:text-left flex-1 lg:flex-none shrink-0">
-            <Link href={locale === 'en' ? '/en' : '/'} className="inline-block group">
-              <h1 className="font-serif-kn text-3xl sm:text-5xl font-black text-[#a1000c] tracking-tight leading-none group-hover:text-[#c81e1e] transition-colors">
-                {siteName}
-              </h1>
-              <p className="text-[11px] sm:text-xs font-bold text-[#5c5b59] tracking-widest mt-1 uppercase">
-                {siteTagline}
-              </p>
+            <Link href={locale === 'en' ? '/en' : '/'} className="inline-block group" data-testid="header-brand-link">
+              {branding.logo_url && isSafePublicImageUrl(branding.logo_url) ? (
+                <div className="flex items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={branding.logo_url}
+                    alt={siteName}
+                    data-testid="header-logo"
+                    className="h-10 sm:h-12 w-auto object-contain"
+                  />
+                  <div className="hidden sm:block">
+                    <span className="font-serif-kn text-xl sm:text-2xl font-black text-[#a1000c] tracking-tight leading-none group-hover:text-[#c81e1e] transition-colors block">
+                      {siteName}
+                    </span>
+                    <span className="text-[10px] font-bold text-[#5c5b59] tracking-widest uppercase block">
+                      {siteTagline}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <h1 className="font-serif-kn text-3xl sm:text-5xl font-black text-[#a1000c] tracking-tight leading-none group-hover:text-[#c81e1e] transition-colors">
+                    {siteName}
+                  </h1>
+                  <p className="text-[11px] sm:text-xs font-bold text-[#5c5b59] tracking-widest mt-1 uppercase">
+                    {siteTagline}
+                  </p>
+                </>
+              )}
             </Link>
           </div>
 

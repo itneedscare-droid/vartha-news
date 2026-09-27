@@ -39,9 +39,9 @@ export default function MfaVerificationPage({ params }: MfaPageProps) {
           throw aalError;
         }
 
-        // If session is already verified at AAL2, proceed to dashboard
+        // If session is already verified at AAL2, proceed to dashboard with clean layout mount
         if (aalData?.currentLevel === 'aal2') {
-          router.push(`/${locale}/admin/dashboard`);
+          window.location.replace(`/${locale}/admin/dashboard`);
           return;
         }
 
@@ -145,9 +145,9 @@ export default function MfaVerificationPage({ params }: MfaPageProps) {
       setMode('verified');
       router.refresh();
 
-      // Redirect directly to dashboard
+      // Cleanly transition to dashboard with full document remount to initialize CMS layout (AdminSidebar & AdminHeader)
       setTimeout(() => {
-        router.push(`/${locale}/admin/dashboard`);
+        window.location.replace(`/${locale}/admin/dashboard`);
       }, 500);
     } catch (err: any) {
       setError(

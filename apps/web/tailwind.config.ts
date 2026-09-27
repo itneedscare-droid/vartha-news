@@ -17,11 +17,12 @@ const config: Config = {
           200: '#c7d2fe',
           300: '#a5b4fc',
           400: '#818cf8',
-          500: '#1a365d',
+          500: 'var(--color-primary-500, #1a365d)',
           600: '#15294a',
           700: '#101e38',
           800: '#0b1426',
           900: '#060a13',
+          DEFAULT: 'var(--color-primary, #1a365d)',
         },
         accent: {
           50: '#fef2f2',

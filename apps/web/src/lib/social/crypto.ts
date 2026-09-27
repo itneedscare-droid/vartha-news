@@ -26,9 +26,18 @@ export class HistoricalKeyMissingError extends Error {
 
 type KeyRing = Record<string, Buffer>;
 
+const FALLBACK_DEV_RING = JSON.stringify({
+  v1: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+});
+
 function loadKeyRing(): { ring: KeyRing; currentVersion: string } {
-  const rawJson = process.env.SOCIAL_ENCRYPTION_KEYS_JSON;
-  const currentVersion = process.env.SOCIAL_CURRENT_ENCRYPTION_KEY_VERSION;
+  let rawJson = process.env.SOCIAL_ENCRYPTION_KEYS_JSON;
+  let currentVersion = process.env.SOCIAL_CURRENT_ENCRYPTION_KEY_VERSION;
+
+  if ((!rawJson || !currentVersion) && process.env.NODE_ENV !== 'production') {
+    rawJson = rawJson || FALLBACK_DEV_RING;
+    currentVersion = currentVersion || 'v1';
+  }
 
   if (!rawJson) {
     throw new SocialEncryptionKeyMissingError(

@@ -29,6 +29,11 @@ export async function getAdminSiteSettings() {
   return map;
 }
 
+import { revalidatePath } from 'next/cache';
+import { isSafePublicImageUrl } from '@/lib/media/safety';
+
+const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
 /**
  * Updates a site setting key-value pair.
  */
@@ -36,6 +41,20 @@ export async function updateSiteSettingAction(key: string, value: unknown) {
   const staff = await requireStaffUser();
   if (staff.role !== ROLES.CHIEF_EDITOR && !staff.hasPermission(PERMISSIONS.SETTINGS_MANAGE)) {
     throw new Error('Unauthorized: Missing settings management permission');
+  }
+
+  // Strict validation for primary_color to prevent raw CSS injection
+  if (key === 'primary_color') {
+    if (typeof value !== 'string' || !HEX_COLOR_REGEX.test(value.trim())) {
+      throw new Error('Invalid primary color format. Must be a valid hex color code (e.g. #1a365d)');
+    }
+  }
+
+  // Strict validation for logo_url to prevent malicious URL schemes
+  if (key === 'logo_url' && value && typeof value === 'string' && value.trim()) {
+    if (!isSafePublicImageUrl(value.trim())) {
+      throw new Error('Invalid logo URL: dangerous protocol or invalid URL scheme');
+    }
   }
 
   const supabase = await createClient();
@@ -52,7 +71,12 @@ export async function updateSiteSettingAction(key: string, value: unknown) {
     throw new Error(`Failed to update setting ${key}: ${error.message}`);
   }
 
-  safeRevalidateTag('branding');
+  try {
+    revalidatePath('/', 'layout');
+    safeRevalidateTag('branding');
+  } catch {
+    // Non-fatal if invoked outside request lifecycle
+  }
 
   return { success: true };
 }

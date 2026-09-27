@@ -94,40 +94,62 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
   const todayIso = new Date();
   todayIso.setHours(0, 0, 0, 0);
 
-  const [pendingRes, publishedTodayRes, scheduledRes, breakingCountRes, staffCountRes] =
-    await Promise.all([
-      supabase
-        .from('articles')
-        .select(`
-          *,
-          author:profiles!articles_author_id_fkey(full_name, display_name_kn)
-        `)
-        .in('status', ['submitted', 'in_review'])
-        .is('deleted_at', null)
-        .order('updated_at', { ascending: false })
-        .limit(20),
-      supabase
-        .from('articles')
-        .select('*')
-        .eq('status', 'published')
-        .gte('published_at', todayIso.toISOString())
-        .is('deleted_at', null),
-      supabase
-        .from('articles')
-        .select('*')
-        .eq('status', 'scheduled')
-        .is('deleted_at', null),
-      supabase
-        .from('articles')
-        .select('*', { count: 'exact', head: true })
-        .eq('is_breaking', true)
-        .eq('status', 'published')
-        .is('deleted_at', null),
-      supabase
-        .from('profiles')
-        .select('*', { count: 'exact', head: true })
-        .eq('is_active', true),
-    ]);
+  const [
+    pendingRes,
+    publishedTodayRes,
+    scheduledRes,
+    breakingCountRes,
+    staffCountRes,
+    pollsRunningRes,
+    pollVotesCountRes,
+    liveConfigRes,
+  ] = await Promise.all([
+    supabase
+      .from('articles')
+      .select(`
+        *,
+        author:profiles!articles_author_id_fkey(full_name, display_name_kn)
+      `)
+      .in('status', ['submitted', 'in_review'])
+      .is('deleted_at', null)
+      .order('updated_at', { ascending: false })
+      .limit(20),
+    supabase
+      .from('articles')
+      .select('*')
+      .eq('status', 'published')
+      .gte('published_at', todayIso.toISOString())
+      .is('deleted_at', null),
+    supabase
+      .from('articles')
+      .select('*')
+      .eq('status', 'scheduled')
+      .is('deleted_at', null),
+    supabase
+      .from('articles')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_breaking', true)
+      .eq('status', 'published')
+      .is('deleted_at', null),
+    supabase
+      .from('profiles')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_active', true),
+    supabase
+      .from('polls')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_active', true)
+      .is('deleted_at', null)
+      .in('status', ['active', 'published']),
+    supabase
+      .from('poll_votes')
+      .select('*', { count: 'exact', head: true }),
+    supabase
+      .from('youtube_live_config')
+      .select('is_active')
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   return (
     <ChiefEditorDashboard
@@ -137,6 +159,9 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
       scheduledArticles={(scheduledRes.data || []) as unknown as Article[]}
       breakingCount={breakingCountRes.count || 0}
       activeStaffCount={staffCountRes.count || 0}
+      pollsRunningCount={pollsRunningRes.count || 0}
+      totalVotesCount={pollVotesCountRes.count || 0}
+      isLiveOn={Boolean((liveConfigRes.data as any)?.is_active)}
       locale={locale}
     />
   );

@@ -25,6 +25,8 @@ const inter = Inter({
   variable: '--font-inter',
 });
 
+import { getBranding } from '@/lib/branding/config';
+
 export default async function LocaleLayout({
   children,
   params,
@@ -38,7 +40,15 @@ export default async function LocaleLayout({
     notFound();
   }
 
-  const messages = await getMessages();
+  const [messages, branding] = await Promise.all([
+    getMessages(),
+    getBranding(),
+  ]);
+
+  const rawColor = branding.primary_color || '#1a365d';
+  const safePrimaryColor = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawColor.trim())
+    ? rawColor.trim()
+    : '#1a365d';
 
   return (
     <html
@@ -46,6 +56,20 @@ export default async function LocaleLayout({
       dir="ltr"
       className={`${notoSansKannada.variable} ${notoSerifKannada.variable} ${inter.variable}`}
     >
+      <head>
+        <style
+          id="dynamic-branding-theme"
+          dangerouslySetInnerHTML={{
+            __html: `
+              :root {
+                --color-primary: ${safePrimaryColor};
+                --color-primary-500: ${safePrimaryColor};
+                --brand-primary: ${safePrimaryColor};
+              }
+            `,
+          }}
+        />
+      </head>
       <body className="font-sans antialiased bg-white text-gray-900">
         <NextIntlClientProvider messages={messages}>
           {children}

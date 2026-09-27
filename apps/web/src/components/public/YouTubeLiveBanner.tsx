@@ -1,4 +1,7 @@
 import React from 'react';
+import { YouTubeLivePlayer } from './YouTubeLivePlayer';
+
+export { YouTubeLivePlayer };
 
 export interface YouTubeLiveConfigData {
   id: string;
@@ -20,6 +23,10 @@ export function YouTubeLiveBanner({
   locale = 'kn',
   embedPlayer = false,
 }: YouTubeLiveBannerProps) {
+  if (embedPlayer) {
+    return <YouTubeLivePlayer config={config} locale={locale} />;
+  }
+
   if (!config || !config.is_active || !config.youtube_video_id) {
     return null;
   }

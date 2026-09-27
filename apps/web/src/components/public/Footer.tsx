@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { isSafePublicImageUrl } from '@/lib/media/safety';
 
 export interface FooterProps {
   branding: Record<string, string>;
@@ -40,13 +41,35 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
           {/* Column 1 & 2: Brand & Mission */}
           <div className="lg:col-span-2 space-y-4">
             <div>
-              <Link href={locale === 'en' ? '/en' : '/'} className="inline-block">
-                <h3 className="font-serif-kn text-2xl sm:text-3xl font-black text-white tracking-tight">
-                  {siteName}
-                </h3>
-                <p className="text-[11px] font-bold text-[#dc2626] tracking-widest uppercase mt-0.5">
-                  {siteTagline}
-                </p>
+              <Link href={locale === 'en' ? '/en' : '/'} className="inline-block" data-testid="footer-brand-link">
+                {branding.logo_url && isSafePublicImageUrl(branding.logo_url) ? (
+                  <div className="flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={branding.logo_url}
+                      alt={siteName}
+                      data-testid="footer-logo"
+                      className="h-10 w-auto object-contain brightness-0 invert"
+                    />
+                    <div>
+                      <h3 className="font-serif-kn text-xl font-black text-white tracking-tight">
+                        {siteName}
+                      </h3>
+                      <p className="text-[10px] font-bold text-[#dc2626] tracking-widest uppercase">
+                        {siteTagline}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <h3 className="font-serif-kn text-2xl sm:text-3xl font-black text-white tracking-tight">
+                      {siteName}
+                    </h3>
+                    <p className="text-[11px] font-bold text-[#dc2626] tracking-widest uppercase mt-0.5">
+                      {siteTagline}
+                    </p>
+                  </>
+                )}
               </Link>
             </div>
             <p className="text-gray-400 text-xs sm:text-sm leading-relaxed max-w-md">

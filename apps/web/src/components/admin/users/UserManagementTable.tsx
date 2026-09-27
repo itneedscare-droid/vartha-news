@@ -4,8 +4,12 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   inviteStaffUserAction,
+  createStaffUserDirectAction,
   updateUserRoleAction,
   toggleUserActiveAction,
+  resetStaffPasswordAction,
+  updateStaffProfileAction,
+  deleteStaffUserAction,
 } from '@/lib/cms/users';
 import {
   ROLES,
@@ -29,52 +33,183 @@ export function UserManagementTable({
   const [userList, setUserList] = useState<Profile[]>(users);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
-  const [inviteModalOpen, setInviteModalOpen] = useState(false);
 
-  // Invite state
+  // Add User Modal
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addMode, setAddMode] = useState<'invite' | 'direct'>('invite');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
-  const [selectedRole, setSelectedRole] = useState<Role>(ROLES.REPORTER);
+  const [username, setUsername] = useState('');
+  const [displayNameKn, setDisplayNameKn] = useState('');
   const [phone, setPhone] = useState('');
-  const [inviting, setInviting] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<Role>(ROLES.REPORTER);
+  const [tempPassword, setTempPassword] = useState('');
+  const [submittingUser, setSubmittingUser] = useState(false);
+
+  // Link/Result Announcement Modal
+  const [resultModal, setResultModal] = useState<{
+    title: string;
+    message: string;
+    link?: string;
+  } | null>(null);
+
+  // View Details Modal
+  const [viewingUser, setViewingUser] = useState<Profile | null>(null);
+
+  // Edit Profile Modal
+  const [editingUser, setEditingUser] = useState<Profile | null>(null);
+  const [editFullName, setEditFullName] = useState('');
+  const [editUsername, setEditUsername] = useState('');
+  const [editDisplayNameKn, setEditDisplayNameKn] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
 
   // Role change modal
   const [roleModalUser, setRoleModalUser] = useState<Profile | null>(null);
   const [newRole, setNewRole] = useState<Role>(ROLES.REPORTER);
   const [changingRole, setChangingRole] = useState(false);
 
-  async function handleInviteUser(e: React.FormEvent) {
+  // Action Menu dropdown state
+  const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
+
+  // Helper: Open Edit Modal
+  function handleOpenEdit(user: Profile) {
+    setEditingUser(user);
+    setEditFullName(user.full_name || '');
+    setEditUsername(user.username || '');
+    setEditDisplayNameKn(user.display_name_kn || '');
+    setEditPhone(user.phone || '');
+    setActiveDropdownId(null);
+  }
+
+  // Handle Add / Provision User
+  async function handleAddUser(e: React.FormEvent) {
     e.preventDefault();
     if (!email.trim() || !fullName.trim()) return;
 
-    setInviting(true);
+    setSubmittingUser(true);
     try {
-      await inviteStaffUserAction({
-        email: email.trim(),
-        fullName: fullName.trim(),
-        role: selectedRole,
-        phone: phone.trim() || undefined,
-      });
+      if (addMode === 'invite') {
+        const res = await inviteStaffUserAction({
+          email: email.trim(),
+          fullName: fullName.trim(),
+          role: selectedRole,
+          username: username.trim() || undefined,
+          displayNameKn: displayNameKn.trim() || undefined,
+          phone: phone.trim() || undefined,
+        });
 
-      alert(locale === 'kn' ? 'ಸಿಬ್ಬಂದಿ ಆಹ್ವಾನವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ' : 'Staff invitation sent');
-      setInviteModalOpen(false);
-      setEmail('');
-      setFullName('');
-      setPhone('');
+        setAddModalOpen(false);
+        resetForm();
+
+        if (res.inviteLink) {
+          setResultModal({
+            title: locale === 'kn' ? 'ಆಹ್ವಾನ ಲಿಂಕ್ ಸಿದ್ಧವಾಗಿದೆ' : 'Invitation Link Ready',
+            message:
+              locale === 'kn'
+                ? 'ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ರಚಿಸಲಾಗಿದೆ. ಈ ಕೆಳಗಿನ ಆಹ್ವಾನ ಲಿಂಕ್ ಅನ್ನು ನಕಲಿಸಿ ಸಿಬ್ಬಂದಿಯೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಬಹುದು:'
+                : 'Staff account provisioned. You can copy and share the invitation link below:',
+            link: res.inviteLink,
+          });
+        } else {
+          alert(
+            locale === 'kn'
+              ? 'ಸಿಬ್ಬಂದಿ ಆಹ್ವಾನವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ'
+              : 'Staff invitation email sent successfully'
+          );
+        }
+      } else {
+        // Direct provisioning with temporary password
+        if (!tempPassword || tempPassword.length < 8) {
+          alert(
+            locale === 'kn'
+              ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳಾಗಿರಬೇಕು'
+              : 'Temporary password must be at least 8 characters'
+          );
+          setSubmittingUser(false);
+          return;
+        }
+
+        await createStaffUserDirectAction({
+          email: email.trim(),
+          fullName: fullName.trim(),
+          role: selectedRole,
+          tempPassword: tempPassword.trim(),
+          username: username.trim() || undefined,
+          displayNameKn: displayNameKn.trim() || undefined,
+          phone: phone.trim() || undefined,
+        });
+
+        const createdPassword = tempPassword;
+        setAddModalOpen(false);
+        resetForm();
+
+        setResultModal({
+          title: locale === 'kn' ? 'ಖಾತೆ ನೇರವಾಗಿ ಸೃಷ್ಟಿಯಾಗಿದೆ' : 'Account Directly Provisioned',
+          message:
+            locale === 'kn'
+              ? `ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್‌ನೊಂದಿಗೆ ರಚಿಸಲಾಗಿದೆ. ಮೊದಲ ಲಾಗಿನ್‌ನಲ್ಲಿ ಅವರು ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಬೇಕು.\n\nಇಮೇಲ್: ${email}\nತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್: ${createdPassword}`
+              : `Account provisioned with temporary credentials. User will be required to change password on first login.\n\nEmail: ${email}\nTemporary Password: ${createdPassword}`,
+        });
+      }
+
       router.refresh();
     } catch (err: any) {
-      alert(`Invitation error: ${err.message}`);
+      alert(`Error: ${err.message}`);
     } finally {
-      setInviting(false);
+      setSubmittingUser(false);
     }
   }
 
+  function resetForm() {
+    setEmail('');
+    setFullName('');
+    setUsername('');
+    setDisplayNameKn('');
+    setPhone('');
+    setTempPassword('');
+    setSelectedRole(ROLES.REPORTER);
+  }
+
+  // Handle Edit Profile Save
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingUser) return;
+
+    setSavingProfile(true);
+    try {
+      await updateStaffProfileAction(editingUser.id, {
+        fullName: editFullName.trim(),
+        username: editUsername.trim() || undefined,
+        displayNameKn: editDisplayNameKn.trim() || undefined,
+        phone: editPhone.trim() || undefined,
+      });
+
+      alert(
+        locale === 'kn'
+          ? 'ಪ್ರೊಫೈಲ್ ವಿವರಗಳನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ'
+          : 'Profile details updated successfully'
+      );
+      setEditingUser(null);
+      router.refresh();
+    } catch (err: any) {
+      alert(`Update error: ${err.message}`);
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  // Handle Role Change
   async function handleConfirmRoleChange() {
     if (!roleModalUser) return;
     setChangingRole(true);
     try {
       await updateUserRoleAction(roleModalUser.id, newRole);
-      alert(locale === 'kn' ? 'ಪಾತ್ರವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ' : 'Role updated successfully');
+      alert(
+        locale === 'kn'
+          ? 'ಪಾತ್ರವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ'
+          : 'Role updated successfully'
+      );
       setRoleModalUser(null);
       router.refresh();
     } catch (err: any) {
@@ -84,22 +219,70 @@ export function UserManagementTable({
     }
   }
 
+  // Handle Password Reset Link Generation
+  async function handleResetPassword(user: Profile) {
+    setActiveDropdownId(null);
+    const confirmMsg =
+      locale === 'kn'
+        ? `${user.full_name} ಅವರ ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸಲು ಲಿಂಕ್ ರಚಿಸಬೇಕೇ?`
+        : `Generate a password recovery link for ${user.full_name}?`;
+
+    if (!confirm(confirmMsg)) return;
+
+    try {
+      const res = await resetStaffPasswordAction(user.id);
+      if (res.recoveryLink) {
+        setResultModal({
+          title:
+            locale === 'kn'
+              ? 'ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಲಿಂಕ್'
+              : 'Password Recovery Link',
+          message:
+            locale === 'kn'
+              ? 'ಈ ಕೆಳಗಿನ ಲಿಂಕ್ ಅನ್ನು ನಕಲಿಸಿ ಸಿಬ್ಬಂದಿಗೆ ಕಳುಹಿಸಿ:'
+              : 'Copy and send this password reset link to the staff member:',
+          link: res.recoveryLink,
+        });
+      } else {
+        alert(
+          locale === 'kn'
+            ? 'ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಸೂಚನೆಗಳನ್ನು ಇಮೇಲ್ ಮಾಡಲಾಗಿದೆ'
+            : 'Password recovery email sent'
+        );
+      }
+    } catch (err: any) {
+      alert(`Reset error: ${err.message}`);
+    }
+  }
+
+  // Handle Toggle Active/Inactive
   async function handleToggleActive(user: Profile) {
+    setActiveDropdownId(null);
     if (user.id === currentUserId && user.is_active) {
-      alert(locale === 'kn' ? 'ನಿಮ್ಮ ಸ್ವಂತ ಖಾತೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ' : 'You cannot deactivate your own account');
+      alert(
+        locale === 'kn'
+          ? 'ನಿಮ್ಮ ಸ್ವಂತ ಖಾತೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ'
+          : 'You cannot deactivate your own account'
+      );
       return;
     }
 
     const actionText = user.is_active
-      ? locale === 'kn' ? 'ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಬಯಸುವಿರಾ?' : 'Deactivate this staff account?'
-      : locale === 'kn' ? 'ಸಕ್ರಿಯಗೊಳಿಸಲು ಬಯಸುವಿರಾ?' : 'Activate this staff account?';
+      ? locale === 'kn'
+        ? `${user.full_name} ಖಾತೆಯನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಬಯಸುವಿರಾ?`
+        : `Deactivate ${user.full_name}'s staff account?`
+      : locale === 'kn'
+      ? `${user.full_name} ಖಾತೆಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲು ಬಯಸುವಿರಾ?`
+      : `Activate ${user.full_name}'s staff account?`;
 
     if (!confirm(actionText)) return;
 
     try {
       await toggleUserActiveAction(user.id, !user.is_active);
       setUserList(
-        userList.map((u) => (u.id === user.id ? { ...u, is_active: !u.is_active } : u))
+        userList.map((u) =>
+          u.id === user.id ? { ...u, is_active: !u.is_active } : u
+        )
       );
       router.refresh();
     } catch (err: any) {
@@ -107,10 +290,46 @@ export function UserManagementTable({
     }
   }
 
+  // Handle Delete User
+  async function handleDeleteUser(user: Profile) {
+    setActiveDropdownId(null);
+    if (user.id === currentUserId) {
+      alert(
+        locale === 'kn'
+          ? 'ನಿಮ್ಮ ಸ್ವಂತ ಖಾತೆಯನ್ನು ಅಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ'
+          : 'You cannot delete your own account'
+      );
+      return;
+    }
+
+    const warnText =
+      locale === 'kn'
+        ? `ಎಚ್ಚರಿಕೆ: ${user.full_name} ಖಾತೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲು ಬಯಸುವಿರಾ? ಅವರು ಯಾವುದೇ ಲೇಖನಗಳನ್ನು ಪ್ರಕಟಿಸಿದ್ದರೆ ಈ ಕ್ರಿಯೆಯನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗುತ್ತದೆ.`
+        : `Warning: Permanently delete account for ${user.full_name}? If they have authored articles or media, deletion will be blocked to protect archive integrity.`;
+
+    if (!confirm(warnText)) return;
+
+    try {
+      await deleteStaffUserAction(user.id);
+      setUserList(userList.filter((u) => u.id !== user.id));
+      alert(
+        locale === 'kn'
+          ? 'ಖಾತೆಯನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಅಳಿಸಲಾಗಿದೆ'
+          : 'Staff account deleted successfully'
+      );
+      router.refresh();
+    } catch (err: any) {
+      alert(`Deletion blocked: ${err.message}`);
+    }
+  }
+
   const filtered = userList.filter((u) => {
+    const search = searchTerm.toLowerCase();
     const matchesSearch =
-      u.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase());
+      u.full_name.toLowerCase().includes(search) ||
+      u.email.toLowerCase().includes(search) ||
+      (u.username && u.username.toLowerCase().includes(search)) ||
+      (u.display_name_kn && u.display_name_kn.toLowerCase().includes(search));
     const matchesRole = roleFilter === 'all' || u.role === roleFilter;
     return matchesSearch && matchesRole;
   });
@@ -121,24 +340,31 @@ export function UserManagementTable({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gray-200">
         <div>
           <h3 className="text-xl font-bold text-gray-900">
-            {locale === 'kn' ? 'ವರದಿಗಾರರು & ಸಂಪಾದಕೀಯ ಸಿಬ್ಬಂದಿ ನಿರ್ವಹಣೆ' : 'Editorial Staff Management'}
-          </h3>
-          <p className="text-xs text-gray-500">
             {locale === 'kn'
-              ? 'ಆಹ್ವಾನ-ಮಾತ್ರ ನೋಂದಣಿ ನೀತಿ: ಹೊಸ ಖಾತೆಗಳನ್ನು ಮುಖ್ಯ ಸಂಪಾದಕರು ಮಾತ್ರ ರಚಿಸಬಹುದು.'
-              : 'Invite-Only Staff Policy: New staff accounts can only be provisioned by Chief Editor.'}
+              ? 'ಸಂಪಾದಕೀಯ ಸಿಬ್ಬಂದಿ ನಿರ್ವಹಣೆ'
+              : 'Editorial Staff Management'}
+          </h3>
+          <p className="text-xs text-gray-500 mt-0.5">
+            {locale === 'kn'
+              ? 'ಮುಖ್ಯ ಸಂಪಾದಕರ ಅಧಿಕಾರ: ಸಿಬ್ಬಂದಿ ಸೇರ್ಪಡೆ, ಪಾತ್ರ ನಿಗದಿ, ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಕೆ ಮತ್ತು ಸುರಕ್ಷಿತ ಪ್ರವೇಶ ನಿರ್ವಹಣೆ.'
+              : 'Chief Editor Authority: Provision staff, manage hierarchical roles (L1-L3), reset credentials, and audit access.'}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setInviteModalOpen(true)}
-          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-2 shadow-xs"
+          onClick={() => {
+            resetForm();
+            setAddModalOpen(true);
+          }}
+          className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 shadow-xs cursor-pointer"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
           </svg>
-          <span>{locale === 'kn' ? 'ಹೊಸ ಸಿಬ್ಬಂದಿ ಆಹ್ವಾನಿಸಿ' : 'Invite Staff Member'}</span>
+          <span>
+            {locale === 'kn' ? '+ ಹೊಸ ಸಿಬ್ಬಂದಿ ಸೇರಿಸಿ' : '+ Add Staff Member'}
+          </span>
         </button>
       </div>
 
@@ -149,25 +375,44 @@ export function UserManagementTable({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={locale === 'kn' ? 'ಹೆಸರು ಅಥವಾ ಇಮೇಲ್ ಹುಡುಕಿ...' : 'Search staff by name or email...'}
-            className="w-full pl-9 pr-4 py-2 text-xs border border-gray-300 rounded-lg focus:ring-primary-500"
+            placeholder={
+              locale === 'kn'
+                ? 'ಹೆಸರು, ಬಳಕೆದಾರ ಹೆಸರು, ಇಮೇಲ್ ಹುಡುಕಿ...'
+                : 'Search staff by name, @username, or email...'
+            }
+            className="w-full pl-9 pr-4 py-2 text-xs border border-gray-300 rounded-lg focus:ring-primary-500 focus:outline-hidden"
           />
-          <svg className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="w-4 h-4 text-gray-400 absolute left-3 top-2.5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         </div>
 
         <div className="flex items-center gap-2 text-xs w-full sm:w-auto">
-          <span className="text-gray-500 font-medium">{locale === 'kn' ? 'ಪಾತ್ರ:' : 'Role:'}</span>
+          <span className="text-gray-500 font-medium">
+            {locale === 'kn' ? 'ಶ್ರೇಣಿ:' : 'Role:'}
+          </span>
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="p-2 border border-gray-300 rounded-lg text-xs bg-white"
+            className="p-2 border border-gray-300 rounded-lg text-xs bg-white focus:outline-hidden"
           >
-            <option value="all">{locale === 'kn' ? 'ಎಲ್ಲಾ ಪಾತ್ರಗಳು' : 'All Roles'}</option>
-            <option value="reporter">{ROLE_LABELS.reporter[locale === 'kn' ? 'kn' : 'en']}</option>
-            <option value="editor">{ROLE_LABELS.editor[locale === 'kn' ? 'kn' : 'en']}</option>
-            <option value="chief_editor">{ROLE_LABELS.chief_editor[locale === 'kn' ? 'kn' : 'en']}</option>
+            <option value="all">
+              {locale === 'kn' ? 'ಎಲ್ಲಾ ಶ್ರೇಣಿಗಳು' : 'All Roles'}
+            </option>
+            <option value="reporter">
+              Level 1 — {ROLE_LABELS.reporter[locale === 'kn' ? 'kn' : 'en']}
+            </option>
+            <option value="editor">
+              Level 2 — {ROLE_LABELS.editor[locale === 'kn' ? 'kn' : 'en']}
+            </option>
+            <option value="chief_editor">
+              Level 3 — {ROLE_LABELS.chief_editor[locale === 'kn' ? 'kn' : 'en']}
+            </option>
           </select>
         </div>
       </div>
@@ -178,61 +423,115 @@ export function UserManagementTable({
           <table className="w-full text-left text-xs text-gray-600">
             <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 font-bold uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="py-3 px-4">ಸಿಬ್ಬಂದಿ ವಿವರ (Staff Member)</th>
-                <th className="py-3 px-4">ಕಾರ್ಯವ್ಯಾಪ್ತಿ (Role)</th>
-                <th className="py-3 px-4">ಸ್ಥಿತಿ (Status)</th>
-                <th className="py-3 px-4">ಸೇರ್ಪಡೆ (Joined)</th>
-                <th className="py-3 px-4 text-right">ಕ್ರಮಗಳು (Actions)</th>
+                <th className="py-3 px-4">
+                  {locale === 'kn' ? 'ಸಿಬ್ಬಂದಿ ವಿವರ' : 'Staff Member'}
+                </th>
+                <th className="py-3 px-4">
+                  {locale === 'kn' ? 'ಕಾರ್ಯವ್ಯಾಪ್ತಿ / ಶ್ರೇಣಿ' : 'Role & Level'}
+                </th>
+                <th className="py-3 px-4">
+                  {locale === 'kn' ? 'ಸ್ಥಿತಿ' : 'Status'}
+                </th>
+                <th className="py-3 px-4">
+                  {locale === 'kn' ? 'ಸೇರ್ಪಡೆ ದಿನಾಂಕ' : 'Joined Date'}
+                </th>
+                <th className="py-3 px-4 text-right">
+                  {locale === 'kn' ? 'ಕ್ರಮಗಳು' : 'Actions'}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filtered.map((u) => {
                 const isSelf = u.id === currentUserId;
+                const isDropdownOpen = activeDropdownId === u.id;
+
                 return (
-                  <tr key={u.id} className="hover:bg-gray-50 transition-colors">
+                  <tr key={u.id} className="hover:bg-gray-50/70 transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center text-xs">
-                          {(u.display_name_kn || u.full_name || 'U').charAt(0)}
+                        <div className="w-9 h-9 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center text-xs shrink-0">
+                          {u.avatar_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={u.avatar_url}
+                              alt={u.full_name}
+                              className="w-9 h-9 rounded-full object-cover"
+                            />
+                          ) : (
+                            (u.display_name_kn || u.full_name || 'U').charAt(0)
+                          )}
                         </div>
                         <div>
-                          <div className="font-bold text-gray-900 text-sm">
-                            {u.display_name_kn || u.full_name}
+                          <div className="font-bold text-gray-900 text-sm flex items-center gap-1.5">
+                            <span>{u.full_name}</span>
+                            {u.display_name_kn && u.display_name_kn !== u.full_name && (
+                              <span className="text-xs text-gray-500 font-normal">
+                                ({u.display_name_kn})
+                              </span>
+                            )}
                             {isSelf && (
-                              <span className="ml-2 text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
-                                You
+                              <span className="text-[10px] bg-primary-50 text-primary-700 font-semibold px-1.5 py-0.5 rounded">
+                                {locale === 'kn' ? 'ನೀವು' : 'You'}
                               </span>
                             )}
                           </div>
-                          <div className="text-gray-400 text-[11px]">{u.email}</div>
+                          <div className="flex items-center gap-2 text-gray-400 text-[11px]">
+                            {u.username && (
+                              <span className="text-primary-600 font-medium">
+                                @{u.username}
+                              </span>
+                            )}
+                            <span>{u.email}</span>
+                          </div>
                         </div>
                       </div>
                     </td>
 
                     <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider ${
-                          u.role === ROLES.CHIEF_EDITOR
-                            ? 'bg-accent-100 text-accent-800'
+                      <div className="flex flex-col items-start gap-0.5">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            u.role === ROLES.CHIEF_EDITOR
+                              ? 'bg-purple-100 text-purple-800'
+                              : u.role === ROLES.EDITOR
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {u.role === ROLES.CHIEF_EDITOR
+                            ? 'L3 — CHIEF EDITOR'
                             : u.role === ROLES.EDITOR
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-emerald-100 text-emerald-800'
-                        }`}
-                      >
-                        {ROLE_LABELS[u.role as Role]?.[locale === 'kn' ? 'kn' : 'en'] || u.role}
-                      </span>
+                            ? 'L2 — EDITOR'
+                            : 'L1 — REPORTER'}
+                        </span>
+                        <span className="text-[11px] text-gray-500 font-medium">
+                          {ROLE_LABELS[u.role as Role]?.[locale === 'kn' ? 'kn' : 'en']}
+                        </span>
+                      </div>
                     </td>
 
                     <td className="py-3 px-4">
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           u.is_active
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-gray-100 text-gray-500'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-gray-100 text-gray-500 border border-gray-200'
                         }`}
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${u.is_active ? 'bg-emerald-500' : 'bg-gray-400'}`} />
-                        <span>{u.is_active ? (locale === 'kn' ? 'ಸಕ್ರಿಯ' : 'Active') : (locale === 'kn' ? 'ನಿಷ್ಕ್ರಿಯ' : 'Inactive')}</span>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            u.is_active ? 'bg-emerald-500' : 'bg-gray-400'
+                          }`}
+                        />
+                        <span>
+                          {u.is_active
+                            ? locale === 'kn'
+                              ? 'ಸಕ್ರಿಯ (Active)'
+                              : 'Active'
+                            : locale === 'kn'
+                            ? 'ನಿಷ್ಕ್ರಿಯ (Inactive)'
+                            : 'Inactive'}
+                        </span>
                       </span>
                     </td>
 
@@ -240,37 +539,107 @@ export function UserManagementTable({
                       {new Date(u.created_at).toLocaleDateString()}
                     </td>
 
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {/* Change role button */}
-                        {!isSelf && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRoleModalUser(u);
-                              setNewRole(u.role as Role);
-                            }}
-                            className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md font-semibold text-[11px] transition-colors"
-                          >
-                            {locale === 'kn' ? 'ಪಾತ್ರ ಬದಲಿಸಿ' : 'Change Role'}
-                          </button>
-                        )}
+                    <td className="py-3 px-4 text-right relative">
+                      <div className="inline-block text-left">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveDropdownId(isDropdownOpen ? null : u.id)
+                          }
+                          className="p-1.5 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                          </svg>
+                        </button>
 
-                        {/* Toggle active button */}
-                        {!isSelf && (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActive(u)}
-                            className={`px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors ${
-                              u.is_active
-                                ? 'bg-red-50 hover:bg-red-100 text-red-700'
-                                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
-                            }`}
-                          >
-                            {u.is_active
-                              ? locale === 'kn' ? 'ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ' : 'Deactivate'
-                              : locale === 'kn' ? 'ಸಕ್ರಿಯಗೊಳಿಸಿ' : 'Activate'}
-                          </button>
+                        {isDropdownOpen && (
+                          <div className="origin-top-right absolute right-4 mt-2 w-48 rounded-xl shadow-lg bg-white ring-1 ring-black/5 divide-y divide-gray-100 z-30 py-1 text-left text-xs">
+                            <div className="py-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setViewingUser(u);
+                                  setActiveDropdownId(null);
+                                }}
+                                className="w-full px-4 py-2 hover:bg-gray-50 flex items-center gap-2 text-gray-700"
+                              >
+                                <span>👁️</span>
+                                <span>{locale === 'kn' ? 'ವಿವರ ವೀಕ್ಷಿಸಿ' : 'View Details'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEdit(u)}
+                                className="w-full px-4 py-2 hover:bg-gray-50 flex items-center gap-2 text-gray-700"
+                              >
+                                <span>✏️</span>
+                                <span>{locale === 'kn' ? 'ಪ್ರೊಫೈಲ್ ತಿದ್ದಿ' : 'Edit Profile'}</span>
+                              </button>
+
+                              {!isSelf && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRoleModalUser(u);
+                                    setNewRole(u.role as Role);
+                                    setActiveDropdownId(null);
+                                  }}
+                                  className="w-full px-4 py-2 hover:bg-gray-50 flex items-center gap-2 text-gray-700"
+                                >
+                                  <span>🛡️</span>
+                                  <span>{locale === 'kn' ? 'ಪಾತ್ರ ಬದಲಿಸಿ' : 'Change Role'}</span>
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="py-1">
+                              <button
+                                type="button"
+                                onClick={() => handleResetPassword(u)}
+                                className="w-full px-4 py-2 hover:bg-gray-50 flex items-center gap-2 text-amber-700 font-medium"
+                              >
+                                <span>🔑</span>
+                                <span>
+                                  {locale === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್ ರಿಸೆಟ್ ಲಿಂಕ್' : 'Reset Password'}
+                                </span>
+                              </button>
+
+                              {!isSelf && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleActive(u)}
+                                  className={`w-full px-4 py-2 hover:bg-gray-50 flex items-center gap-2 font-medium ${
+                                    u.is_active ? 'text-orange-700' : 'text-emerald-700'
+                                  }`}
+                                >
+                                  <span>{u.is_active ? '⏸️' : '▶️'}</span>
+                                  <span>
+                                    {u.is_active
+                                      ? locale === 'kn'
+                                        ? 'ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ'
+                                        : 'Deactivate'
+                                      : locale === 'kn'
+                                      ? 'ಸಕ್ರಿಯಗೊಳಿಸಿ'
+                                      : 'Activate'}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+
+                            {!isSelf && (
+                              <div className="py-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteUser(u)}
+                                  className="w-full px-4 py-2 hover:bg-red-50 flex items-center gap-2 text-red-600 font-medium"
+                                >
+                                  <span>🗑️</span>
+                                  <span>{locale === 'kn' ? 'ಖಾತೆ ಅಳಿಸಿ' : 'Delete Account'}</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         )}
                       </div>
                     </td>
@@ -282,90 +651,288 @@ export function UserManagementTable({
         </div>
       </div>
 
-      {/* Invite Modal */}
-      {inviteModalOpen && (
+      {/* Add Staff Modal */}
+      {addModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+              <div>
+                <h4 className="text-base font-bold text-gray-900">
+                  {locale === 'kn' ? 'ಹೊಸ ಸಂಪಾದಕೀಯ ಸಿಬ್ಬಂದಿ ಸೇರ್ಪಡೆ' : 'Add Staff Member'}
+                </h4>
+                <p className="text-xs text-gray-500">
+                  {locale === 'kn'
+                    ? 'ಆಹ್ವಾನ-ಮಾತ್ರ ನೋಂದಣಿ: ಮುಖ್ಯ ಸಂಪಾದಕರಿಂದ ಮಾತ್ರ ನೇಮಕಾತಿ'
+                    : 'Invite-only policy: Accounts provisioned by Chief Editor'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="text-gray-400 hover:text-gray-600 p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Mode selection tabs */}
+            <div className="flex border-b border-gray-200 mb-4 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setAddMode('invite')}
+                className={`py-2 px-4 border-b-2 transition-colors cursor-pointer ${
+                  addMode === 'invite'
+                    ? 'border-primary-600 text-primary-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                {locale === 'kn' ? 'ಇಮೇಲ್ ಆಹ್ವಾನ (Email Invite)' : 'Email Invitation'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddMode('direct')}
+                className={`py-2 px-4 border-b-2 transition-colors cursor-pointer ${
+                  addMode === 'direct'
+                    ? 'border-primary-600 text-primary-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                {locale === 'kn'
+                  ? 'ನೇರ ಪಾಸ್‌ವರ್ಡ್ ಸೃಷ್ಟಿ (Direct Provision)'
+                  : 'Direct Provisioning'}
+              </button>
+            </div>
+
+            <form onSubmit={handleAddUser} className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    {locale === 'kn' ? 'ಇಮೇಲ್ ವಿಳಾಸ *' : 'Email Address *'}
+                  </label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="reporter@vartha.news"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    {locale === 'kn' ? 'ಪೂರ್ಣ ಹೆಸರು *' : 'Full Name *'}
+                  </label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="ಪೂರ್ಣ ಹೆಸರು (Full Name)"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    {locale === 'kn' ? 'ಬಳಕೆದಾರ ಹೆಸರು (@username)' : 'Username (@handle)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="e.g. kiran_kodagu"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+                  />
+                  <span className="text-[10px] text-gray-400">
+                    3-30 chars: a-z, 0-9, _, -
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    {locale === 'kn' ? 'ಕನ್ನಡ ಪ್ರದರ್ಶನ ಹೆಸರು' : 'Kannada Display Name'}
+                  </label>
+                  <input
+                    type="text"
+                    value={displayNameKn}
+                    onChange={(e) => setDisplayNameKn(e.target.value)}
+                    placeholder="ಉದಾ: ಕಿರಣ್ ಕೊಡಗು"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    {locale === 'kn' ? 'ಕಾರ್ಯವ್ಯಾಪ್ತಿ / ಶ್ರೇಣಿ *' : 'Editorial Role *'}
+                  </label>
+                  <select
+                    value={selectedRole}
+                    onChange={(e) => setSelectedRole(e.target.value as Role)}
+                    className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:outline-hidden font-medium"
+                  >
+                    <option value={ROLES.REPORTER}>LEVEL 1 — REPORTER (ವರದಿಗಾರ)</option>
+                    <option value={ROLES.EDITOR}>
+                      LEVEL 2 — EDITOR (ಸಂಪಾದಕ - MFA ಕಡ್ಡಾಯ)
+                    </option>
+                    <option value={ROLES.CHIEF_EDITOR}>
+                      LEVEL 3 — CHIEF EDITOR (ಮುಖ್ಯ ಸಂಪಾದಕ - MFA ಕಡ್ಡಾಯ)
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">
+                    {locale === 'kn' ? 'ದೂರವಾಣಿ ಸಂಖ್ಯೆ' : 'Phone (Optional)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 9876543210"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+                  />
+                </div>
+              </div>
+
+              {addMode === 'direct' && (
+                <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 space-y-2">
+                  <label className="block font-bold text-amber-900">
+                    {locale === 'kn'
+                      ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ *'
+                      : 'Temporary Password *'}
+                  </label>
+                  <input
+                    type="text"
+                    value={tempPassword}
+                    onChange={(e) => setTempPassword(e.target.value)}
+                    placeholder="Min. 8 characters"
+                    className="w-full p-2.5 bg-white border border-amber-300 rounded-lg font-mono text-xs focus:outline-hidden"
+                    required
+                  />
+                  <p className="text-[11px] text-amber-800">
+                    {locale === 'kn'
+                      ? 'ಸಿಬ್ಬಂದಿಯು ಮೊದಲ ಬಾರಿಗೆ ಲಾಗಿನ್ ಆದ ತಕ್ಷಣ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸುವುದು ಕಡ್ಡಾಯವಾಗಿರುತ್ತದೆ.'
+                      : 'The staff member will be required to change this password on their initial login.'}
+                  </p>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setAddModalOpen(false)}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50"
+                >
+                  {locale === 'kn' ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingUser}
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg font-bold transition-colors cursor-pointer"
+                >
+                  {submittingUser
+                    ? locale === 'kn'
+                      ? 'ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ...'
+                      : 'Processing...'
+                    : addMode === 'invite'
+                    ? locale === 'kn'
+                      ? 'ಆಹ್ವಾನ ಕಳುಹಿಸಿ'
+                      : 'Send Invitation'
+                    : locale === 'kn'
+                    ? 'ಖಾತೆ ಸೃಷ್ಟಿಸಿ'
+                    : 'Create Account'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Profile Modal */}
+      {editingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
             <h4 className="text-base font-bold text-gray-900 mb-1">
-              {locale === 'kn' ? 'ಹೊಸ ಸಂಪಾದಕೀಯ ಸಿಬ್ಬಂದಿ ಆಹ್ವಾನಿಸಿ' : 'Invite Staff Member'}
+              {locale === 'kn' ? 'ಪ್ರೊಫೈಲ್ ತಿದ್ದುಪಡಿ' : 'Edit Staff Profile'}
             </h4>
-            <p className="text-xs text-gray-500 mb-4">
-              {locale === 'kn'
-                ? 'ಆಹ್ವಾನಿತರಿಗೆ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗುತ್ತದೆ. ಅವರು ನಿಗದಿಪಡಿಸಿದ ಪಾತ್ರವನ್ನು ಮಾತ್ರ ಪಡೆಯುತ್ತಾರೆ.'
-                : 'Account will be provisioned directly with the specified editorial tier.'}
-            </p>
+            <p className="text-xs text-gray-500 mb-4">{editingUser.email}</p>
 
-            <form onSubmit={handleInviteUser} className="space-y-3">
+            <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Email Address *
+                <label className="block font-semibold text-gray-700 mb-1">
+                  {locale === 'kn' ? 'ಪೂರ್ಣ ಹೆಸರು *' : 'Full Name *'}
                 </label>
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="reporter@vartha.news"
-                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
+                  type="text"
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Full Name *
+                <label className="block font-semibold text-gray-700 mb-1">
+                  {locale === 'kn' ? 'ಬಳಕೆದಾರ ಹೆಸರು (@username)' : 'Username (@handle)'}
                 </label>
                 <input
                   type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="ಪೂರ್ಣ ಹೆಸರು (Full Name)"
-                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
-                  required
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  placeholder="e.g. kiran_kodagu"
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Editorial Role *
-                </label>
-                <select
-                  value={selectedRole}
-                  onChange={(e) => setSelectedRole(e.target.value as Role)}
-                  className="w-full p-2.5 text-xs bg-gray-50 border border-gray-300 rounded-lg"
-                >
-                  <option value={ROLES.REPORTER}>LEVEL 1 — REPORTER (ವರದಿಗಾರ)</option>
-                  <option value={ROLES.EDITOR}>LEVEL 2 — SENIOR REPORTER / EDITOR (ಸಂಪಾದಕ)</option>
-                  <option value={ROLES.CHIEF_EDITOR}>LEVEL 3 — CHIEF EDITOR / ADMIN (ಮುಖ್ಯ ಸಂಪಾದಕ)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Phone (Optional)
+                <label className="block font-semibold text-gray-700 mb-1">
+                  {locale === 'kn' ? 'ಕನ್ನಡ ಪ್ರದರ್ಶನ ಹೆಸರು' : 'Kannada Display Name'}
                 </label>
                 <input
                   type="text"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+91 9876543210"
-                  className="w-full p-2.5 text-xs border border-gray-300 rounded-lg"
+                  value={editDisplayNameKn}
+                  onChange={(e) => setEditDisplayNameKn(e.target.value)}
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1">
+                  {locale === 'kn' ? 'ದೂರವಾಣಿ' : 'Phone'}
+                </label>
+                <input
+                  type="text"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:outline-hidden"
                 />
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
                 <button
                   type="button"
-                  onClick={() => setInviteModalOpen(false)}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold"
+                  onClick={() => setEditingUser(null)}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg font-semibold"
                 >
-                  Cancel
+                  {locale === 'kn' ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  disabled={inviting}
-                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors"
+                  disabled={savingProfile}
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg font-bold transition-colors cursor-pointer"
                 >
-                  {inviting ? 'Inviting...' : 'Send Invitation'}
+                  {savingProfile
+                    ? locale === 'kn'
+                      ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...'
+                      : 'Saving...'
+                    : locale === 'kn'
+                    ? 'ಬದಲಾವಣೆ ಉಳಿಸಿ'
+                    : 'Save Changes'}
                 </button>
               </div>
             </form>
@@ -381,23 +948,39 @@ export function UserManagementTable({
               {locale === 'kn' ? 'ಸಿಬ್ಬಂದಿ ಪಾತ್ರ ಬದಲಾವಣೆ' : 'Update Editorial Role'}
             </h4>
             <p className="text-xs text-gray-600 mb-4">
-              Changing role for <strong>{roleModalUser.full_name}</strong> ({roleModalUser.email}).
-              This action is strictly audited in the security logs.
+              {locale === 'kn'
+                ? `${roleModalUser.full_name} (${roleModalUser.email}) ಅವರ ಪಾತ್ರವನ್ನು ಬದಲಾಯಿಸಲಾಗುತ್ತಿದೆ. ಈ ಕ್ರಿಯೆಯನ್ನು ಭದ್ರತಾ ಲಾಗ್‌ಗಳಲ್ಲಿ ದಾಖಲಿಸಲಾಗುತ್ತದೆ.`
+                : `Changing role for ${roleModalUser.full_name} (${roleModalUser.email}). This administrative action is strictly audited in security logs.`}
             </p>
 
-            <div className="space-y-3 mb-6">
-              <label className="block text-xs font-semibold text-gray-700">
-                Select New Role:
+            <div className="space-y-3 mb-6 text-xs">
+              <label className="block font-semibold text-gray-700">
+                {locale === 'kn' ? 'ಹೊಸ ಪಾತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ:' : 'Select New Role:'}
               </label>
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as Role)}
-                className="w-full p-2.5 text-xs bg-gray-50 border border-gray-300 rounded-lg"
+                className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg font-medium focus:outline-hidden"
               >
-                <option value={ROLES.REPORTER}>LEVEL 1 — REPORTER (ವರದಿಗಾರ)</option>
-                <option value={ROLES.EDITOR}>LEVEL 2 — SENIOR REPORTER / EDITOR (ಸಂಪಾದಕ)</option>
-                <option value={ROLES.CHIEF_EDITOR}>LEVEL 3 — CHIEF EDITOR (ಮುಖ್ಯ ಸಂಪಾದಕ)</option>
+                <option value={ROLES.REPORTER}>
+                  LEVEL 1 — REPORTER (ವರದಿಗಾರ - MFA ರಹಿತ)
+                </option>
+                <option value={ROLES.EDITOR}>
+                  LEVEL 2 — SENIOR REPORTER / EDITOR (ಸಂಪಾದಕ - MFA ಕಡ್ಡಾಯ)
+                </option>
+                <option value={ROLES.CHIEF_EDITOR}>
+                  LEVEL 3 — CHIEF EDITOR (ಮುಖ್ಯ ಸಂಪಾದಕ - MFA ಕಡ್ಡಾಯ)
+                </option>
               </select>
+
+              {(newRole === ROLES.EDITOR || newRole === ROLES.CHIEF_EDITOR) && (
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-[11px]">
+                  ℹ️{' '}
+                  {locale === 'kn'
+                    ? 'ಗಮನಿಸಿ: Level 2 ಮತ್ತು Level 3 ಸಿಬ್ಬಂದಿಗಳಿಗೆ Google Authenticator ಮೂಲಕ ದ್ವಿಮುಖ ದೃಢೀಕರಣ (MFA) ಕಡ್ಡಾಯವಾಗಿರುತ್ತದೆ.'
+                    : 'Note: Level 2 and Level 3 staff members are required to complete MFA setup upon login.'}
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2">
@@ -406,15 +989,181 @@ export function UserManagementTable({
                 onClick={() => setRoleModalUser(null)}
                 className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold"
               >
-                Cancel
+                {locale === 'kn' ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmRoleChange}
                 disabled={changingRole}
-                className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors"
+                className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
               >
-                {changingRole ? 'Updating...' : 'Confirm Role Change'}
+                {changingRole
+                  ? locale === 'kn'
+                    ? 'ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ...'
+                    : 'Updating...'
+                  : locale === 'kn'
+                  ? 'ಖಚಿತಪಡಿಸಿ'
+                  : 'Confirm Role Change'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Details Modal */}
+      {viewingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 text-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+              <h4 className="text-base font-bold text-gray-900">
+                {locale === 'kn' ? 'ಸಿಬ್ಬಂದಿ ವಿವರಣೆ' : 'Staff Member Profile'}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setViewingUser(null)}
+                className="text-gray-400 hover:text-gray-600 p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-4 p-3 bg-gray-50 rounded-xl">
+                <div className="w-12 h-12 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center text-base">
+                  {(viewingUser.display_name_kn || viewingUser.full_name || 'U').charAt(0)}
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-gray-900">
+                    {viewingUser.full_name}
+                  </div>
+                  <div className="text-gray-500">{viewingUser.email}</div>
+                  {viewingUser.username && (
+                    <div className="text-primary-600 font-semibold">
+                      @{viewingUser.username}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    {locale === 'kn' ? 'ಕಾರ್ಯವ್ಯಾಪ್ತಿ' : 'Role'}
+                  </span>
+                  <span className="font-semibold text-gray-800">
+                    {ROLE_LABELS[viewingUser.role as Role]?.[locale === 'kn' ? 'kn' : 'en']}
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    {locale === 'kn' ? 'ಸ್ಥಿತಿ' : 'Status'}
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      viewingUser.is_active ? 'text-emerald-600' : 'text-gray-500'
+                    }`}
+                  >
+                    {viewingUser.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    {locale === 'kn' ? 'ಕನ್ನಡ ಹೆಸರು' : 'Kannada Name'}
+                  </span>
+                  <span className="font-semibold text-gray-800">
+                    {viewingUser.display_name_kn || '—'}
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    {locale === 'kn' ? 'ದೂರವಾಣಿ' : 'Phone'}
+                  </span>
+                  <span className="font-semibold text-gray-800">
+                    {viewingUser.phone || '—'}
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    {locale === 'kn' ? 'ಸೇರ್ಪಡೆ ದಿನಾಂಕ' : 'Created At'}
+                  </span>
+                  <span className="font-semibold text-gray-800">
+                    {new Date(viewingUser.created_at).toLocaleString()}
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    {locale === 'kn' ? 'ಕೊನೆಯ ಲಾಗಿನ್' : 'Last Login'}
+                  </span>
+                  <span className="font-semibold text-gray-800">
+                    {viewingUser.last_login_at
+                      ? new Date(viewingUser.last_login_at).toLocaleString()
+                      : 'Never'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-4 border-t border-gray-100 mt-4">
+              <button
+                type="button"
+                onClick={() => setViewingUser(null)}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-semibold"
+              >
+                {locale === 'kn' ? 'ಮುಚ್ಚಿ' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Result / Shareable Link Modal */}
+      {resultModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 text-xs">
+            <h4 className="text-base font-bold text-gray-900 mb-2">
+              {resultModal.title}
+            </h4>
+            <p className="text-gray-600 mb-4 whitespace-pre-line">
+              {resultModal.message}
+            </p>
+
+            {resultModal.link && (
+              <div className="space-y-2 mb-4">
+                <input
+                  type="text"
+                  readOnly
+                  value={resultModal.link}
+                  className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-xs font-mono select-all focus:outline-hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(resultModal.link || '');
+                    alert(
+                      locale === 'kn'
+                        ? 'ಲಿಂಕ್ ಅನ್ನು ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ನಕಲಿಸಲಾಗಿದೆ!'
+                        : 'Link copied to clipboard!'
+                    );
+                  }}
+                  className="w-full py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-bold transition-colors cursor-pointer"
+                >
+                  📋 {locale === 'kn' ? 'ಲಿಂಕ್ ನಕಲಿಸಿ' : 'Copy Link'}
+                </button>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setResultModal(null)}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg font-semibold cursor-pointer"
+              >
+                {locale === 'kn' ? 'ಮುಚ್ಚಿ' : 'Close'}
               </button>
             </div>
           </div>

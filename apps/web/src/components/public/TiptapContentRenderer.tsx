@@ -104,7 +104,59 @@ function renderNode(node: TiptapNode, index: number): React.ReactNode {
       );
     case 'listItem':
       return <li key={key}>{childNodes}</li>;
-    case 'blockquote':
+    case 'quote':
+    case 'blockquote': {
+      const author = node.attrs?.author || node.attrs?.personName || '';
+      const designation = node.attrs?.title || node.attrs?.designation || node.attrs?.personTitle || '';
+      const portraitUrl = node.attrs?.portraitUrl || node.attrs?.portrait_url || node.attrs?.avatarUrl || null;
+      const hasPersonIdentity = Boolean(author || designation || portraitUrl || node.type === 'quote');
+
+      if (hasPersonIdentity) {
+        return (
+          <figure
+            key={key}
+            data-testid="quote-block"
+            className="my-6 p-5 sm:p-6 bg-gray-50 border-l-4 border-primary-500 rounded-r-xl shadow-xs"
+          >
+            <div className="flex items-start gap-4">
+              <div className="shrink-0" data-testid="quote-portrait-container">
+                {portraitUrl && isSafePublicImageUrl(portraitUrl) ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={portraitUrl}
+                    alt={author || 'Quote Speaker'}
+                    data-testid="quote-portrait"
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover border-2 border-primary-500/20 shadow-xs"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div
+                    data-testid="quote-avatar-fallback"
+                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gray-200 border-2 border-gray-300 flex items-center justify-center text-gray-500 shadow-xs"
+                    title={author || 'Speaker'}
+                  >
+                    <svg className="w-8 h-8 fill-current text-gray-400" viewBox="0 0 24 24">
+                      <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                    </svg>
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <blockquote className="text-gray-800 text-lg sm:text-xl font-serif italic leading-relaxed">
+                  {childNodes && childNodes.length > 0 ? childNodes : (node.attrs?.quote || '')}
+                </blockquote>
+                {(author || designation) && (
+                  <figcaption className="mt-3 text-sm">
+                    {author && <strong className="font-bold text-gray-900 block font-serif-kn" data-testid="quote-author">{author}</strong>}
+                    {designation && <span className="text-gray-500 text-xs sm:text-sm block" data-testid="quote-title">{designation}</span>}
+                  </figcaption>
+                )}
+              </div>
+            </div>
+          </figure>
+        );
+      }
+
       return (
         <blockquote
           key={key}
@@ -113,14 +165,56 @@ function renderNode(node: TiptapNode, index: number): React.ReactNode {
           {childNodes}
         </blockquote>
       );
+    }
+    case 'video': {
+      const rawSrc = node.attrs?.src || node.attrs?.embedUrl || node.attrs?.url || '';
+      const videoId = node.attrs?.videoId || (function() {
+        if (!rawSrc) return null;
+        if (/^[a-zA-Z0-9_-]{11}$/.test(rawSrc.trim())) return rawSrc.trim();
+        const m = rawSrc.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|live\/))([a-zA-Z0-9_-]{11})/);
+        return m ? m[1] : null;
+      })();
+
+      if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+        return null;
+      }
+
+      const safeEmbedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
+
+      return (
+        <div
+          key={key}
+          data-testid="video-block"
+          className="my-6 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-md border border-gray-200"
+        >
+          <iframe
+            src={safeEmbedUrl}
+            title={node.attrs?.title || 'YouTube Video'}
+            data-testid="video-embed-iframe"
+            className="absolute top-0 left-0 w-full h-full border-0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            loading="lazy"
+          />
+        </div>
+      );
+    }
     case 'horizontalRule':
       return <hr key={key} className="my-8 border-gray-200" />;
     case 'image':
       if (!isSafePublicImageUrl(node.attrs?.src)) {
         return null;
       }
+      const width = node.attrs?.width;
+      const widthClass =
+        width === '50%'
+          ? 'w-full sm:w-1/2 mx-auto'
+          : width === '75%'
+          ? 'w-full sm:w-3/4 mx-auto'
+          : 'w-full';
+
       return (
-        <figure key={key} className="my-6">
+        <figure key={key} data-testid="image-block" className={`my-6 ${widthClass}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={node.attrs?.src}
