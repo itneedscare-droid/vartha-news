@@ -239,11 +239,10 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
         {/* Destination URL */}
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-1">
-            {locale === 'kn' ? 'ಗಮ್ಯಸ್ಥಾನ ಲಿಂಕ್ (Destination URL) *' : 'Destination URL *'}
+            {locale === 'kn' ? 'ಗಮ್ಯಸ್ಥಾನ ಲಿಂಕ್ (ಐಚ್ಛಿಕ)' : 'Destination URL (Optional)'}
           </label>
           <input
             type="url"
-            required
             value={destinationUrl}
             onChange={(e) => setDestinationUrl(e.target.value)}
             placeholder="https://example.com/landing-page"
@@ -251,8 +250,8 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
           />
           <p className="text-xs text-gray-400 mt-1">
             {locale === 'kn'
-              ? 'ಕೇವಲ ಸುರಕ್ಷಿತ http:// ಅಥವಾ https:// ಲಿಂಕ್‌ಗಳನ್ನು ಮಾತ್ರ ನಮೂದಿಸಿ.'
-              : 'Must begin with http:// or https://.'}
+              ? 'ಐಚ್ಛಿಕ. ಲಿಂಕ್ ನೀಡಿದರೆ ಕೇವಲ ಸುರಕ್ಷಿತ http:// ಅಥವಾ https:// ಲಿಂಕ್‌ಗಳನ್ನು ಮಾತ್ರ ನಮೂದಿಸಿ.'
+              : 'Optional. If provided, must begin with http:// or https://.'}
           </p>
         </div>
 

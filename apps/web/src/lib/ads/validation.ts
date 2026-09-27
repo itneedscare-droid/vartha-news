@@ -8,9 +8,10 @@
  * Rejects javascript:, data:, vbscript:, file:, ftp:, relative paths, or malformed strings.
  * Only http: and https: protocols are permitted.
  */
-export function validateDestinationUrl(url: string): { valid: boolean; error?: string } {
+export function validateDestinationUrl(url?: string | null): { valid: boolean; error?: string } {
+  // Destination URL is optional. Empty, null, or whitespace-only values are valid.
   if (!url || typeof url !== 'string' || !url.trim()) {
-    return { valid: false, error: 'Destination URL is required' };
+    return { valid: true };
   }
 
   const trimmed = url.trim();

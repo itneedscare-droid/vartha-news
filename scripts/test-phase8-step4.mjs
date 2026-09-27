@@ -168,13 +168,18 @@ const maliciousUrls = [
   'http://',
   'https://',
   'not-a-valid-url',
-  '',
 ];
 
 for (const u of maliciousUrls) {
   const res = validateDestinationUrl(u);
   assert(res.valid === false, `Malicious or invalid URL strictly rejected: "${u}"`);
 }
+
+// Optional destination URL tests (Bug Fix Batch 1)
+assert(validateDestinationUrl('').valid === true, 'Empty string destination URL accepted (optional)');
+assert(validateDestinationUrl('   ').valid === true, 'Whitespace string destination URL accepted (optional)');
+assert(validateDestinationUrl(null).valid === true, 'Null destination URL accepted (optional)');
+assert(validateDestinationUrl(undefined).valid === true, 'Undefined destination URL accepted (optional)');
 
 // --------------------------------------------------------------------------
 // Test Group 5: Schedule Validation Logic

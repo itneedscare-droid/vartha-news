@@ -19,10 +19,11 @@ export async function GET(
     const errorParam = url.searchParams.get('error');
 
     if (errorParam) {
-      return NextResponse.redirect(`${baseUrl}/admin/social?error=${errorParam}`);
+      const errorDesc = url.searchParams.get('error_description') || errorParam;
+      return NextResponse.redirect(`${baseUrl}/admin/social?tab=accounts&error=${encodeURIComponent(errorDesc)}`);
     }
     if (!code || !state) {
-      return NextResponse.redirect(`${baseUrl}/admin/social?error=missing_params`);
+      return NextResponse.redirect(`${baseUrl}/admin/social?tab=accounts&error=${encodeURIComponent('Missing OAuth authorization code or state parameter')}`);
     }
 
     const admin = createSocialAdminClient();
@@ -39,7 +40,7 @@ export async function GET(
       .single();
 
     if (stateError || !oauthState) {
-      return NextResponse.redirect(`${baseUrl}/admin/social?error=invalid_state`);
+      return NextResponse.redirect(`${baseUrl}/admin/social?tab=accounts&error=${encodeURIComponent('OAuth session expired or verification state was invalid. Please try connecting again.')}`);
     }
 
     // Mark state as used (atomic)
@@ -74,7 +75,7 @@ export async function GET(
       .single();
 
     if (accountError || !account) {
-      return NextResponse.redirect(`${baseUrl}/admin/social?error=account_save_failed`);
+      return NextResponse.redirect(`${baseUrl}/admin/social?tab=accounts&error=${encodeURIComponent('Failed to save connected social account')}`);
     }
 
     // Upsert credentials
@@ -95,9 +96,10 @@ export async function GET(
       p_metadata: { platform, displayName: result.accountInfo.displayName },
     } as any).maybeSingle();
 
-    return NextResponse.redirect(`${baseUrl}/admin/social?connected=true`);
-  } catch (error) {
+    return NextResponse.redirect(`${baseUrl}/admin/social?tab=accounts&connected=true&platform=${platform}`);
+  } catch (error: any) {
     console.error('OAuth callback error:', error);
-    return NextResponse.redirect(`${baseUrl}/admin/social?error=internal`);
+    const errorMsg = error?.message || 'OAuth authentication failed. Please verify configuration and try again.';
+    return NextResponse.redirect(`${baseUrl}/admin/social?tab=accounts&error=${encodeURIComponent(errorMsg)}`);
   }
 }

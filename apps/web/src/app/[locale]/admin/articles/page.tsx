@@ -9,6 +9,7 @@ import {
   type ArticleStatus,
 } from '@vartha/shared';
 import { DeleteDraftListButton } from '@/components/admin/articles/DeleteDraftListButton';
+import { BulkDeleteDraftsButton } from '@/components/admin/articles/BulkDeleteDraftsButton';
 
 interface ArticlesPageProps {
   params: Promise<{ locale: string }>;
@@ -71,15 +72,23 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
           </p>
         </div>
 
-        <Link
-          href={`${prefix}/articles/new`}
-          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-2 shadow-xs"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-          </svg>
-          <span>{locale === 'kn' ? 'ಹೊಸ ಲೇಖನ ರಚಿಸಿ' : 'Create Article'}</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          {statusFilter === ARTICLE_STATUSES.DRAFT && (
+            <BulkDeleteDraftsButton
+              locale={locale}
+              totalDrafts={articlesRes.total}
+            />
+          )}
+          <Link
+            href={`${prefix}/articles/new`}
+            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-2 shadow-xs"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>{locale === 'kn' ? 'ಹೊಸ ಲೇಖನ ರಚಿಸಿ' : 'Create Article'}</span>
+          </Link>
+        </div>
       </div>
 
       {/* Status Tabs */}

@@ -12,6 +12,7 @@ import {
 interface ConnectedAccountsManagerProps {
   permissions: string[];
   locale?: string;
+  initialFeedback?: { type: 'success' | 'error'; message: string };
 }
 
 interface PlatformConfig {
@@ -77,6 +78,7 @@ const PLATFORMS: PlatformConfig[] = [
 export function ConnectedAccountsManager({
   permissions,
   locale = 'kn',
+  initialFeedback,
 }: ConnectedAccountsManagerProps) {
   const canConnect = permissions.includes('social.account.connect');
   const canDisconnect = permissions.includes('social.account.disconnect');
@@ -85,7 +87,15 @@ export function ConnectedAccountsManager({
   const [loading, setLoading] = useState(true);
   const [actionInProgress, setActionInProgress] = useState<string | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState<SocialAccountView | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    initialFeedback || null
+  );
+
+  useEffect(() => {
+    if (initialFeedback) {
+      setFeedback(initialFeedback);
+    }
+  }, [initialFeedback]);
 
   useEffect(() => {
     loadAccounts();

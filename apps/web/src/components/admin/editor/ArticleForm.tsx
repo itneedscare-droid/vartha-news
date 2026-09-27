@@ -93,6 +93,14 @@ export function ArticleForm({
 
   // Status & Auto-save
   const [currentArticleId, setCurrentArticleId] = useState<string | undefined>(initialArticle?.id);
+  const currentArticleIdRef = React.useRef<string | undefined>(initialArticle?.id);
+  const isSavingRef = React.useRef<boolean>(false);
+
+  // Article Content Language (Kannada-first by default)
+  const [articleLocale, setArticleLocale] = useState<string>(
+    initialArticle?.locale || (locale === 'en' ? 'en' : 'kn')
+  );
+
   const [currentStatus, setCurrentStatus] = useState<ArticleStatus>(
     (initialArticle?.status as ArticleStatus) || ARTICLE_STATUSES.DRAFT
   );
@@ -114,11 +122,14 @@ export function ArticleForm({
     const timer = setTimeout(async () => {
       // Auto-save silently only for drafts or changes requested
       if (!['draft', 'changes_requested'].includes(currentStatus)) return;
+      if (isSavingRef.current) return;
 
+      isSavingRef.current = true;
       setAutoSaveStatus('saving');
       try {
+        const targetId = currentArticleId || currentArticleIdRef.current;
         const saved = await saveArticleAction({
-          id: currentArticleId,
+          id: currentArticleId || currentArticleIdRef.current,
           title,
           slug,
           subtitle,
@@ -135,23 +146,29 @@ export function ArticleForm({
           source_url: sourceUrl,
           location_name: locationName,
           ai_generated_fields: aiGeneratedFields,
+          locale: articleLocale,
           is_autosave: true,
         });
 
         const savedId = (saved as any)?.id;
-        if (savedId && !currentArticleId) {
-          setCurrentArticleId(savedId);
-          const targetPath =
-            locale === 'en'
-              ? `/en/admin/articles/${savedId}/edit`
-              : `/admin/articles/${savedId}/edit`;
-          window.history.replaceState(null, '', targetPath);
+        if (savedId) {
+          currentArticleIdRef.current = savedId;
+          if (!currentArticleId) {
+            setCurrentArticleId(savedId);
+            const targetPath =
+              locale === 'en'
+                ? `/en/admin/articles/${savedId}/edit`
+                : `/admin/articles/${savedId}/edit`;
+            window.history.replaceState(null, '', targetPath);
+          }
         }
 
         setAutoSaveStatus('saved');
         setLastSavedAt(new Date());
       } catch {
         setAutoSaveStatus('error');
+      } finally {
+        isSavingRef.current = false;
       }
     }, 25000); // 25s auto-save interval
 
@@ -176,6 +193,7 @@ export function ArticleForm({
     aiGeneratedFields,
     sourceUrl,
     locale,
+    articleLocale,
   ]);
 
   // Manual save
@@ -185,11 +203,14 @@ export function ArticleForm({
       return;
     }
 
+    if (isSavingRef.current) return;
     setIsSubmitting(true);
+    isSavingRef.current = true;
     setAutoSaveStatus('saving');
     try {
+      const targetId = currentArticleIdRef.current || currentArticleId;
       const saved = await saveArticleAction({
-        id: currentArticleId,
+        id: targetId,
         title,
         slug,
         subtitle,
@@ -208,25 +229,29 @@ export function ArticleForm({
         ai_generated_fields: aiGeneratedFields,
         correction_notice: correctionNotice,
         correction_reason: correctionReason,
+        locale: articleLocale,
       });
+
+      const savedId = (saved as any)?.id;
+      if (savedId) {
+        currentArticleIdRef.current = savedId;
+        if (!currentArticleId) {
+          setCurrentArticleId(savedId);
+          const targetPath = locale === 'en'
+            ? `/en/admin/articles/${savedId}/edit`
+            : `/admin/articles/${savedId}/edit`;
+          window.history.replaceState(null, '', targetPath);
+        }
+      }
 
       setAutoSaveStatus('saved');
       setLastSavedAt(new Date());
-
-      // If creating new, update currentArticleId and browser URL seamlessly
-      const savedId = (saved as any)?.id;
-      if (savedId && !currentArticleId) {
-        setCurrentArticleId(savedId);
-        const targetPath = locale === 'en'
-          ? `/en/admin/articles/${savedId}/edit`
-          : `/admin/articles/${savedId}/edit`;
-        window.history.replaceState(null, '', targetPath);
-      }
     } catch (err: any) {
       setAutoSaveStatus('error');
       alert(`Save error: ${err.message}`);
     } finally {
       setIsSubmitting(false);
+      isSavingRef.current = false;
     }
   }
 
@@ -235,8 +260,9 @@ export function ArticleForm({
     newStatus: ArticleStatus,
     options?: { reason?: string; scheduledAt?: string }
   ) {
-    let targetId = currentArticleId;
+    let targetId = currentArticleIdRef.current || currentArticleId;
     if (!targetId) {
+      isSavingRef.current = true;
       const saved = await saveArticleAction({
         title,
         slug,
@@ -254,15 +280,18 @@ export function ArticleForm({
         source_url: sourceUrl,
         location_name: locationName,
         ai_generated_fields: aiGeneratedFields,
+        locale: articleLocale,
       });
       targetId = (saved as any)?.id;
       if (targetId) {
+        currentArticleIdRef.current = targetId;
         setCurrentArticleId(targetId);
         const targetPath = locale === 'en'
           ? `/en/admin/articles/${targetId}/edit`
           : `/admin/articles/${targetId}/edit`;
         window.history.replaceState(null, '', targetPath);
       }
+      isSavingRef.current = false;
     }
 
     if (!targetId) return;
@@ -448,18 +477,62 @@ export function ArticleForm({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* LEFT COLUMN: Main Editor (8 cols) */}
         <div className="lg:col-span-8 space-y-6">
-          {/* 1. Kannada Headline */}
+          {/* 1. Article Headline & Language Selection */}
           <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            {/* Language Switcher */}
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div>
+                <span className="text-xs font-bold text-gray-700 block">
+                  {locale === 'kn' ? 'ಲೇಖನದ ಭಾಷೆ (Article Language)' : 'Article Language'}
+                </span>
+                <span className="text-[10px] text-gray-400">
+                  {locale === 'kn' ? 'ಕನ್ನಡ-ಮೊದಲ ವಿನ್ಯಾಸ' : 'Kannada-first newsroom format'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setArticleLocale('kn')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                    articleLocale === 'kn'
+                      ? 'bg-primary-600 text-white shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  ಕನ್ನಡ (Kannada)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setArticleLocale('en')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                    articleLocale === 'en'
+                      ? 'bg-primary-600 text-white shadow-xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  English
+                </button>
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                {locale === 'kn' ? 'ಮುಖ್ಯ ಶೀರ್ಷಿಕೆ (Kannada Headline) *' : 'Headline (Kannada) *'}
+                {articleLocale === 'en'
+                  ? locale === 'kn' ? 'ಮುಖ್ಯ ಶೀರ್ಷಿಕೆ (English Headline) *' : 'Headline (English) *'
+                  : locale === 'kn' ? 'ಮುಖ್ಯ ಶೀರ್ಷಿಕೆ (Kannada Headline) *' : 'Headline (Kannada) *'}
               </label>
               <input
                 id="article-title-input"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={locale === 'kn' ? 'ಆಕರ್ಷಕ ಮತ್ತು ನಿಖರವಾದ ಕನ್ನಡ ಶೀರ್ಷಿಕೆ ನಮೂದಿಸಿ...' : 'Enter clear Kannada headline...'}
+                placeholder={
+                  articleLocale === 'en'
+                    ? 'Enter clear and accurate English headline...'
+                    : locale === 'kn'
+                    ? 'ಆಕರ್ಷಕ ಮತ್ತು ನಿಖರವಾದ ಕನ್ನಡ ಶೀರ್ಷಿಕೆ ನಮೂದಿಸಿ...'
+                    : 'Enter clear Kannada headline...'
+                }
                 className="w-full text-xl font-bold p-3.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-sans"
                 required
               />
@@ -486,7 +559,7 @@ export function ArticleForm({
             articleId={initialArticle?.id}
             title={title}
             content={contentPlain}
-            locale={locale}
+            locale={articleLocale}
             slug={slug}
             sourceVersion={initialArticle?.version || 1}
             categories={categories}
@@ -683,7 +756,7 @@ export function ArticleForm({
             <DuplicateDetectionPanel
               articleId={initialArticle?.id}
               role={role}
-              locale={locale}
+              locale={articleLocale}
               title={title}
               contentPlain={contentPlain}
               excerpt={initialArticle?.excerpt || ''}
@@ -697,7 +770,7 @@ export function ArticleForm({
             <ArticleQualityPanel
               articleId={initialArticle?.id}
               role={role}
-              locale={locale}
+              locale={articleLocale}
               title={title}
               contentPlain={contentPlain}
               excerpt={initialArticle?.excerpt || ''}

@@ -67,6 +67,14 @@ export async function GET(req: Request) {
       });
     }
 
+    // If advertisement has no destination URL, return 200 with notice
+    if (!eligibility.ad.destination_url || !eligibility.ad.destination_url.trim()) {
+      return NextResponse.json(
+        { message: 'Advertisement has no destination URL configured' },
+        { status: 200 }
+      );
+    }
+
     // Strictly validate destination URL before redirecting
     const destValidation = validateDestinationUrl(eligibility.ad.destination_url);
     if (!destValidation.valid) {

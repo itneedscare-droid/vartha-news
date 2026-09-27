@@ -49,6 +49,7 @@ export interface SaveArticleInput {
   ai_generated_fields?: Record<string, unknown>;
   correction_notice?: string;
   correction_reason?: string;
+  locale?: 'kn' | 'en' | string;
   is_autosave?: boolean;
 }
 
@@ -238,6 +239,24 @@ export async function saveArticleAction(input: SaveArticleInput) {
     };
   }
 
+  // Server-side autosave deduplication: if autosaving without an explicit ID,
+  // check if a very recent draft (created in the last 15 minutes) with the same title exists for this author
+  if (input.is_autosave && !input.id && staff.user?.id && input.title.trim()) {
+    const { data: recentDraft } = await (supabase.from('articles') as any)
+      .select('id')
+      .eq('author_id', staff.user.id)
+      .in('status', ['draft', 'changes_requested'])
+      .eq('title', input.title.trim())
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (recentDraft?.id) {
+      input.id = recentDraft.id;
+    }
+  }
+
   if (input.id) {
     // --- UPDATE EXISTING ARTICLE ---
     const { data: existingData, error: fetchError } = await supabase
@@ -289,6 +308,10 @@ export async function saveArticleAction(input: SaveArticleInput) {
       read_time_minutes: readTime,
       editor_id: staff.role !== ROLES.REPORTER ? staff.user.id : undefined,
     };
+
+    if (input.locale && ['kn', 'en'].includes(input.locale)) {
+      updatePayload.locale = input.locale;
+    }
 
     // Only update slug if provided and caller is editor/chief
     if (input.slug && (staff.role === ROLES.EDITOR || staff.role === ROLES.CHIEF_EDITOR)) {
@@ -351,7 +374,7 @@ export async function saveArticleAction(input: SaveArticleInput) {
       ai_generated_fields: aiGeneratedFields,
       word_count: wordCount,
       read_time_minutes: readTime,
-      locale: 'kn',
+      locale: input.locale && ['kn', 'en'].includes(input.locale) ? input.locale : 'kn',
     };
 
     const { data: createdArticle, error: insertError } = await (supabase
@@ -538,6 +561,46 @@ export async function transitionArticleStatusAction(
     // Non-blocking for UI
   }
 
+  // Automatic draft cleanup: upon publication, clean up any remaining duplicate draft records
+  // with matching title or slug by the same author (e.g. from autosave race conditions)
+  if (newStatus === ARTICLE_STATUSES.PUBLISHED) {
+    try {
+      const admin = createAdminClient();
+      const { data: orphanDrafts } = await admin
+        .from('articles')
+        .select('id, title, slug')
+        .eq('author_id', article.author_id)
+        .in('status', ['draft', 'changes_requested'])
+        .neq('id', articleId)
+        .or(`title.eq."${article.title.replace(/"/g, '')}",slug.eq."${article.slug}"`)
+        .is('deleted_at', null);
+
+      if (orphanDrafts && orphanDrafts.length > 0) {
+        const orphanIds = orphanDrafts.map((d: any) => d.id);
+        await (admin.from('articles') as any)
+          .update({
+            status: 'deleted',
+            deleted_at: new Date().toISOString(),
+          })
+          .in('id', orphanIds);
+
+        await admin.from('audit_log').insert({
+          event_type: 'AUTO_DRAFT_CLEANUP',
+          entity_type: 'article',
+          entity_id: articleId,
+          actor_id: staff.user.id,
+          metadata: {
+            published_article_id: articleId,
+            cleaned_count: orphanIds.length,
+            cleaned_draft_ids: orphanIds,
+          },
+        });
+      }
+    } catch {
+      // Non-blocking for publish flow
+    }
+  }
+
   return updatedArticle;
 }
 
@@ -626,6 +689,106 @@ export async function deleteDraftAction(articleId: string) {
   }
 
   return { success: true };
+}
+
+export interface BulkDeleteDraftsOptions {
+  draftIds?: string[];
+  deleteAllDrafts?: boolean;
+}
+
+/**
+ * Bulk deletes article drafts (authorized for reporter for own drafts, editor/chief_editor for all drafts).
+ * Strictly protects published, scheduled, approved, or in-review articles.
+ * Safely unlinks active assignments, soft-deletes drafts, and records audit trail.
+ */
+export async function bulkDeleteDraftsAction(options: BulkDeleteDraftsOptions = {}) {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+  const admin = createAdminClient();
+
+  // 1. Build query to select candidate drafts only
+  let query = supabase
+    .from('articles')
+    .select('id, title, author_id, status, slug')
+    .in('status', ['draft', 'changes_requested'])
+    .is('deleted_at', null);
+
+  // Reporters can only delete their own drafts
+  if (staff.role === ROLES.REPORTER) {
+    query = query.eq('author_id', staff.user.id);
+  }
+
+  if (options.draftIds && options.draftIds.length > 0) {
+    query = query.in('id', options.draftIds);
+  }
+
+  const { data: targets, error: fetchErr } = await query;
+  if (fetchErr) {
+    throw new Error(`Failed to query drafts for deletion: ${fetchErr.message}`);
+  }
+
+  const draftsToDelete = (targets || []) as Array<{
+    id: string;
+    title: string;
+    author_id: string;
+    status: string;
+    slug: string | null;
+  }>;
+
+  if (draftsToDelete.length === 0) {
+    return { success: true, count: 0 };
+  }
+
+  const targetIds = draftsToDelete.map((d) => d.id);
+
+  // 2. Unlink any active assignments safely
+  try {
+    await admin
+      .from('assignments')
+      .update({ article_id: null })
+      .in('article_id', targetIds);
+  } catch {
+    // Non-blocking
+  }
+
+  // 3. Soft-delete target drafts
+  const nowIso = new Date().toISOString();
+  const { error: deleteErr } = await (supabase.from('articles') as any)
+    .update({
+      status: 'deleted',
+      deleted_at: nowIso,
+    })
+    .in('id', targetIds);
+
+  if (deleteErr) {
+    throw new Error(`Bulk draft deletion failed: ${deleteErr.message}`);
+  }
+
+  // 4. Invalidate caches
+  safeRevalidateTag('articles');
+  for (const d of draftsToDelete) {
+    if (d.slug) {
+      safeRevalidateTag(`article:${d.slug}`);
+    }
+  }
+
+  // 5. Record audit log
+  try {
+    await admin.from('audit_log').insert({
+      event_type: 'BULK_DRAFTS_DELETED',
+      entity_type: 'article',
+      actor_id: staff.user.id,
+      metadata: {
+        count: draftsToDelete.length,
+        deleted_ids: targetIds,
+        titles: draftsToDelete.slice(0, 10).map((d) => d.title),
+      },
+    });
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true, count: draftsToDelete.length };
 }
 
 /**

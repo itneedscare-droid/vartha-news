@@ -53,34 +53,56 @@ export function AdSlot({ placement, ad, className = '', locale = 'kn' }: AdSlotP
   const effectiveHeight = ad.height || defaultDims.height;
   const label = locale === 'kn' ? 'ಜಾಹೀರಾತು' : 'ADVERTISEMENT';
 
+  const hasLink = Boolean(ad.destination_url && ad.destination_url.trim());
+
   return (
     <div className={`ad-slot my-4 flex flex-col items-center justify-center ${className}`}>
       <span className="text-[10px] uppercase font-medium text-gray-400 tracking-wider mb-1">
         {label}
       </span>
-      <a
-        href={ad.destination_url}
-        target="_blank"
-        rel="sponsored noopener noreferrer"
-        className="block overflow-hidden rounded border border-gray-100 shadow-sm transition-opacity hover:opacity-95"
-        title={ad.title}
-        data-placement={placement}
-        data-ad-id={ad.id}
-        onClick={() => {
-          trackAdClick({ adId: ad.id, placement, locale });
-        }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={ad.image_url}
-          alt={ad.alt_text || ad.title}
-          width={effectiveWidth}
-          height={effectiveHeight}
-          className="max-w-full h-auto object-cover"
-          loading="lazy"
-          decoding="async"
-        />
-      </a>
+      {hasLink ? (
+        <a
+          href={ad.destination_url}
+          target="_blank"
+          rel="sponsored noopener noreferrer"
+          className="block overflow-hidden rounded border border-gray-100 shadow-sm transition-opacity hover:opacity-95"
+          title={ad.title}
+          data-placement={placement}
+          data-ad-id={ad.id}
+          onClick={() => {
+            trackAdClick({ adId: ad.id, placement, locale });
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ad.image_url}
+            alt={ad.alt_text || ad.title}
+            width={effectiveWidth}
+            height={effectiveHeight}
+            className="max-w-full h-auto object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+        </a>
+      ) : (
+        <div
+          className="block overflow-hidden rounded border border-gray-100 shadow-sm"
+          title={ad.title}
+          data-placement={placement}
+          data-ad-id={ad.id}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ad.image_url}
+            alt={ad.alt_text || ad.title}
+            width={effectiveWidth}
+            height={effectiveHeight}
+            className="max-w-full h-auto object-cover"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      )}
     </div>
   );
 }
