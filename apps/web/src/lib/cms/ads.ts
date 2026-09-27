@@ -32,7 +32,7 @@ export interface AdItem {
   size_code: string | null;
   image_url: string;
   image_mobile_url: string | null;
-  destination_url: string;
+  destination_url: string | null;
   alt_text: string | null;
   is_active: boolean;
   priority: number;
@@ -89,7 +89,6 @@ export interface AdFilterParams {
 }
 
 import { validateDestinationUrl, validateAdSchedule } from '../ads/validation';
-export { validateDestinationUrl, validateAdSchedule };
 
 /**
  * Server-side guard: Ensures the user is an active staff member with ad management or analytics permissions.
@@ -438,7 +437,7 @@ export async function createAdAction(input: CreateAdInput): Promise<AdItem> {
     size_code: input.size_code?.trim() || defaultSize,
     image_url: input.image_url.trim(),
     image_mobile_url: input.image_mobile_url?.trim() || null,
-    destination_url: input.destination_url?.trim() || '',
+    destination_url: input.destination_url?.trim() || null,
     alt_text: input.alt_text?.trim() || null,
     is_active: input.is_active ?? false,
     priority: typeof input.priority === 'number' ? Math.max(0, Math.floor(input.priority)) : 0,
@@ -526,7 +525,7 @@ export async function updateAdAction(input: UpdateAdInput): Promise<AdItem> {
     if (!urlCheck.valid) {
       throw new Error(urlCheck.error || 'Invalid destination URL');
     }
-    updateFields.destination_url = input.destination_url?.trim() || '';
+    updateFields.destination_url = input.destination_url?.trim() || null;
   }
 
   if (input.alt_text !== undefined) {

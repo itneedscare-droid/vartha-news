@@ -10,8 +10,8 @@ import {
   createAdAction,
   updateAdAction,
   uploadAdBannerAction,
-  validateDestinationUrl,
 } from '@/lib/cms/ads';
+import { validateDestinationUrl } from '@/lib/ads/validation';
 
 interface AdFormProps {
   initialAd?: AdItem;

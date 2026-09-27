@@ -41,10 +41,20 @@ assert(validateDestinationUrl('   ').valid === true, 'Whitespace string destinat
 assert(validateDestinationUrl(null).valid === true, 'Null destination URL is valid');
 assert(validateDestinationUrl(undefined).valid === true, 'Undefined destination URL is valid');
 
+// 1b. Public URLs are valid
+assert(validateDestinationUrl('https://www.google.com').valid === true, 'https://www.google.com is valid');
+assert(validateDestinationUrl('https://google.com').valid === true, 'https://google.com is valid');
+assert(validateDestinationUrl('https://example.com').valid === true, 'https://example.com is valid');
+assert(validateDestinationUrl('http://example.com').valid === true, 'Normal public HTTP URL is valid');
+
 // 2. Malicious and invalid URLs are still strictly rejected
 assert(!validateDestinationUrl('javascript:alert(1)').valid, 'JavaScript URI rejected');
+assert(!validateDestinationUrl('data:text/html,test').valid, 'Data URI rejected');
+assert(!validateDestinationUrl('file:///etc/passwd').valid, 'File URI rejected');
 assert(!validateDestinationUrl('http://127.0.0.1').valid, 'Loopback IP rejected');
+assert(!validateDestinationUrl('http://localhost').valid, 'Localhost rejected');
 assert(!validateDestinationUrl('http://169.254.169.254').valid, 'AWS metadata IP rejected');
+assert(!validateDestinationUrl('http://metadata.google.internal').valid, 'Google metadata hostname rejected');
 assert(!validateDestinationUrl('http://192.168.1.1').valid, 'Private IP rejected');
 
 // 3. Migration file exists and drops NOT NULL constraint
@@ -65,9 +75,39 @@ assert(
   'AdForm indicates Destination URL is optional in label'
 );
 assert(
+  !adFormContent.includes("'Destination URL *'") && !adFormContent.includes('"Destination URL *"'),
+  'AdForm does not display Destination URL *'
+);
+assert(
   !adFormContent.includes('id="destination_url"\n              required') &&
   !adFormContent.includes('id="destination_url"\n              type="url"\n              required'),
   'AdForm does not have required HTML attribute on destination_url input'
+);
+assert(
+  adFormContent.includes("from '@/lib/ads/validation'"),
+  'AdForm imports validateDestinationUrl directly from validation library'
+);
+
+// 4b. AdsDashboard component (powers /[locale]/admin/ads)
+const adsDashboardFile = resolve('apps/web/src/components/admin/ads/AdsDashboard.tsx');
+assert(existsSync(adsDashboardFile), 'AdsDashboard.tsx exists');
+const adsDashboardContent = readFileSync(adsDashboardFile, 'utf8');
+assert(
+  adsDashboardContent.includes('Destination URL (Optional)'),
+  'AdsDashboard indicates Destination URL is optional in label'
+);
+assert(
+  !adsDashboardContent.includes("'Destination URL *'") && !adsDashboardContent.includes('"Destination URL *"'),
+  'AdsDashboard does not display Destination URL *'
+);
+assert(
+  !adsDashboardContent.includes('formDestinationUrl}\n                    required') &&
+  !adsDashboardContent.includes('type="url"\n                    required\n                    value={formDestinationUrl}'),
+  'AdsDashboard does not have required HTML attribute on destination_url input'
+);
+assert(
+  adsDashboardContent.includes("from '@/lib/ads/validation'"),
+  'AdsDashboard imports validateDestinationUrl directly from validation library'
 );
 
 // 5. AdSlot component handles optional destination URL

@@ -14,9 +14,9 @@ import {
   restoreAdAction,
   permanentDeleteAdAction,
   uploadAdBannerAction,
-  validateDestinationUrl,
   getAdByIdAction,
 } from '@/lib/cms/ads';
+import { validateDestinationUrl } from '@/lib/ads/validation';
 
 interface AdsDashboardProps {
   initialAds: AdItem[];
@@ -155,7 +155,7 @@ export function AdsDashboard({
     setFormSizeCode(ad.size_code || '');
     setFormImageUrl(ad.image_url);
     setFormImageMobileUrl(ad.image_mobile_url || '');
-    setFormDestinationUrl(ad.destination_url);
+    setFormDestinationUrl(ad.destination_url || '');
     setFormAltText(ad.alt_text || '');
     setFormIsActive(ad.is_active);
     setFormPriority(ad.priority || 0);
@@ -618,27 +618,33 @@ export function AdsDashboard({
                               {ad.advertiser_name || '—'}{' '}
                               {ad.advertiser_contact ? `(${ad.advertiser_contact})` : ''}
                             </div>
-                            <a
-                              href={ad.destination_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[11px] text-primary-600 hover:underline truncate max-w-xs flex items-center gap-1 mt-0.5"
-                            >
-                              <span className="truncate">{ad.destination_url}</span>
-                              <svg
-                                className="w-3 h-3 shrink-0"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
+                            {ad.destination_url ? (
+                              <a
+                                href={ad.destination_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[11px] text-primary-600 hover:underline truncate max-w-xs flex items-center gap-1 mt-0.5"
                               >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                                />
-                              </svg>
-                            </a>
+                                <span className="truncate">{ad.destination_url}</span>
+                                <svg
+                                  className="w-3 h-3 shrink-0"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                                  />
+                                </svg>
+                              </a>
+                            ) : (
+                              <span className="text-[11px] text-gray-400 italic block mt-0.5">
+                                {locale === 'kn' ? 'ಲಿಂಕ್ ಇಲ್ಲ (ಐಚ್ಛಿಕ)' : 'No URL (Optional)'}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -983,22 +989,21 @@ export function AdsDashboard({
               {/* Destination URL */}
               <div>
                 <label className="block font-semibold text-gray-700 mb-1">
-                  {locale === 'kn' ? 'ಗಮ್ಯಸ್ಥಾನ ಲಿಂಕ್ (Destination URL) *' : 'Destination URL *'}
+                  {locale === 'kn' ? 'ಗಮ್ಯಸ್ಥಾನ ಲಿಂಕ್ (ಐಚ್ಛಿಕ)' : 'Destination URL (Optional)'}
                 </label>
                 <div className="relative">
                   <input
                     type="url"
-                    required
                     value={formDestinationUrl}
                     onChange={(e) => setFormDestinationUrl(e.target.value)}
-                    placeholder="https://advertiser-website.com/campaign"
+                    placeholder="https://advertiser-website.com/campaign (optional)"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-hidden"
                   />
                 </div>
                 <p className="text-xs text-gray-400 mt-1">
                   {locale === 'kn'
-                    ? 'ಕೇವಲ ಸುರಕ್ಷಿತ http:// ಅಥವಾ https:// ಲಿಂಕ್‌ಗಳನ್ನು ಮಾತ್ರ ಅನುಮತಿಸಲಾಗಿದೆ.'
-                    : 'Only secure http:// and https:// URLs are allowed.'}
+                    ? 'ಐಚ್ಛಿಕ. ಜಾಹೀರಾತಿಗೆ ವೆಬ್‌ಸೈಟ್ ಲಿಂಕ್ ಇಲ್ಲದಿದ್ದರೆ ಖಾಲಿ ಬಿಡಬಹುದು. ಲಿಂಕ್ ನೀಡಿದರೆ ಕೇವಲ ಸುರಕ್ಷಿತ http:// ಅಥವಾ https:// ಲಿಂಕ್‌ಗಳು ಮಾತ್ರ ಮಾನ್ಯ.'
+                    : 'Optional. Leave blank if the advertisement has no website link. If provided, must begin with http:// or https://.'}
                 </p>
               </div>
 
@@ -1283,29 +1288,47 @@ export function AdsDashboard({
                   <span>Ad Slot: {previewAd.placement}</span>
                   <span className="text-primary-600">{previewViewport}</span>
                 </div>
-                <a
-                  href={previewAd.destination_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block rounded overflow-hidden border border-gray-100 hover:opacity-95"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={
-                      previewViewport === 'mobile' && previewAd.image_mobile_url
-                        ? previewAd.image_mobile_url
-                        : previewAd.image_url
-                    }
-                    alt={previewAd.alt_text || previewAd.title}
-                    className="w-full h-auto object-cover"
-                  />
-                </a>
+                {previewAd.destination_url ? (
+                  <a
+                    href={previewAd.destination_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded overflow-hidden border border-gray-100 hover:opacity-95"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={
+                        previewViewport === 'mobile' && previewAd.image_mobile_url
+                          ? previewAd.image_mobile_url
+                          : previewAd.image_url
+                      }
+                      alt={previewAd.alt_text || previewAd.title}
+                      className="w-full h-auto object-cover"
+                    />
+                  </a>
+                ) : (
+                  <div className="block rounded overflow-hidden border border-gray-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={
+                        previewViewport === 'mobile' && previewAd.image_mobile_url
+                          ? previewAd.image_mobile_url
+                          : previewAd.image_url
+                      }
+                      alt={previewAd.alt_text || previewAd.title}
+                      className="w-full h-auto object-cover"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
             <div className="mt-4 flex items-center justify-between text-xs text-gray-500 pt-3 border-t border-gray-200">
               <div>
-                ಗಮ್ಯಸ್ಥಾನ: <span className="font-mono text-gray-800">{previewAd.destination_url}</span>
+                {locale === 'kn' ? 'ಗಮ್ಯಸ್ಥಾನ:' : 'Destination:'}{' '}
+                <span className="font-mono text-gray-800">
+                  {previewAd.destination_url || (locale === 'kn' ? 'ಯಾವುದೂ ಇಲ್ಲ (ಐಚ್ಛಿಕ)' : 'None (Optional)')}
+                </span>
               </div>
               <button
                 onClick={() => setPreviewAd(null)}
