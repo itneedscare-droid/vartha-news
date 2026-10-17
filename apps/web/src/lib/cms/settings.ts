@@ -5,8 +5,24 @@ import { requireStaffUser } from './auth';
 import { safeRevalidateTag } from '@/lib/cache';
 import { ROLES, PERMISSIONS, type SiteSetting } from '@vartha/shared';
 
+export const KNOWN_PUBLIC_SETTINGS: Record<string, { group_name: string; is_public: boolean }> = {
+  logo_url: { group_name: 'branding', is_public: true },
+  logo_mobile_url: { group_name: 'branding', is_public: true },
+  site_name_kn: { group_name: 'branding', is_public: true },
+  site_name_en: { group_name: 'branding', is_public: true },
+  site_tagline_kn: { group_name: 'branding', is_public: true },
+  site_tagline_en: { group_name: 'branding', is_public: true },
+  primary_color: { group_name: 'branding', is_public: true },
+  secondary_color: { group_name: 'branding', is_public: true },
+  copyright_text_kn: { group_name: 'branding', is_public: true },
+  copyright_text_en: { group_name: 'branding', is_public: true },
+  contact_email: { group_name: 'contact', is_public: true },
+  contact_phone: { group_name: 'contact', is_public: true },
+};
+
 /**
  * Gets all site settings for admin configuration.
+ * Self-heals any known public settings that are missing is_public = true or group_name.
  */
 export async function getAdminSiteSettings() {
   const staff = await requireStaffUser();
@@ -22,8 +38,32 @@ export async function getAdminSiteSettings() {
   }
 
   const map: Record<string, unknown> = {};
-  for (const s of (data || []) as unknown as SiteSetting[]) {
+  const rows = (data || []) as unknown as Array<{ key: string; value: unknown; is_public?: boolean; group_name?: string }>;
+  let needsRevalidate = false;
+
+  for (const s of rows) {
     map[s.key] = s.value;
+
+    const meta = KNOWN_PUBLIC_SETTINGS[s.key];
+    if (meta && (s.is_public !== meta.is_public || s.group_name !== meta.group_name)) {
+      await (supabase.from('site_settings') as any)
+        .update({
+          is_public: meta.is_public,
+          group_name: meta.group_name,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('key', s.key);
+      needsRevalidate = true;
+    }
+  }
+
+  if (needsRevalidate) {
+    try {
+      revalidatePath('/', 'layout');
+      safeRevalidateTag('branding');
+    } catch {
+      // Non-fatal if invoked outside request lifecycle
+    }
   }
 
   return map;
@@ -36,6 +76,7 @@ const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /**
  * Updates a site setting key-value pair.
+ * Guarantees public settings are persisted with is_public = true and proper group_name.
  */
 export async function updateSiteSettingAction(key: string, value: unknown) {
   const staff = await requireStaffUser();
@@ -57,15 +98,23 @@ export async function updateSiteSettingAction(key: string, value: unknown) {
     }
   }
 
+  const meta = KNOWN_PUBLIC_SETTINGS[key];
+  const payload: Record<string, unknown> = {
+    key,
+    value: value as any,
+    updated_by: staff.user.id,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (meta) {
+    payload.group_name = meta.group_name;
+    payload.is_public = meta.is_public;
+  }
+
   const supabase = await createClient();
   const { error } = await (supabase
     .from('site_settings') as any)
-    .upsert({
-      key,
-      value: value as any,
-      updated_by: staff.user.id,
-      updated_at: new Date().toISOString(),
-    });
+    .upsert(payload);
 
   if (error) {
     throw new Error(`Failed to update setting ${key}: ${error.message}`);

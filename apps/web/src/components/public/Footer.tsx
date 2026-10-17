@@ -34,6 +34,12 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
     { slug: 'special-report', name_kn: 'ವಿಶೇಷ ವರದಿ', name_en: 'Special Report' },
   ];
 
+  const footerLogoUrl = (branding.logo_url && isSafePublicImageUrl(branding.logo_url))
+    ? branding.logo_url
+    : (branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url))
+      ? branding.logo_mobile_url
+      : '';
+
   return (
     <footer className="bg-[#161718] text-gray-300 text-sm border-t-4 border-[#a1000c] mt-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -42,11 +48,11 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
           <div className="lg:col-span-2 space-y-4">
             <div>
               <Link href={locale === 'en' ? '/en' : '/'} className="inline-block" data-testid="footer-brand-link">
-                {branding.logo_url && isSafePublicImageUrl(branding.logo_url) ? (
+                {footerLogoUrl ? (
                   <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={branding.logo_url}
+                      src={footerLogoUrl}
                       alt={siteName}
                       data-testid="footer-logo"
                       className="h-10 w-auto object-contain brightness-0 invert"
