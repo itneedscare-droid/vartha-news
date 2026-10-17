@@ -72,6 +72,10 @@ export default async function HomePage({
     photoArticles,
     videoArticles,
     sidebarAd,
+    homepageTopAd,
+    homepageMiddleAd,
+    homepageSidebarAd,
+    mobileMiddleAd,
     activePoll,
     activeLiveStories,
   ] = await Promise.all([
@@ -82,11 +86,55 @@ export default async function HomePage({
     getPublicArticles({ categorySlug: 'photo-news', limit: 1 }),
     getPublicArticles({ categorySlug: 'video-news', limit: 1 }),
     getPublicActiveAd('sidebar_top'),
+    getPublicActiveAd('homepage_top'),
+    getPublicActiveAd('homepage_middle'),
+    getPublicActiveAd('homepage_sidebar'),
+    getPublicActiveAd('mobile_middle'),
     getPublicActivePoll(),
     getPublicActiveLiveStories({ status: 'live', limit: 1 }),
   ]);
 
   const activeLiveStory = activeLiveStories[0] || null;
+
+  // Deduplicate rendered advertisements on homepage
+  const renderedAdIds = new Set<string>();
+
+  const isHomepageTopEligible = Boolean(homepageTopAd && !renderedAdIds.has(homepageTopAd.id));
+  if (isHomepageTopEligible && homepageTopAd?.id) {
+    renderedAdIds.add(homepageTopAd.id);
+  }
+
+  const isSidebarTopEligible = Boolean(sidebarAd && !renderedAdIds.has(sidebarAd.id));
+  if (isSidebarTopEligible && sidebarAd?.id) {
+    renderedAdIds.add(sidebarAd.id);
+  }
+
+  const isHomepageSidebarEligible = Boolean(
+    homepageSidebarAd && !renderedAdIds.has(homepageSidebarAd.id)
+  );
+  if (isHomepageSidebarEligible && homepageSidebarAd?.id) {
+    renderedAdIds.add(homepageSidebarAd.id);
+  }
+
+  const isHomepageMiddleEligible = Boolean(
+    homepageMiddleAd && !renderedAdIds.has(homepageMiddleAd.id)
+  );
+  if (isHomepageMiddleEligible && homepageMiddleAd?.id) {
+    renderedAdIds.add(homepageMiddleAd.id);
+  }
+
+  const isMobileMiddleEligible = Boolean(
+    mobileMiddleAd && !renderedAdIds.has(mobileMiddleAd.id)
+  );
+  if (isMobileMiddleEligible && mobileMiddleAd?.id) {
+    renderedAdIds.add(mobileMiddleAd.id);
+  }
+
+  const effectiveHomepageTopAd = isHomepageTopEligible ? homepageTopAd : null;
+  const effectiveSidebarAd = isSidebarTopEligible ? sidebarAd : null;
+  const effectiveHomepageSidebarAd = isHomepageSidebarEligible ? homepageSidebarAd : null;
+  const effectiveHomepageMiddleAd = isHomepageMiddleEligible ? homepageMiddleAd : null;
+  const effectiveMobileMiddleAd = isMobileMiddleEligible ? mobileMiddleAd : null;
 
   const featuredIds = new Set(featuredArticles.map((a) => a.id));
   const fallbackHero = featuredArticles[0] || latestArticles[0];
@@ -143,6 +191,16 @@ export default async function HomePage({
         </div>
       ) : (
         <>
+          {/* Homepage Top Banner (970x250) */}
+          {effectiveHomepageTopAd && (
+            <AdSlot
+              placement="homepage_top"
+              ad={effectiveHomepageTopAd}
+              locale={locale}
+              className="mb-6"
+            />
+          )}
+
           {/* Active Live Event Coverage Banner */}
           {activeLiveStory && (
             <ActiveLiveCoverageCard story={activeLiveStory} locale={locale} />
@@ -223,8 +281,8 @@ export default async function HomePage({
               </div>
 
               {/* Sidebar Ad Slot (300x250) */}
-              {sidebarAd ? (
-                <AdSlot placement="sidebar_top" ad={sidebarAd} locale={locale} />
+              {effectiveSidebarAd ? (
+                <AdSlot placement="sidebar_top" ad={effectiveSidebarAd} locale={locale} />
               ) : (
                 /* Stitch Editorial Fallback Ad Block */
                 <div className="w-full bg-[#f5f3f1] rounded-xs p-4 flex flex-col items-center justify-between text-center min-h-[290px] border border-[#e5e2df] shadow-xs">
@@ -269,6 +327,15 @@ export default async function HomePage({
               {/* Active Public Opinion Poll Card */}
               {activePoll && (
                 <PublicPollCard poll={activePoll} locale={locale} compact={true} />
+              )}
+
+              {/* Homepage Secondary Sidebar Ad Slot (300x250) */}
+              {effectiveHomepageSidebarAd && (
+                <AdSlot
+                  placement="homepage_sidebar"
+                  ad={effectiveHomepageSidebarAd}
+                  locale={locale}
+                />
               )}
 
               {/* Kodagu Weather Widget */}
@@ -326,6 +393,24 @@ export default async function HomePage({
               )}
             </div>
           </section>
+
+          {/* Homepage Middle & Mobile Middle Ad Placements */}
+          {effectiveHomepageMiddleAd && (
+            <AdSlot
+              placement="homepage_middle"
+              ad={effectiveHomepageMiddleAd}
+              locale={locale}
+              className={effectiveMobileMiddleAd ? 'hidden sm:flex my-8' : 'my-8'}
+            />
+          )}
+          {effectiveMobileMiddleAd && (
+            <AdSlot
+              placement="mobile_middle"
+              ad={effectiveMobileMiddleAd}
+              locale={locale}
+              className="sm:hidden my-6"
+            />
+          )}
 
           {/* 5. Multimedia Desk (Dark Section) */}
           <MultimediaDesk

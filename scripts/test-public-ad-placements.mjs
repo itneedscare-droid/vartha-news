@@ -86,13 +86,19 @@ test('AdData interface supports optional image_mobile_url', () => {
   );
 });
 
-test('AdSlot defines standard dimensions for all article placements (728x90)', () => {
+test('AdSlot defines standard dimensions for all 12 ad placements', () => {
   assert(adSlotCode.includes('article_top: { width: 728, height: 90 }'), 'article_top must be 728x90');
   assert(adSlotCode.includes('article_middle: { width: 728, height: 90 }'), 'article_middle must be 728x90');
   assert(adSlotCode.includes('article_bottom: { width: 728, height: 90 }'), 'article_bottom must be 728x90');
   assert(adSlotCode.includes('in_feed: { width: 300, height: 250 }'), 'in_feed must be 300x250');
   assert(adSlotCode.includes('header_banner: { width: 728, height: 90 }'), 'header_banner must be 728x90');
+  assert(adSlotCode.includes('homepage_top: { width: 970, height: 250 }'), 'homepage_top must be 970x250');
+  assert(adSlotCode.includes('homepage_middle: { width: 728, height: 90 }'), 'homepage_middle must be 728x90');
+  assert(adSlotCode.includes('homepage_sidebar: { width: 300, height: 250 }'), 'homepage_sidebar must be 300x250');
   assert(adSlotCode.includes('sidebar_top: { width: 300, height: 250 }'), 'sidebar_top must be 300x250');
+  assert(adSlotCode.includes('footer: { width: 728, height: 90 }'), 'footer must be 728x90');
+  assert(adSlotCode.includes('mobile_top: { width: 320, height: 100 }'), 'mobile_top must be 320x100');
+  assert(adSlotCode.includes('mobile_middle: { width: 320, height: 250 }'), 'mobile_middle must be 320x250');
 });
 
 test('AdSlot determines linkability strictly by non-empty trimmed destination_url', () => {
@@ -373,17 +379,204 @@ test('page.tsx (Homepage) exists', () => {
 
 const homePageCode = fs.readFileSync(homePagePath, 'utf8');
 
-test('Homepage continues to fetch sidebar_top via getPublicActiveAd', () => {
+test('Homepage queries sidebar_top, homepage_top, homepage_middle, homepage_sidebar, mobile_middle in Promise.all', () => {
+  assert(homePageCode.includes("getPublicActiveAd('sidebar_top')"), 'Homepage must fetch sidebar_top');
+  assert(homePageCode.includes("getPublicActiveAd('homepage_top')"), 'Homepage must fetch homepage_top');
+  assert(homePageCode.includes("getPublicActiveAd('homepage_middle')"), 'Homepage must fetch homepage_middle');
+  assert(homePageCode.includes("getPublicActiveAd('homepage_sidebar')"), 'Homepage must fetch homepage_sidebar');
+  assert(homePageCode.includes("getPublicActiveAd('mobile_middle')"), 'Homepage must fetch mobile_middle');
+});
+
+test('Homepage renders sidebar_top AdSlot with effective deduplicated ad', () => {
   assert(
-    homePageCode.includes("getPublicActiveAd('sidebar_top')"),
-    'Homepage must fetch sidebar_top'
+    homePageCode.includes('<AdSlot placement="sidebar_top" ad={effectiveSidebarAd} locale={locale} />'),
+    'Homepage must render sidebar_top AdSlot with effectiveSidebarAd'
   );
 });
 
-test('Homepage renders sidebarAd in AdSlot', () => {
+test('Homepage renders homepage_top AdSlot above Hero section', () => {
+  const topAdIdx = homePageCode.indexOf('placement="homepage_top"');
+  const heroIdx = homePageCode.indexOf('<HeroFeaturedRotator');
+  assert(topAdIdx !== -1, 'homepage_top AdSlot must be rendered');
+  assert(heroIdx !== -1, 'HeroFeaturedRotator must exist');
+  assert(topAdIdx < heroIdx, 'homepage_top must be rendered above Hero section');
+});
+
+test('Homepage renders homepage_sidebar AdSlot below activePoll', () => {
+  const pollIdx = homePageCode.indexOf('<PublicPollCard');
+  const sidebarAdIdx = homePageCode.indexOf('placement="homepage_sidebar"');
+  const weatherIdx = homePageCode.indexOf('<WeatherWidget');
+  assert(pollIdx !== -1, 'PublicPollCard must exist');
+  assert(sidebarAdIdx !== -1, 'homepage_sidebar AdSlot must be rendered');
+  assert(weatherIdx !== -1, 'WeatherWidget must exist');
+  assert(pollIdx < sidebarAdIdx, 'homepage_sidebar must be below poll');
+  assert(sidebarAdIdx < weatherIdx, 'homepage_sidebar must be above weather widget');
+});
+
+test('Homepage renders homepage_middle and mobile_middle between Section 4 and Section 5', () => {
+  const sec4Idx = homePageCode.indexOf('id="kodagu-section"');
+  const middleAdIdx = homePageCode.indexOf('placement="homepage_middle"');
+  const mobileMiddleIdx = homePageCode.indexOf('placement="mobile_middle"');
+  const sec5Idx = homePageCode.indexOf('<MultimediaDesk');
+
+  assert(sec4Idx !== -1, 'kodagu-section must exist');
+  assert(middleAdIdx !== -1, 'homepage_middle AdSlot must be rendered');
+  assert(mobileMiddleIdx !== -1, 'mobile_middle AdSlot must be rendered');
+  assert(sec5Idx !== -1, 'MultimediaDesk must exist');
+
+  assert(sec4Idx < middleAdIdx, 'homepage_middle must be after Section 4');
+  assert(middleAdIdx < sec5Idx, 'homepage_middle must be before MultimediaDesk');
+  assert(sec4Idx < mobileMiddleIdx, 'mobile_middle must be after Section 4');
+  assert(mobileMiddleIdx < sec5Idx, 'mobile_middle must be before MultimediaDesk');
+
+  assert(homePageCode.includes("className=\"sm:hidden my-6\""), 'mobile_middle must have sm:hidden');
+});
+
+test('Homepage enforces strict deduplication via renderedAdIds across all homepage slots', () => {
+  assert(homePageCode.includes('const renderedAdIds = new Set<string>();'), 'must initialize renderedAdIds Set');
+  assert(homePageCode.includes('isHomepageTopEligible'), 'must check isHomepageTopEligible');
+  assert(homePageCode.includes('isSidebarTopEligible'), 'must check isSidebarTopEligible');
+  assert(homePageCode.includes('isHomepageSidebarEligible'), 'must check isHomepageSidebarEligible');
+  assert(homePageCode.includes('isHomepageMiddleEligible'), 'must check isHomepageMiddleEligible');
+  assert(homePageCode.includes('isMobileMiddleEligible'), 'must check isMobileMiddleEligible');
+});
+
+// -----------------------------------------------------------------------------
+// TRACK 6: Public Layout & Chrome Ad Integrations
+// -----------------------------------------------------------------------------
+console.log('\n--- TRACK 6: Public Layout & Chrome Ad Integrations ---');
+
+const layoutPath = path.join(ROOT_DIR, 'apps/web/src/app/[locale]/(public)/layout.tsx');
+test('layout.tsx (Public Layout) exists', () => {
+  assert(fs.existsSync(layoutPath), 'Public layout.tsx must exist');
+});
+
+const layoutCode = fs.readFileSync(layoutPath, 'utf8');
+
+test('Public layout queries header_banner, footer, and mobile_top in Promise.all', () => {
+  assert(layoutCode.includes("getPublicActiveAd('header_banner')"), 'layout must fetch header_banner');
+  assert(layoutCode.includes("getPublicActiveAd('footer')"), 'layout must fetch footer');
+  assert(layoutCode.includes("getPublicActiveAd('mobile_top')"), 'layout must fetch mobile_top');
+});
+
+test('Public layout renders mobile_top AdSlot near top of main content with sm:hidden', () => {
+  const mainIdx = layoutCode.indexOf('<main className="flex-1');
+  const mobileTopIdx = layoutCode.indexOf('placement="mobile_top"');
+  const childrenIdx = layoutCode.indexOf('{children}');
+
+  assert(mainIdx !== -1, '<main> container must exist');
+  assert(mobileTopIdx !== -1, 'mobile_top AdSlot must be rendered');
+  assert(childrenIdx !== -1, '{children} must exist');
+
+  assert(mainIdx < mobileTopIdx, 'mobile_top must be inside <main>');
+  assert(mobileTopIdx < childrenIdx, 'mobile_top must precede {children}');
+  assert(layoutCode.includes('className="sm:hidden mb-6"'), 'mobile_top must have sm:hidden mb-6');
+});
+
+test('Public layout renders footer AdSlot immediately above Footer component', () => {
+  const footerAdIdx = layoutCode.indexOf('placement="footer"');
+  const footerComponentIdx = layoutCode.indexOf('<Footer branding={branding}');
+
+  assert(footerAdIdx !== -1, 'footer AdSlot must be rendered');
+  assert(footerComponentIdx !== -1, '<Footer> component must exist');
+  assert(footerAdIdx < footerComponentIdx, 'footer ad must be rendered immediately above <Footer>');
+});
+
+test('Public layout enforces deduplication across header, mobile_top, and footer', () => {
+  assert(layoutCode.includes('const renderedLayoutAdIds = new Set<string>();'), 'layout must track renderedLayoutAdIds');
+  assert(layoutCode.includes('effectiveMobileTopAd'), 'must compute effectiveMobileTopAd');
+  assert(layoutCode.includes('effectiveFooterAd'), 'must compute effectiveFooterAd');
+});
+
+// -----------------------------------------------------------------------------
+// TRACK 7: Authoritative Scope Reconciliation & Completeness
+// -----------------------------------------------------------------------------
+console.log('\n--- TRACK 7: Authoritative Scope Reconciliation & Completeness ---');
+
+const migrationPath = path.join(ROOT_DIR, 'supabase/migrations/00028_phase8_advertisements.sql');
+test('00028_phase8_advertisements.sql exists', () => {
+  assert(fs.existsSync(migrationPath), 'Migration 00028 must exist');
+});
+
+const migrationCode = fs.readFileSync(migrationPath, 'utf8');
+
+const EXPECTED_CONFIGURED_PLACEMENTS = [
+  'header_banner',
+  'homepage_top',
+  'homepage_middle',
+  'homepage_sidebar',
+  'sidebar_top',
+  'article_top',
+  'in_feed',
+  'article_middle',
+  'article_bottom',
+  'footer',
+  'mobile_top',
+  'mobile_middle',
+];
+
+test('Database migration seeds exactly the 12 authoritative placements', () => {
+  for (const placement of EXPECTED_CONFIGURED_PLACEMENTS) {
+    assert(
+      migrationCode.includes(`('${placement}'`),
+      `Migration must seed placement '${placement}'`
+    );
+  }
+});
+
+test('sidebar_bottom is NOT a configured database placement (component capability only)', () => {
   assert(
-    homePageCode.includes('<AdSlot placement="sidebar_top" ad={sidebarAd} locale={locale} />'),
-    'Homepage must render sidebar_top AdSlot'
+    !migrationCode.includes("'sidebar_bottom'"),
+    'sidebar_bottom must NOT be seeded in ad_placements table'
+  );
+});
+
+test('mobile_middle is explicitly confirmed as a configured placement in the database seed', () => {
+  assert(
+    migrationCode.includes("('mobile_middle'"),
+    'mobile_middle must be seeded in ad_placements table'
+  );
+});
+
+test('Every configured placement (all 12) is queried via getPublicActiveAd in public routes', () => {
+  const allPublicCode = layoutCode + '\n' + homePageCode + '\n' + articlePageCode;
+  for (const placement of EXPECTED_CONFIGURED_PLACEMENTS) {
+    assert(
+      allPublicCode.includes(`getPublicActiveAd('${placement}')`),
+      `Placement '${placement}' must be fetched via getPublicActiveAd in public code`
+    );
+  }
+});
+
+test('Every configured placement (all 12) has a corresponding rendered ad component', () => {
+  const allPublicCode = layoutCode + '\n' + homePageCode + '\n' + articlePageCode;
+  for (const placement of EXPECTED_CONFIGURED_PLACEMENTS) {
+    if (placement === 'header_banner') {
+      assert(
+        headerCode.includes("placement: 'header_banner'") && headerCode.includes('headerAd'),
+        "Placement 'header_banner' must be rendered in Header component"
+      );
+    } else {
+      assert(
+        allPublicCode.includes(`placement="${placement}"`),
+        `Placement '${placement}' must have a rendered AdSlot`
+      );
+    }
+  }
+});
+
+test('mobile_middle is connected to its intended public position on homepage with mobile-only visibility', () => {
+  assert(
+    homePageCode.includes("getPublicActiveAd('mobile_middle')"),
+    'Homepage must fetch mobile_middle'
+  );
+  assert(
+    homePageCode.includes('placement="mobile_middle"'),
+    'Homepage must render mobile_middle AdSlot'
+  );
+  assert(
+    homePageCode.includes('className="sm:hidden my-6"'),
+    'mobile_middle must be styled with sm:hidden for mobile-only display'
   );
 });
 
