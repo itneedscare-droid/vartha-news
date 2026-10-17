@@ -372,6 +372,89 @@ test('Header safely checks destination_url before wrapping headerAd in anchor ta
   );
 });
 
+test('Header renders responsive desktop container with hidden lg:flex', () => {
+  assert(
+    headerCode.includes('data-testid="header-ad-desktop-container"'),
+    'Header must render desktop container with testid header-ad-desktop-container'
+  );
+  assert(
+    headerCode.includes('hidden lg:flex items-center justify-center'),
+    'Desktop container must be hidden on mobile (<1024px) and flex on lg+ (>=1024px)'
+  );
+});
+
+test('Header renders responsive mobile banner container with lg:hidden below main header', () => {
+  assert(
+    headerCode.includes('data-testid="header-mobile-ad-banner"'),
+    'Header must render mobile banner with testid header-mobile-ad-banner'
+  );
+  assert(
+    headerCode.includes('lg:hidden w-full'),
+    'Mobile container must be hidden on lg+ and visible on mobile'
+  );
+  const headerCloseIdx = headerCode.indexOf('</header>');
+  const mobileBannerIdx = headerCode.indexOf('data-testid="header-mobile-ad-banner"');
+  assert(headerCloseIdx !== -1 && mobileBannerIdx !== -1, 'Both </header> and mobile banner must exist');
+  assert(headerCloseIdx < mobileBannerIdx, 'Mobile banner must be rendered directly below </header>');
+});
+
+test('Header desktop and mobile banners are strictly mutually exclusive preventing duplicate visible ads', () => {
+  const desktopMatch = headerCode.match(/data-testid="header-ad-desktop-container"[\s\S]*?className="([^"]+)"/);
+  const mobileMatch = headerCode.match(/data-testid="header-mobile-ad-banner"[\s\S]*?className="([^"]+)"/);
+  assert(desktopMatch && mobileMatch, 'Both desktop and mobile containers must have classNames');
+  assert(desktopMatch[1].includes('hidden lg:flex'), 'Desktop container must have hidden lg:flex');
+  assert(mobileMatch[1].includes('lg:hidden'), 'Mobile container must have lg:hidden');
+});
+
+test('Header prefers mobile image when configured and falls back to desktop image on mobile', () => {
+  assert(
+    headerCode.includes('source media="(max-width: 1023px)" srcSet={headerAd.image_mobile_url!}'),
+    'Mobile ad must supply <source> tag with media="(max-width: 1023px)" when mobile image is configured'
+  );
+  assert(
+    headerCode.includes('hasSafeMobileAdImage ? headerAd.image_mobile_url! : headerAd.image_url'),
+    'Mobile img tag must select mobile image when safe or fall back to desktop image'
+  );
+});
+
+test('Header mobile ad renders clean non-link wrapper when destination_url is empty', () => {
+  assert(
+    headerCode.includes('data-testid="header-ad-mobile-container"'),
+    'Mobile ad must render div container when destination_url is empty or whitespace'
+  );
+});
+
+test('Header mobile ad renders secure, tracking-enabled clickable link when destination_url is valid', () => {
+  assert(
+    headerCode.includes('data-testid="header-ad-mobile-link"'),
+    'Mobile ad must render link with testid header-ad-mobile-link when destination_url is valid'
+  );
+  assert(
+    headerCode.includes("trackAdClick({ adId: headerAd.id, placement: 'header_banner', locale })"),
+    'Mobile ad link must invoke trackAdClick'
+  );
+});
+
+test('Header mobile ad enforces bounds preventing horizontal viewport overflow', () => {
+  assert(
+    headerCode.includes('overflow-hidden') && headerCode.includes('max-w-full'),
+    'Mobile ad must enforce overflow-hidden and max-w-full'
+  );
+  assert(
+    headerCode.includes('object-contain mx-auto'),
+    'Mobile ad image must use object-contain and mx-auto to preserve aspect ratio without distortion'
+  );
+});
+
+test('Header triggers impression tracking exactly once per headerAd at component level', () => {
+  const impressionMatches = headerCode.match(/trackAdImpression\(/g) || [];
+  assert.strictEqual(
+    impressionMatches.length,
+    1,
+    'trackAdImpression must only be called once in Header component level useEffect'
+  );
+});
+
 const homePagePath = path.join(ROOT_DIR, 'apps/web/src/app/[locale]/(public)/page.tsx');
 test('page.tsx (Homepage) exists', () => {
   assert(fs.existsSync(homePagePath), 'Homepage page.tsx must exist');

@@ -47,6 +47,10 @@ export function Header({
   const siteName = locale === 'kn' ? branding.site_name_kn || 'ವಾರ್ತಾ' : branding.site_name_en || 'Vartha';
   const siteTagline = locale === 'kn' ? branding.site_tagline_kn || 'ಕೊಡಗಿನ ಧ್ವನಿ' : branding.site_tagline_en || 'The Voice of Kodagu';
 
+  const hasSafeDesktopAdImage = Boolean(headerAd?.image_url && isSafePublicImageUrl(headerAd.image_url));
+  const hasSafeMobileAdImage = Boolean(headerAd?.image_mobile_url && isSafePublicImageUrl(headerAd.image_mobile_url));
+  const isHeaderAdValid = Boolean(headerAd && (hasSafeDesktopAdImage || hasSafeMobileAdImage));
+
   // Calculate target URL for language switcher preserving path and query parameters
   const getLanguageToggleUrl = () => {
     const query = searchParams ? searchParams.toString() : '';
@@ -118,7 +122,8 @@ export function Header({
   };
 
   return (
-    <header className="w-full bg-white border-b border-[#e5e2df] sticky top-0 z-40 shadow-xs">
+    <>
+      <header className="w-full bg-white border-b border-[#e5e2df] sticky top-0 z-40 shadow-xs">
       {/* 1. Top Editorial Utility Bar */}
       <div className="bg-[#1a1a1a] text-gray-300 text-[11px] border-b border-[#2c2d30]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between">
@@ -223,8 +228,11 @@ export function Header({
           </div>
 
           {/* Center: Desktop Header Advertisement Responsive Banner (Visual Slot) */}
-          {headerAd && isSafePublicImageUrl(headerAd.image_url) && (
-            <div className="hidden lg:flex items-center justify-center flex-1 mx-4 max-w-[650px] xl:max-w-[728px]">
+          {headerAd && hasSafeDesktopAdImage && (
+            <div
+              data-testid="header-ad-desktop-container"
+              className="hidden lg:flex items-center justify-center flex-1 mx-4 max-w-[650px] xl:max-w-[728px]"
+            >
               <div className="flex flex-col items-center">
                 <span className="text-[9px] uppercase font-semibold text-[#8c8985] tracking-wider mb-0.5">
                   {locale === 'kn' ? 'ಜಾಹೀರಾತು' : 'ADVERTISEMENT'}
@@ -238,6 +246,7 @@ export function Header({
                     title={headerAd.title}
                     data-placement="header_banner"
                     data-ad-id={headerAd.id}
+                    data-testid="header-ad-link"
                     onClick={() => {
                       trackAdClick({ adId: headerAd.id, placement: 'header_banner', locale });
                     }}
@@ -245,11 +254,12 @@ export function Header({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={headerAd.image_url}
-                      alt={headerAd.title}
+                      alt={headerAd.alt_text || headerAd.title}
                       width={headerAd.width || 728}
                       height={headerAd.height || 90}
                       loading="lazy"
                       decoding="async"
+                      data-testid="header-ad-desktop-image"
                       className="max-h-[80px] w-auto object-contain"
                     />
                   </a>
@@ -259,15 +269,17 @@ export function Header({
                     title={headerAd.title}
                     data-placement="header_banner"
                     data-ad-id={headerAd.id}
+                    data-testid="header-ad-container"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={headerAd.image_url}
-                      alt={headerAd.title}
+                      alt={headerAd.alt_text || headerAd.title}
                       width={headerAd.width || 728}
                       height={headerAd.height || 90}
                       loading="lazy"
                       decoding="async"
+                      data-testid="header-ad-desktop-image"
                       className="max-h-[80px] w-auto object-contain"
                     />
                   </div>
@@ -499,5 +511,75 @@ export function Header({
         </div>
       )}
     </header>
+
+    {/* Mobile Header Advertisement Banner (Directly below main header and navigation bar on mobile viewports) */}
+      {headerAd && isHeaderAdValid && (
+        <div
+          data-testid="header-mobile-ad-banner"
+          className="lg:hidden w-full bg-[#fbf9f8] border-b border-[#e5e2df] py-2.5 px-4 flex flex-col items-center justify-center text-center overflow-hidden"
+        >
+          <span className="text-[9px] uppercase font-semibold text-[#8c8985] tracking-wider mb-1">
+            {locale === 'kn' ? 'ಜಾಹೀರಾತು' : 'ADVERTISEMENT'}
+          </span>
+          {headerAd.destination_url && headerAd.destination_url.trim() ? (
+            <a
+              href={headerAd.destination_url}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              className="block overflow-hidden rounded-xs border border-[#e5e2df] hover:opacity-95 transition-opacity max-w-full"
+              title={headerAd.title}
+              data-placement="header_banner"
+              data-ad-id={headerAd.id}
+              data-testid="header-ad-mobile-link"
+              onClick={() => {
+                trackAdClick({ adId: headerAd.id, placement: 'header_banner', locale });
+              }}
+            >
+              <picture className="block max-w-full">
+                {hasSafeMobileAdImage && (
+                  <source media="(max-width: 1023px)" srcSet={headerAd.image_mobile_url!} />
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={hasSafeMobileAdImage ? headerAd.image_mobile_url! : headerAd.image_url}
+                  alt={headerAd.alt_text || headerAd.title}
+                  width={headerAd.width || 728}
+                  height={headerAd.height || 90}
+                  loading="lazy"
+                  decoding="async"
+                  data-testid="header-ad-mobile-image"
+                  className="max-h-[80px] sm:max-h-[90px] w-auto max-w-full object-contain mx-auto"
+                />
+              </picture>
+            </a>
+          ) : (
+            <div
+              className="block overflow-hidden rounded-xs border border-[#e5e2df] max-w-full"
+              title={headerAd.title}
+              data-placement="header_banner"
+              data-ad-id={headerAd.id}
+              data-testid="header-ad-mobile-container"
+            >
+              <picture className="block max-w-full">
+                {hasSafeMobileAdImage && (
+                  <source media="(max-width: 1023px)" srcSet={headerAd.image_mobile_url!} />
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={hasSafeMobileAdImage ? headerAd.image_mobile_url! : headerAd.image_url}
+                  alt={headerAd.alt_text || headerAd.title}
+                  width={headerAd.width || 728}
+                  height={headerAd.height || 90}
+                  loading="lazy"
+                  decoding="async"
+                  data-testid="header-ad-mobile-image"
+                  className="max-h-[80px] sm:max-h-[90px] w-auto max-w-full object-contain mx-auto"
+                />
+              </picture>
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 }
