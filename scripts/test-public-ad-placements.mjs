@@ -4,7 +4,7 @@
  * Verifies:
  * 1. AdSlot component:
  *    - AdData interface supports nullable destination_url and optional image_mobile_url
- *    - Dimension definitions for article_top, article_bottom, in_feed, header_banner, sidebar_top
+ *    - Dimension definitions for article_top (728x90), article_middle (728x90), article_bottom (728x90), in_feed (300x250), header_banner (728x90), sidebar_top (300x250)
  *    - Empty/null destination URL does not suppress banner and renders clean <div> without broken <a>
  *    - Valid destination URL renders clickable <a> with tracking & security rel
  *    - Unsafe/dangerous image URLs are strictly suppressed
@@ -14,11 +14,19 @@
  *    - Query filters is_active = true, deleted_at is null, and valid date schedule
  *    - Query sorts by priority DESC
  * 3. Article Detail Page (news/[slug]/page.tsx):
- *    - Queries article_top and article_bottom in parallel
- *    - Renders article_top near the top of the article
- *    - Renders article_bottom after the article body and before Related Stories/footer
- *    - Enforces duplicate prevention across slots
- * 4. Header & Homepage:
+ *    - Queries article_top, article_middle, article_bottom, and in_feed concurrently in Promise.all
+ *    - Renders article_top near the top of the article (before header)
+ *    - Renders article_middle inside the article body content via TiptapContentRenderer middleSlot
+ *    - Renders in_feed after the article body
+ *    - Renders article_bottom before Related Stories/footer
+ *    - Enforces duplicate prevention (renderedAdIds) across all slots
+ * 4. TiptapContentRenderer Component:
+ *    - Accepts middleSlot prop
+ *    - getMiddleInsertionIndex handles short articles (fallback after first node)
+ *    - getMiddleInsertionIndex handles long articles (approximate middle of content)
+ *    - Heading proximity avoidance prevents placing ads immediately following headings
+ *    - Wraps middleSlot in not-prose wrapper to preserve typography
+ * 5. Header & Homepage:
  *    - Header safely renders headerAd with non-empty link check
  *    - Homepage continues to fetch and render sidebar_top
  */
@@ -78,8 +86,9 @@ test('AdData interface supports optional image_mobile_url', () => {
   );
 });
 
-test('AdSlot defines standard dimensions for article_top (728x90) and article_bottom (728x90)', () => {
+test('AdSlot defines standard dimensions for all article placements (728x90)', () => {
   assert(adSlotCode.includes('article_top: { width: 728, height: 90 }'), 'article_top must be 728x90');
+  assert(adSlotCode.includes('article_middle: { width: 728, height: 90 }'), 'article_middle must be 728x90');
   assert(adSlotCode.includes('article_bottom: { width: 728, height: 90 }'), 'article_bottom must be 728x90');
   assert(adSlotCode.includes('in_feed: { width: 300, height: 250 }'), 'in_feed must be 300x250');
   assert(adSlotCode.includes('header_banner: { width: 728, height: 90 }'), 'header_banner must be 728x90');
@@ -192,6 +201,13 @@ test('ArticleDetailPage queries article_top via getPublicActiveAd', () => {
   );
 });
 
+test('ArticleDetailPage queries article_middle via getPublicActiveAd', () => {
+  assert(
+    articlePageCode.includes("getPublicActiveAd('article_middle')"),
+    'must query article_middle'
+  );
+});
+
 test('ArticleDetailPage queries article_bottom via getPublicActiveAd', () => {
   assert(
     articlePageCode.includes("getPublicActiveAd('article_bottom')"),
@@ -206,14 +222,15 @@ test('ArticleDetailPage queries in_feed via getPublicActiveAd', () => {
   );
 });
 
-test('ArticleDetailPage executes ad queries concurrently in Promise.all', () => {
+test('ArticleDetailPage executes all four ad queries concurrently in Promise.all', () => {
   const promiseAllIdx = articlePageCode.indexOf('const [\n    relatedArticles,') !== -1
     ? articlePageCode.indexOf('const [\n    relatedArticles,')
     : articlePageCode.indexOf('const [\r\n    relatedArticles,');
   assert(promiseAllIdx !== -1, 'must have relatedArticles Promise.all');
-  const promiseAllBlock = articlePageCode.substring(promiseAllIdx, promiseAllIdx + 800);
+  const promiseAllBlock = articlePageCode.substring(promiseAllIdx, promiseAllIdx + 900);
   assert(promiseAllBlock.includes("getPublicActiveAd('in_feed')"), 'in_feed in Promise.all');
   assert(promiseAllBlock.includes("getPublicActiveAd('article_top')"), 'article_top in Promise.all');
+  assert(promiseAllBlock.includes("getPublicActiveAd('article_middle')"), 'article_middle in Promise.all');
   assert(promiseAllBlock.includes("getPublicActiveAd('article_bottom')"), 'article_bottom in Promise.all');
 });
 
@@ -223,6 +240,17 @@ test('ArticleDetailPage renders article_top near the top of the article', () => 
   assert(topAdIdx !== -1, 'article_top AdSlot must be rendered');
   assert(headerIdx !== -1, 'article header must exist');
   assert(topAdIdx < headerIdx, 'article_top must appear before the article title header');
+});
+
+test('ArticleDetailPage passes middleAdSlot to TiptapContentRenderer for inline body rendering', () => {
+  assert(
+    articlePageCode.includes('middleSlot={middleAdSlot}'),
+    'must pass middleSlot to TiptapContentRenderer'
+  );
+  assert(
+    articlePageCode.includes('<AdSlot placement="article_middle" ad={articleMiddleAd}'),
+    'must instantiate AdSlot with placement="article_middle"'
+  );
 });
 
 test('ArticleDetailPage renders article_bottom after article body and before Related Stories/footer', () => {
@@ -236,17 +264,93 @@ test('ArticleDetailPage renders article_bottom after article body and before Rel
   assert(bottomAdIdx < relatedIdx, 'article_bottom must appear before Related Stories');
 });
 
-test('ArticleDetailPage protects against duplicate advertisement rendering', () => {
+test('ArticleDetailPage enforces comprehensive deduplication across all 4 slots via renderedAdIds', () => {
   assert(
-    articlePageCode.includes('articleBottomAd.id !== inlineAd?.id && articleBottomAd.id !== articleTopAd?.id'),
-    'must prevent duplicate ad rendering across bottom and other slots'
+    articlePageCode.includes('const renderedAdIds = new Set<string>();'),
+    'must initialize renderedAdIds Set'
+  );
+  assert(
+    articlePageCode.includes('isTopAdEligible') &&
+    articlePageCode.includes('isMiddleAdEligible') &&
+    articlePageCode.includes('isInlineAdEligible') &&
+    articlePageCode.includes('isBottomAdEligible'),
+    'must enforce eligibility checks for top, middle, inline, and bottom'
   );
 });
 
 // -----------------------------------------------------------------------------
-// TRACK 4: Header & Homepage Ad Compatibility
+// TRACK 4: TiptapContentRenderer In-Body Ad Placement
 // -----------------------------------------------------------------------------
-console.log('\n--- TRACK 4: Header & Homepage Ad Compatibility ---');
+console.log('\n--- TRACK 4: TiptapContentRenderer In-Body Ad Placement ---');
+
+const tiptapPath = path.join(ROOT_DIR, 'apps/web/src/components/public/TiptapContentRenderer.tsx');
+test('TiptapContentRenderer.tsx exists', () => {
+  assert(fs.existsSync(tiptapPath), 'TiptapContentRenderer.tsx must exist');
+});
+
+const tiptapCode = fs.readFileSync(tiptapPath, 'utf8');
+
+test('TiptapContentRendererProps accepts middleSlot', () => {
+  assert(
+    tiptapCode.includes('middleSlot?: React.ReactNode;'),
+    'TiptapContentRendererProps must declare optional middleSlot'
+  );
+});
+
+test('TiptapContentRenderer implements getMiddleInsertionIndex algorithm', () => {
+  assert(
+    tiptapCode.includes('function getMiddleInsertionIndex'),
+    'must define getMiddleInsertionIndex'
+  );
+});
+
+test('getMiddleInsertionIndex places ad near middle for long articles and provides fallback for short articles', () => {
+  // Extract and test getMiddleInsertionIndex directly in sandbox
+  const fnMatch = tiptapCode.match(/function getMiddleInsertionIndex\([\s\S]*?^}/m);
+  assert(fnMatch, 'must match getMiddleInsertionIndex function implementation');
+  const jsCode = fnMatch[0]
+    .replace(/\?\s*:\s*[a-zA-Z0-9_\[\]]+/g, '')
+    .replace(/:\s*[a-zA-Z0-9_\[\]]+/g, '');
+  const getMiddleInsertionIndex = new Function('totalNodes', 'nodes', `${jsCode}; return getMiddleInsertionIndex(totalNodes, nodes);`);
+
+  // 1 node (short article): returns 1 (after the single node)
+  assert.strictEqual(getMiddleInsertionIndex(1, [{ type: 'paragraph' }]), 1, '1 node should return index 1');
+
+  // 2 nodes: returns 1 (halfway: between node 0 and node 1)
+  assert.strictEqual(getMiddleInsertionIndex(2, [{ type: 'paragraph' }, { type: 'paragraph' }]), 1, '2 nodes should return index 1');
+
+  // 4 nodes: returns 2 (halfway: after node 0, 1 and before 2, 3)
+  assert.strictEqual(getMiddleInsertionIndex(4, [
+    { type: 'paragraph' }, { type: 'paragraph' }, { type: 'paragraph' }, { type: 'paragraph' }
+  ]), 2, '4 nodes should return index 2');
+
+  // 6 nodes: returns 3 (halfway: after node 0, 1, 2 and before 3, 4, 5)
+  assert.strictEqual(getMiddleInsertionIndex(6, [
+    { type: 'paragraph' }, { type: 'paragraph' }, { type: 'paragraph' },
+    { type: 'paragraph' }, { type: 'paragraph' }, { type: 'paragraph' }
+  ]), 3, '6 nodes should return index 3');
+
+  // Heading proximity check: if node at index-1 is a heading, advance by 1
+  const nodesWithHeading = [
+    { type: 'paragraph' },
+    { type: 'heading' },
+    { type: 'paragraph' },
+    { type: 'paragraph' },
+  ];
+  assert.strictEqual(getMiddleInsertionIndex(4, nodesWithHeading), 3, 'should advance index past heading to avoid orphaned headings');
+});
+
+test('TiptapContentRenderer wraps middleSlot in not-prose container', () => {
+  assert(
+    tiptapCode.includes('not-prose') && tiptapCode.includes('data-testid="article-middle-ad-wrapper"'),
+    'middleSlot must be wrapped in not-prose container to preserve layout'
+  );
+});
+
+// -----------------------------------------------------------------------------
+// TRACK 5: Header & Homepage Ad Compatibility
+// -----------------------------------------------------------------------------
+console.log('\n--- TRACK 5: Header & Homepage Ad Compatibility ---');
 
 const headerPath = path.join(ROOT_DIR, 'apps/web/src/components/public/Header.tsx');
 test('Header.tsx exists', () => {

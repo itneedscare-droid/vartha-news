@@ -17,6 +17,7 @@ interface TiptapDoc {
 export interface TiptapContentRendererProps {
   content: unknown;
   plainTextFallback?: string;
+  middleSlot?: React.ReactNode;
 }
 
 function isSafeLinkHref(href: unknown): boolean {
@@ -235,14 +236,40 @@ function renderNode(node: TiptapNode, index: number): React.ReactNode {
   }
 }
 
-export function TiptapContentRenderer({ content, plainTextFallback }: TiptapContentRendererProps) {
+function getMiddleInsertionIndex(totalNodes: number, nodes?: TiptapNode[]): number {
+  if (totalNodes <= 1) return totalNodes;
+  let index = Math.ceil(totalNodes / 2);
+  // Avoid placing the ad immediately after a heading with no body text
+  if (nodes && nodes[index - 1]?.type === 'heading' && index < totalNodes) {
+    index += 1;
+  }
+  return index;
+}
+
+export function TiptapContentRenderer({
+  content,
+  plainTextFallback,
+  middleSlot,
+}: TiptapContentRendererProps) {
   // If structured Tiptap doc
   if (content && typeof content === 'object' && (content as TiptapDoc).type === 'doc') {
     const doc = content as TiptapDoc;
     if (doc.content && doc.content.length > 0) {
+      const nodes = doc.content;
+      const insertIndex = middleSlot ? getMiddleInsertionIndex(nodes.length, nodes) : -1;
+
       return (
         <div className="article-body font-sans text-gray-800">
-          {doc.content.map((node, index) => renderNode(node, index))}
+          {nodes.map((node, index) => (
+            <React.Fragment key={`${node.type}-${index}`}>
+              {renderNode(node, index)}
+              {middleSlot && index === insertIndex - 1 && (
+                <div className="my-6 not-prose" data-testid="article-middle-ad-wrapper">
+                  {middleSlot}
+                </div>
+              )}
+            </React.Fragment>
+          ))}
         </div>
       );
     }
@@ -251,12 +278,25 @@ export function TiptapContentRenderer({ content, plainTextFallback }: TiptapCont
   // Fallback to plain text paragraphs
   if (plainTextFallback) {
     const paragraphs = plainTextFallback.split(/\n\n+/).filter(Boolean);
+    const insertIndex = middleSlot
+      ? paragraphs.length <= 1
+        ? paragraphs.length
+        : Math.ceil(paragraphs.length / 2)
+      : -1;
+
     return (
       <div className="article-body font-sans text-gray-800">
         {paragraphs.map((p, idx) => (
-          <p key={idx} className="mb-5 text-gray-800 text-lg leading-relaxed">
-            {p}
-          </p>
+          <React.Fragment key={idx}>
+            <p className="mb-5 text-gray-800 text-lg leading-relaxed">
+              {p}
+            </p>
+            {middleSlot && idx === insertIndex - 1 && (
+              <div className="my-6 not-prose" data-testid="article-middle-ad-wrapper">
+                {middleSlot}
+              </div>
+            )}
+          </React.Fragment>
         ))}
       </div>
     );

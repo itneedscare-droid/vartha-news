@@ -88,6 +88,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
     relatedArticles,
     inlineAd,
     articleTopAd,
+    articleMiddleAd,
     articleBottomAd,
     publicCorrections,
   ] = await Promise.all([
@@ -96,9 +97,37 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
       : Promise.resolve([]),
     getPublicActiveAd('in_feed'),
     getPublicActiveAd('article_top'),
+    getPublicActiveAd('article_middle'),
     getPublicActiveAd('article_bottom'),
     getPublicArticleCorrections(article.id),
   ]);
+
+  // Deduplicate ads across slots so no advertisement is ever rendered twice on the same page
+  const renderedAdIds = new Set<string>();
+
+  const isTopAdEligible = Boolean(articleTopAd && !renderedAdIds.has(articleTopAd.id));
+  if (isTopAdEligible && articleTopAd) {
+    renderedAdIds.add(articleTopAd.id);
+  }
+
+  const isMiddleAdEligible = Boolean(articleMiddleAd && !renderedAdIds.has(articleMiddleAd.id));
+  if (isMiddleAdEligible && articleMiddleAd) {
+    renderedAdIds.add(articleMiddleAd.id);
+  }
+
+  const isInlineAdEligible = Boolean(inlineAd && !renderedAdIds.has(inlineAd.id));
+  if (isInlineAdEligible && inlineAd) {
+    renderedAdIds.add(inlineAd.id);
+  }
+
+  const isBottomAdEligible = Boolean(articleBottomAd && !renderedAdIds.has(articleBottomAd.id));
+  if (isBottomAdEligible && articleBottomAd) {
+    renderedAdIds.add(articleBottomAd.id);
+  }
+
+  const middleAdSlot = isMiddleAdEligible && articleMiddleAd ? (
+    <AdSlot placement="article_middle" ad={articleMiddleAd} locale={locale} className="my-8" />
+  ) : null;
 
   const siteName = locale === 'kn' ? branding.site_name_kn || 'ವಾರ್ತಾ' : branding.site_name_en || 'Vartha';
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
@@ -186,7 +215,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
       </div>
 
       {/* Article Top Ad Slot (if active) */}
-      {articleTopAd && (
+      {isTopAdEligible && articleTopAd && (
         <AdSlot placement="article_top" ad={articleTopAd} locale={locale} className="my-4" />
       )}
 
@@ -325,16 +354,17 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         <TiptapContentRenderer
           content={article.content}
           plainTextFallback={article.content_plain || article.excerpt || ''}
+          middleSlot={middleAdSlot}
         />
       </div>
 
       {/* 9. In-Feed Ad Slot (if active) */}
-      {inlineAd && (
+      {isInlineAdEligible && inlineAd && (
         <AdSlot placement="in_feed" ad={inlineAd} locale={locale} className="my-8" />
       )}
 
       {/* Article Bottom Ad Slot (if active) */}
-      {articleBottomAd && articleBottomAd.id !== inlineAd?.id && articleBottomAd.id !== articleTopAd?.id && (
+      {isBottomAdEligible && articleBottomAd && (
         <AdSlot placement="article_bottom" ad={articleBottomAd} locale={locale} className="my-8" />
       )}
 
