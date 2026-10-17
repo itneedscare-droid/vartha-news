@@ -84,11 +84,19 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
   }
 
   const categorySlug = article.category?.slug;
-  const [relatedArticles, inlineAd, publicCorrections] = await Promise.all([
+  const [
+    relatedArticles,
+    inlineAd,
+    articleTopAd,
+    articleBottomAd,
+    publicCorrections,
+  ] = await Promise.all([
     categorySlug
       ? getPublicArticles({ categorySlug, limit: 4, excludeId: article.id })
       : Promise.resolve([]),
     getPublicActiveAd('in_feed'),
+    getPublicActiveAd('article_top'),
+    getPublicActiveAd('article_bottom'),
     getPublicArticleCorrections(article.id),
   ]);
 
@@ -176,6 +184,11 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
           </span>
         </div>
       </div>
+
+      {/* Article Top Ad Slot (if active) */}
+      {articleTopAd && (
+        <AdSlot placement="article_top" ad={articleTopAd} locale={locale} className="my-4" />
+      )}
 
       {/* 3. Article Title & Subtitle */}
       <header className="mb-6">
@@ -318,6 +331,11 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
       {/* 9. In-Feed Ad Slot (if active) */}
       {inlineAd && (
         <AdSlot placement="in_feed" ad={inlineAd} locale={locale} className="my-8" />
+      )}
+
+      {/* Article Bottom Ad Slot (if active) */}
+      {articleBottomAd && articleBottomAd.id !== inlineAd?.id && articleBottomAd.id !== articleTopAd?.id && (
+        <AdSlot placement="article_bottom" ad={articleBottomAd} locale={locale} className="my-8" />
       )}
 
       {/* 10. Bottom Share & Return Action */}

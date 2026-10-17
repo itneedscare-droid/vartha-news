@@ -229,29 +229,49 @@ export function Header({
                 <span className="text-[9px] uppercase font-semibold text-[#8c8985] tracking-wider mb-0.5">
                   {locale === 'kn' ? 'ಜಾಹೀರಾತು' : 'ADVERTISEMENT'}
                 </span>
-                <a
-                  href={headerAd.destination_url}
-                  target="_blank"
-                  rel="sponsored noopener noreferrer"
-                  className="block overflow-hidden rounded-xs border border-[#e5e2df] hover:opacity-95 transition-opacity"
-                  title={headerAd.title}
-                  data-placement="header_banner"
-                  data-ad-id={headerAd.id}
-                  onClick={() => {
-                    trackAdClick({ adId: headerAd.id, placement: 'header_banner', locale });
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={headerAd.image_url}
-                    alt={headerAd.title}
-                    width={headerAd.width || 728}
-                    height={headerAd.height || 90}
-                    loading="lazy"
-                    decoding="async"
-                    className="max-h-[80px] w-auto object-contain"
-                  />
-                </a>
+                {headerAd.destination_url && headerAd.destination_url.trim() ? (
+                  <a
+                    href={headerAd.destination_url}
+                    target="_blank"
+                    rel="sponsored noopener noreferrer"
+                    className="block overflow-hidden rounded-xs border border-[#e5e2df] hover:opacity-95 transition-opacity"
+                    title={headerAd.title}
+                    data-placement="header_banner"
+                    data-ad-id={headerAd.id}
+                    onClick={() => {
+                      trackAdClick({ adId: headerAd.id, placement: 'header_banner', locale });
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={headerAd.image_url}
+                      alt={headerAd.title}
+                      width={headerAd.width || 728}
+                      height={headerAd.height || 90}
+                      loading="lazy"
+                      decoding="async"
+                      className="max-h-[80px] w-auto object-contain"
+                    />
+                  </a>
+                ) : (
+                  <div
+                    className="block overflow-hidden rounded-xs border border-[#e5e2df]"
+                    title={headerAd.title}
+                    data-placement="header_banner"
+                    data-ad-id={headerAd.id}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={headerAd.image_url}
+                      alt={headerAd.title}
+                      width={headerAd.width || 728}
+                      height={headerAd.height || 90}
+                      loading="lazy"
+                      decoding="async"
+                      className="max-h-[80px] w-auto object-contain"
+                    />
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -415,9 +415,10 @@ export async function getPublicActiveAd(placementCode: string): Promise<AdData |
 
         const { data } = await supabase
           .from('advertisements')
-          .select('id, title, image_url, destination_url')
+          .select('id, title, image_url, image_mobile_url, destination_url, alt_text')
           .eq('placement', placementCode)
           .eq('is_active', true)
+          .is('deleted_at', null)
           .or(`start_date.is.null,start_date.lte.${now}`)
           .or(`end_date.is.null,end_date.gte.${now}`)
           .order('priority', { ascending: false })

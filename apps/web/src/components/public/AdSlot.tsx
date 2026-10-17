@@ -8,7 +8,8 @@ export interface AdData {
   id: string;
   title: string;
   image_url: string;
-  destination_url: string;
+  image_mobile_url?: string | null;
+  destination_url: string | null;
   width?: number | null;
   height?: number | null;
   alt_text?: string | null;
@@ -54,18 +55,37 @@ export function AdSlot({ placement, ad, className = '', locale = 'kn' }: AdSlotP
   const label = locale === 'kn' ? 'ಜಾಹೀರಾತು' : 'ADVERTISEMENT';
 
   const hasLink = Boolean(ad.destination_url && ad.destination_url.trim());
+  const hasMobileImage = Boolean(ad.image_mobile_url && isSafePublicImageUrl(ad.image_mobile_url));
+
+  const imageElement = (
+    <picture className="block max-w-full">
+      {hasMobileImage && (
+        <source media="(max-width: 640px)" srcSet={ad.image_mobile_url!} />
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={ad.image_url}
+        alt={ad.alt_text || ad.title}
+        width={effectiveWidth}
+        height={effectiveHeight}
+        className="max-w-full h-auto object-cover mx-auto"
+        loading="lazy"
+        decoding="async"
+      />
+    </picture>
+  );
 
   return (
-    <div className={`ad-slot my-4 flex flex-col items-center justify-center ${className}`}>
+    <div className={`ad-slot my-4 flex flex-col items-center justify-center w-full max-w-full overflow-hidden ${className}`}>
       <span className="text-[10px] uppercase font-medium text-gray-400 tracking-wider mb-1">
         {label}
       </span>
       {hasLink ? (
         <a
-          href={ad.destination_url}
+          href={ad.destination_url!}
           target="_blank"
           rel="sponsored noopener noreferrer"
-          className="block overflow-hidden rounded border border-gray-100 shadow-sm transition-opacity hover:opacity-95"
+          className="block overflow-hidden rounded border border-gray-100 shadow-sm transition-opacity hover:opacity-95 max-w-full"
           title={ad.title}
           data-placement={placement}
           data-ad-id={ad.id}
@@ -73,34 +93,16 @@ export function AdSlot({ placement, ad, className = '', locale = 'kn' }: AdSlotP
             trackAdClick({ adId: ad.id, placement, locale });
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ad.image_url}
-            alt={ad.alt_text || ad.title}
-            width={effectiveWidth}
-            height={effectiveHeight}
-            className="max-w-full h-auto object-cover"
-            loading="lazy"
-            decoding="async"
-          />
+          {imageElement}
         </a>
       ) : (
         <div
-          className="block overflow-hidden rounded border border-gray-100 shadow-sm"
+          className="block overflow-hidden rounded border border-gray-100 shadow-sm max-w-full"
           title={ad.title}
           data-placement={placement}
           data-ad-id={ad.id}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ad.image_url}
-            alt={ad.alt_text || ad.title}
-            width={effectiveWidth}
-            height={effectiveHeight}
-            className="max-w-full h-auto object-cover"
-            loading="lazy"
-            decoding="async"
-          />
+          {imageElement}
         </div>
       )}
     </div>
