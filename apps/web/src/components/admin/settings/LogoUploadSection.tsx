@@ -276,7 +276,7 @@ export function LogoUploadSection({
           </span>
           <div
             data-testid={`${testIdPrefix}-preview`}
-            className="h-12 w-44 bg-white border border-gray-300 rounded-lg flex items-center justify-center p-1.5 overflow-hidden shadow-2xs"
+            className="h-12 w-44 bg-slate-100 border border-gray-300 rounded-lg flex items-center justify-center p-1.5 overflow-hidden shadow-2xs"
           >
             {hasSafeLogo ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -284,7 +284,7 @@ export function LogoUploadSection({
                 src={value.trim()}
                 alt={`${label} Preview`}
                 data-testid={`${testIdPrefix}-preview-image`}
-                className="max-h-full max-w-full object-contain"
+                className="max-h-full max-w-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"
                 onError={(e) => {
                   (e.target as HTMLElement).style.display = 'none';
                 }}

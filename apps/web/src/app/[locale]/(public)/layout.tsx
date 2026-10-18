@@ -50,7 +50,7 @@ export default async function PublicLayout({
   });
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#fbf9f8] text-[#1a1a1a] font-sans selection:bg-[#a1000c]/10 selection:text-[#a1000c]">
+    <div className="flex flex-col min-h-screen bg-[#fbf9f8] text-[#1a1a1a] font-sans selection:bg-primary/20 selection:text-primary">
       <Header
         branding={branding}
         categories={categories}

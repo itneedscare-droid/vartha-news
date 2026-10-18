@@ -41,7 +41,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
       : '';
 
   return (
-    <footer className="bg-[#161718] text-gray-300 text-sm border-t-4 border-[#a1000c] mt-16">
+    <footer className="bg-[#161718] text-gray-300 text-sm border-t-4 border-primary mt-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* Column 1 & 2: Brand & Mission */}
@@ -55,7 +55,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                       src={footerLogoUrl}
                       alt={siteName}
                       data-testid="footer-logo"
-                      className="h-10 w-auto object-contain brightness-0 invert"
+                      className="h-10 w-auto object-contain"
                     />
                     <div>
                       <h3 className="font-serif-kn text-xl font-black text-white tracking-tight">
@@ -209,7 +209,7 @@ export function Footer({ branding, locale = 'kn' }: FooterProps) {
                 <span className="text-gray-400">{t('terms_of_service')}</span>
               </li>
               <li>
-                <a href="/feed.xml" className="text-[#a1000c] hover:text-[#c81e1e] transition-colors inline-flex items-center gap-1 font-semibold">
+                <a href="/feed.xml" className="text-primary hover:opacity-90 transition-opacity inline-flex items-center gap-1 font-semibold">
                   <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
                     <circle cx="6.18" cy="17.82" r="2.18" />
                     <path d="M4 4.44v2.83c7.03 0 12.73 5.7 12.73 12.73h2.83c0-8.59-6.97-15.56-15.56-15.56zm0 5.66v2.83c3.9 0 7.07 3.17 7.07 7.07h2.83c0-5.47-4.43-9.9-9.9-9.9z" />

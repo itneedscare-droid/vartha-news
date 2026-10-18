@@ -37,6 +37,8 @@ export function Header({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [mobileLogoFailed, setMobileLogoFailed] = useState(false);
 
   useEffect(() => {
     if (headerAd?.id) {
@@ -46,6 +48,10 @@ export function Header({
 
   const siteName = locale === 'kn' ? branding.site_name_kn || 'ವಾರ್ತಾ' : branding.site_name_en || 'Vartha';
   const siteTagline = locale === 'kn' ? branding.site_tagline_kn || 'ಕೊಡಗಿನ ಧ್ವನಿ' : branding.site_tagline_en || 'The Voice of Kodagu';
+
+  const hasDesktopLogo = Boolean(branding.logo_url && isSafePublicImageUrl(branding.logo_url) && !logoFailed);
+  const hasMobileLogo = Boolean(branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url) && !mobileLogoFailed);
+  const hasAnyLogo = hasDesktopLogo || hasMobileLogo;
 
   const hasSafeDesktopAdImage = Boolean(headerAd?.image_url && isSafePublicImageUrl(headerAd.image_url));
   const hasSafeMobileAdImage = Boolean(headerAd?.image_mobile_url && isSafePublicImageUrl(headerAd.image_mobile_url));
@@ -151,7 +157,7 @@ export function Header({
                 const targetLocale = locale === 'kn' ? 'en' : 'kn';
                 document.cookie = `NEXT_LOCALE=${targetLocale}; path=/; max-age=31536000; SameSite=Lax`;
               }}
-              className="px-2.5 py-0.5 rounded-xs font-bold text-xs text-white bg-[#a1000c] hover:bg-[#c81e1e] transition-colors flex items-center gap-1 shadow-xs"
+              className="px-2.5 py-0.5 rounded-xs font-bold text-xs text-white bg-primary hover:opacity-90 transition-opacity flex items-center gap-1 shadow-xs"
               title={locale === 'kn' ? 'Switch to English' : 'ಕನ್ನಡಕ್ಕೆ ಬದಲಿಸಿ'}
             >
               <span>{t('switch_language')}</span>
@@ -167,7 +173,7 @@ export function Header({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 rounded-xs text-[#1a1a1a] hover:text-[#a1000c] hover:bg-[#f5f3f1] transition-colors shrink-0"
+            className="lg:hidden p-2 rounded-xs text-[#1a1a1a] hover:text-primary hover:bg-[#f5f3f1] transition-colors shrink-0"
             aria-label="Toggle Navigation"
             aria-expanded={mobileMenuOpen}
           >
@@ -183,45 +189,51 @@ export function Header({
           {/* Masthead Branding */}
           <div className="text-center lg:text-left flex-1 lg:flex-none shrink-0">
             <Link href={locale === 'en' ? '/en' : '/'} className="inline-block group" data-testid="header-brand-link">
-              {(branding.logo_url && isSafePublicImageUrl(branding.logo_url)) || (branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url)) ? (
+              {hasAnyLogo ? (
                 <div className="flex items-center gap-3">
                   {/* Desktop Logo (hidden on mobile if separate mobile logo is configured) */}
-                  {branding.logo_url && isSafePublicImageUrl(branding.logo_url) && (
+                  {branding.logo_url && isSafePublicImageUrl(branding.logo_url) && !logoFailed && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={branding.logo_url}
                       alt={siteName}
                       data-testid="header-logo"
-                      className={`${branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url) ? 'hidden sm:block' : 'block'} h-10 sm:h-12 w-auto object-contain`}
+                      onError={() => setLogoFailed(true)}
+                      className={`${hasMobileLogo ? 'hidden sm:block' : 'block'} h-10 sm:h-12 w-auto object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]`}
                     />
                   )}
                   {/* Mobile Logo (visible on mobile viewports) */}
-                  {branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url) && (
+                  {branding.logo_mobile_url && isSafePublicImageUrl(branding.logo_mobile_url) && !mobileLogoFailed && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={branding.logo_mobile_url}
                       alt={siteName}
                       data-testid="header-mobile-logo"
-                      className="block sm:hidden h-8 sm:h-10 w-auto object-contain"
+                      onError={() => setMobileLogoFailed(true)}
+                      className="block sm:hidden h-8 sm:h-10 w-auto object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]"
                     />
                   )}
                   <div className="hidden sm:block">
-                    <span className="font-serif-kn text-xl sm:text-2xl font-black text-[#a1000c] tracking-tight leading-none group-hover:text-[#c81e1e] transition-colors block">
+                    <span className="font-serif-kn text-xl sm:text-2xl font-black text-primary tracking-tight leading-none group-hover:opacity-90 transition-opacity block">
                       {siteName}
                     </span>
-                    <span className="text-[10px] font-bold text-[#5c5b59] tracking-widest uppercase block">
-                      {siteTagline}
-                    </span>
+                    {siteTagline && (
+                      <span className="text-[10px] font-bold text-[#5c5b59] tracking-widest uppercase block">
+                        {siteTagline}
+                      </span>
+                    )}
                   </div>
                 </div>
               ) : (
                 <>
-                  <h1 className="font-serif-kn text-3xl sm:text-5xl font-black text-[#a1000c] tracking-tight leading-none group-hover:text-[#c81e1e] transition-colors">
+                  <h1 className="font-serif-kn text-3xl sm:text-5xl font-black text-primary tracking-tight leading-none group-hover:opacity-90 transition-opacity">
                     {siteName}
                   </h1>
-                  <p className="text-[11px] sm:text-xs font-bold text-[#5c5b59] tracking-widest mt-1 uppercase">
-                    {siteTagline}
-                  </p>
+                  {siteTagline && (
+                    <p className="text-[11px] sm:text-xs font-bold text-[#5c5b59] tracking-widest mt-1 uppercase">
+                      {siteTagline}
+                    </p>
+                  )}
                 </>
               )}
             </Link>
@@ -293,7 +305,7 @@ export function Header({
             <button
               type="button"
               onClick={() => setSearchOpen(!searchOpen)}
-              className="p-2.5 rounded-full text-[#5c5b59] hover:text-[#a1000c] hover:bg-[#f5f3f1] transition-colors"
+              className="p-2.5 rounded-full text-[#5c5b59] hover:text-primary hover:bg-[#f5f3f1] transition-colors"
               aria-label={t('search')}
               aria-expanded={searchOpen}
             >
@@ -312,7 +324,7 @@ export function Header({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('search_placeholder')}
-              className="w-full px-4 py-2.5 pl-10 pr-20 text-sm border border-[#e5e2df] rounded-xs focus:outline-none focus:ring-2 focus:ring-[#a1000c] focus:border-transparent bg-[#f5f3f1] text-[#1a1a1a]"
+              className="w-full px-4 py-2.5 pl-10 pr-20 text-sm border border-[#e5e2df] rounded-xs focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-[#f5f3f1] text-[#1a1a1a]"
               autoFocus
             />
             <svg
@@ -325,7 +337,7 @@ export function Header({
             </svg>
             <button
               type="submit"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 bg-[#a1000c] text-white rounded-xs text-xs font-semibold hover:bg-[#c81e1e] transition-colors shadow-xs"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 bg-primary text-white rounded-xs text-xs font-semibold hover:opacity-90 transition-opacity shadow-xs"
             >
               {t('search')}
             </button>
@@ -334,13 +346,13 @@ export function Header({
       </div>
 
       {/* 3. Category Navigation Bar (Desktop) */}
-      <nav className="hidden lg:block bg-[#a1000c] text-white border-t border-[#80000a] shadow-xs">
+      <nav className="hidden lg:block bg-primary text-white border-t border-black/15 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           <ul className="flex items-center space-x-1 py-0.5 text-xs sm:text-sm font-semibold overflow-x-auto no-scrollbar">
             <li>
               <Link
                 href={locale === 'en' ? '/en' : '/'}
-                className="px-3 py-2 rounded-xs hover:bg-[#80000a] transition-colors block text-white whitespace-nowrap font-bold"
+                className="px-3 py-2 rounded-xs hover:bg-black/20 transition-colors block text-white whitespace-nowrap font-bold"
               >
                 {t('home')}
               </Link>
@@ -356,8 +368,8 @@ export function Header({
                     href={href}
                     className={`px-3 py-2 rounded-xs transition-colors flex items-center whitespace-nowrap ${
                       isKodagu
-                        ? 'bg-[#80000a] text-white font-bold'
-                        : 'text-white/90 hover:text-white hover:bg-[#80000a]'
+                        ? 'bg-black/25 text-white font-bold'
+                        : 'text-white/90 hover:text-white hover:bg-black/20'
                     }`}
                   >
                     {isKodagu && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none mr-1.5" />}
@@ -372,7 +384,7 @@ export function Header({
             <div className="relative group py-1">
               <button
                 type="button"
-                className="px-3 py-1.5 rounded-xs hover:bg-[#80000a] text-xs font-semibold text-white flex items-center gap-1"
+                className="px-3 py-1.5 rounded-xs hover:bg-black/20 text-xs font-semibold text-white flex items-center gap-1"
               >
                 <span>{t('more_categories')}</span>
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -387,7 +399,7 @@ export function Header({
                     <Link
                       key={cat.slug}
                       href={href}
-                      className="block px-4 py-2 text-xs font-medium text-[#1a1a1a] hover:bg-[#f5f3f1] hover:text-[#a1000c]"
+                      className="block px-4 py-2 text-xs font-medium text-[#1a1a1a] hover:bg-[#f5f3f1] hover:text-primary"
                     >
                       {label}
                     </Link>
@@ -396,13 +408,13 @@ export function Header({
                 <div className="border-t border-[#e5e2df] my-1 pt-1">
                   <Link
                     href={locale === 'en' ? '/en/polls' : '/polls'}
-                    className="block px-4 py-2 text-xs font-semibold text-[#a1000c] hover:bg-[#f5f3f1]"
+                    className="block px-4 py-2 text-xs font-semibold text-primary hover:bg-[#f5f3f1]"
                   >
                     📊 {locale === 'kn' ? 'ಸಮೀಕ್ಷೆಗಳು' : 'Polls'}
                   </Link>
                   <Link
                     href={locale === 'en' ? '/en/send-news' : '/send-news'}
-                    className="block px-4 py-2 text-xs font-semibold text-[#a1000c] hover:bg-[#f5f3f1]"
+                    className="block px-4 py-2 text-xs font-semibold text-primary hover:bg-[#f5f3f1]"
                   >
                     📰 {locale === 'kn' ? 'ನಮಗೆ ಸುದ್ದಿ ಕಳುಹಿಸಿ' : 'Send Us News'}
                   </Link>
@@ -421,7 +433,7 @@ export function Header({
               <Link
                 href={locale === 'en' ? '/en' : '/'}
                 onClick={() => setMobileMenuOpen(false)}
-                className="block flex-1 px-3 py-2 rounded-xs text-base font-bold text-[#a1000c] bg-[#f5f3f1]"
+                className="block flex-1 px-3 py-2 rounded-xs text-base font-bold text-primary bg-[#f5f3f1]"
               >
                 {t('home')}
               </Link>
@@ -433,7 +445,7 @@ export function Header({
                   document.cookie = `NEXT_LOCALE=${targetLocale}; path=/; max-age=31536000; SameSite=Lax`;
                   setMobileMenuOpen(false);
                 }}
-                className="px-3 py-2 rounded-xs text-sm font-bold text-white bg-[#a1000c] hover:bg-[#c81e1e] transition-colors shadow-xs"
+                className="px-3 py-2 rounded-xs text-sm font-bold text-white bg-primary hover:opacity-90 transition-opacity shadow-xs"
                 title={locale === 'kn' ? 'Switch to English' : 'ಕನ್ನಡಕ್ಕೆ ಬದಲಿಸಿ'}
               >
                 <span>{t('switch_language')}</span>
@@ -445,7 +457,7 @@ export function Header({
               <Link
                 href={locale === 'en' ? '/en/polls' : '/polls'}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xs text-xs font-bold text-[#a1000c] bg-[#a1000c]/10 hover:bg-[#a1000c]/20 transition-colors"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xs text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 transition-colors"
               >
                 <span>📊</span>
                 <span>{locale === 'kn' ? 'ಸಮೀಕ್ಷೆಗಳು' : 'Polls'}</span>
@@ -453,7 +465,7 @@ export function Header({
               <Link
                 href={locale === 'en' ? '/en/send-news' : '/send-news'}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xs text-xs font-bold text-[#a1000c] bg-[#a1000c]/10 hover:bg-[#a1000c]/20 transition-colors"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xs text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 transition-colors"
               >
                 <span>📰</span>
                 <span>{locale === 'kn' ? 'ಸುದ್ದಿ ಕಳುಹಿಸಿ' : 'Send News'}</span>
@@ -461,7 +473,7 @@ export function Header({
             </div>
 
             <div className="pt-2 pb-1 border-b border-[#e5e2df]">
-              <span className="px-3 text-[11px] font-bold text-[#a1000c] uppercase tracking-wider">
+              <span className="px-3 text-[11px] font-bold text-primary uppercase tracking-wider">
                 {t('taluks')} (ಕೊಡಗು)
               </span>
               <div className="grid grid-cols-2 gap-1 mt-1">
@@ -475,7 +487,7 @@ export function Header({
                         key={cat.slug}
                         href={href}
                         onClick={() => setMobileMenuOpen(false)}
-                        className="px-3 py-1.5 text-sm font-medium text-[#1a1a1a] hover:bg-[#f5f3f1] hover:text-[#a1000c] rounded-xs"
+                        className="px-3 py-1.5 text-sm font-medium text-[#1a1a1a] hover:bg-[#f5f3f1] hover:text-primary rounded-xs"
                       >
                         {label}
                       </Link>
@@ -499,7 +511,7 @@ export function Header({
                         key={cat.slug}
                         href={href}
                         onClick={() => setMobileMenuOpen(false)}
-                        className="px-3 py-1.5 text-sm font-medium text-[#1a1a1a] hover:bg-[#f5f3f1] hover:text-[#a1000c] rounded-xs"
+                        className="px-3 py-1.5 text-sm font-medium text-[#1a1a1a] hover:bg-[#f5f3f1] hover:text-primary rounded-xs"
                       >
                         {label}
                       </Link>

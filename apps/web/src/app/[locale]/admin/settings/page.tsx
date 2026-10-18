@@ -19,6 +19,7 @@ export default function SettingsAdminPage() {
   const [taglineEn, setTaglineEn] = useState('');
   const [primaryColor, setPrimaryColor] = useState('#1a365d');
   const [copyrightKn, setCopyrightKn] = useState('');
+  const [copyrightEn, setCopyrightEn] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
@@ -30,14 +31,15 @@ export default function SettingsAdminPage() {
     try {
       const data = await getAdminSiteSettings();
       setSettings(data);
-      setLogoUrl(String(data.logo_url || ''));
-      setLogoMobileUrl(String(data.logo_mobile_url || ''));
-      setSiteNameKn(String(data.site_name_kn || 'ವಾರ್ತಾ'));
-      setSiteNameEn(String(data.site_name_en || 'Vartha'));
-      setTaglineKn(String(data.site_tagline_kn || 'ಕೊಡಗಿನ ಧ್ವನಿ'));
-      setTaglineEn(String(data.site_tagline_en || 'The Voice of Kodagu'));
-      setPrimaryColor(String(data.primary_color || '#1a365d'));
-      setCopyrightKn(String(data.copyright_text_kn || '© 2026 ವಾರ್ತಾ'));
+      setLogoUrl(typeof data.logo_url === 'string' ? data.logo_url : '');
+      setLogoMobileUrl(typeof data.logo_mobile_url === 'string' ? data.logo_mobile_url : '');
+      setSiteNameKn(data.site_name_kn !== undefined ? String(data.site_name_kn) : 'ವಾರ್ತಾ');
+      setSiteNameEn(data.site_name_en !== undefined ? String(data.site_name_en) : 'Vartha');
+      setTaglineKn(data.site_tagline_kn !== undefined ? String(data.site_tagline_kn) : 'ಕೊಡಗಿನ ಧ್ವನಿ');
+      setTaglineEn(data.site_tagline_en !== undefined ? String(data.site_tagline_en) : 'The Voice of Kodagu');
+      setPrimaryColor(typeof data.primary_color === 'string' && data.primary_color ? data.primary_color : '#1a365d');
+      setCopyrightKn(data.copyright_text_kn !== undefined ? String(data.copyright_text_kn) : '© 2026 ವಾರ್ತಾ');
+      setCopyrightEn(data.copyright_text_en !== undefined ? String(data.copyright_text_en) : '© 2026 Vartha');
     } catch (err: any) {
       setStatusMessage({ type: 'error', text: `Settings load error: ${err.message}` });
     } finally {
@@ -69,6 +71,7 @@ export default function SettingsAdminPage() {
         updateSiteSettingAction('site_tagline_en', taglineEn.trim()),
         updateSiteSettingAction('primary_color', primaryColor.trim()),
         updateSiteSettingAction('copyright_text_kn', copyrightKn.trim()),
+        updateSiteSettingAction('copyright_text_en', copyrightEn.trim()),
       ]);
       setStatusMessage({
         type: 'success',
@@ -206,7 +209,7 @@ export default function SettingsAdminPage() {
 
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                ಕೃತಿಸ್ವಾಮ್ಯ ಪಠ್ಯ (Copyright Notice)
+                ಕೃತಿಸ್ವಾಮ್ಯ ಪಠ್ಯ (Copyright Notice Kannada)
               </label>
               <input
                 type="text"
@@ -217,11 +220,25 @@ export default function SettingsAdminPage() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                English Copyright Notice
+              </label>
+              <input
+                type="text"
+                value={copyrightEn}
+                onChange={(e) => setCopyrightEn(e.target.value)}
+                className="w-full p-2.5 text-sm border border-gray-300 rounded-xl"
+              />
+            </div>
+          </div>
+
           <div className="pt-4 border-t border-gray-100 flex justify-end">
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl transition-colors shadow-xs disabled:opacity-50"
+              className="px-6 py-2.5 bg-primary hover:opacity-90 text-white font-bold text-xs rounded-xl transition-opacity shadow-xs disabled:opacity-50"
             >
               {saving ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Save Settings'}
             </button>

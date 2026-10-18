@@ -20,6 +20,28 @@ export const KNOWN_PUBLIC_SETTINGS: Record<string, { group_name: string; is_publ
   contact_phone: { group_name: 'contact', is_public: true },
 };
 
+function cleanSettingValue(value: unknown): string {
+  if (typeof value === 'string') {
+    let trimmed = value.trim();
+    if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (typeof parsed === 'string') trimmed = parsed;
+      } catch {
+        // Keep trimmed as-is
+      }
+    }
+    return trimmed;
+  }
+  if (value === null || value === undefined) {
+    return '';
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  return '';
+}
+
 /**
  * Gets all site settings for admin configuration.
  * Self-heals any known public settings that are missing is_public = true or group_name.
@@ -42,7 +64,7 @@ export async function getAdminSiteSettings() {
   let needsRevalidate = false;
 
   for (const s of rows) {
-    map[s.key] = s.value;
+    map[s.key] = cleanSettingValue(s.value);
 
     const meta = KNOWN_PUBLIC_SETTINGS[s.key];
     if (meta && (s.is_public !== meta.is_public || s.group_name !== meta.group_name)) {
