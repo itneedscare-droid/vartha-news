@@ -1,11 +1,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { getAdminSiteSettings, updateSiteSettingAction } from '@/lib/cms/settings';
 import { LOGO_DIMENSIONS } from '@vartha/shared';
 import { LogoUploadSection } from '@/components/admin/settings/LogoUploadSection';
 
 export default function SettingsAdminPage() {
+  const params = useParams();
+  const locale = (params?.locale as string) || 'kn';
+  const isKn = locale === 'kn';
+
   const [settings, setSettings] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -24,6 +29,7 @@ export default function SettingsAdminPage() {
 
   useEffect(() => {
     loadSettings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function loadSettings() {
@@ -41,7 +47,10 @@ export default function SettingsAdminPage() {
       setCopyrightKn(data.copyright_text_kn !== undefined ? String(data.copyright_text_kn) : '© 2026 ವಾರ್ತಾ');
       setCopyrightEn(data.copyright_text_en !== undefined ? String(data.copyright_text_en) : '© 2026 Vartha');
     } catch (err: any) {
-      setStatusMessage({ type: 'error', text: `Settings load error: ${err.message}` });
+      setStatusMessage({
+        type: 'error',
+        text: isKn ? `ಸೆಟ್ಟಿಂಗ್ಸ್ ಲೋಡ್ ದೋಷ: ${err.message}` : `Settings load error: ${err.message}`,
+      });
     } finally {
       setLoading(false);
     }
@@ -55,7 +64,9 @@ export default function SettingsAdminPage() {
     if (!/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(primaryColor.trim())) {
       setStatusMessage({
         type: 'error',
-        text: 'ಅಮಾನ್ಯ ಬಣ್ಣದ ಕೋಡ್. ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ Hex ಕೋಡ್ ನಮೂದಿಸಿ (ಉದಾ: #1a365d)',
+        text: isKn
+          ? 'ಅಮಾನ್ಯ ಬಣ್ಣದ ಕೋಡ್. ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ Hex ಕೋಡ್ ನಮೂದಿಸಿ (ಉದಾ: #1a365d)'
+          : 'Invalid color code. Please enter a valid Hex code (e.g. #1a365d)',
       });
       return;
     }
@@ -75,10 +86,15 @@ export default function SettingsAdminPage() {
       ]);
       setStatusMessage({
         type: 'success',
-        text: 'ಸಂಪಾದಕೀಯ ಬ್ರ್ಯಾಂಡಿಂಗ್ ಸೆಟ್ಟಿಂಗ್ಸ್ ಯಶಸ್ವಿಯಾಗಿ ಉಳಿಸಲಾಗಿದೆ ಮತ್ತು ಅನ್ವಯಿಸಲಾಗಿದೆ (Settings Saved & Revalidated)',
+        text: isKn
+          ? 'ಸಂಪಾದಕೀಯ ಬ್ರ್ಯಾಂಡಿಂಗ್ ಸೆಟ್ಟಿಂಗ್ಸ್ ಯಶಸ್ವಿಯಾಗಿ ಉಳಿಸಲಾಗಿದೆ ಮತ್ತು ಅನ್ವಯಿಸಲಾಗಿದೆ'
+          : 'Editorial branding settings successfully saved and revalidated.',
       });
     } catch (err: any) {
-      setStatusMessage({ type: 'error', text: `Save error: ${err.message}` });
+      setStatusMessage({
+        type: 'error',
+        text: isKn ? `ಉಳಿಸುವಾಗ ದೋಷ: ${err.message}` : `Save error: ${err.message}`,
+      });
     } finally {
       setSaving(false);
     }
@@ -88,15 +104,19 @@ export default function SettingsAdminPage() {
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="pb-4 border-b border-gray-200">
         <h2 className="text-2xl font-black text-gray-900 tracking-tight">
-          ಸಂಪಾದಕೀಯ & ಬ್ರ್ಯಾಂಡಿಂಗ್ ಸೆಟ್ಟಿಂಗ್ಸ್ (Settings)
+          {isKn ? 'ಸಂಪಾದಕೀಯ & ಬ್ರ್ಯಾಂಡಿಂಗ್ ಸೆಟ್ಟಿಂಗ್ಸ್ (Settings)' : 'Editorial & Branding Settings'}
         </h2>
         <p className="text-xs text-gray-500">
-          ಕೇಂದ್ರೀಕೃತ ಬ್ರ್ಯಾಂಡ್ ಸಂರಚನೆ (Centralized Branding Configuration)
+          {isKn
+            ? 'ಕೇಂದ್ರೀಕೃತ ಬ್ರ್ಯಾಂಡ್ ಸಂರಚನೆ (Centralized Branding Configuration)'
+            : 'Centralized brand identity and masthead configuration'}
         </p>
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-xs text-gray-400">Loading settings...</div>
+        <div className="py-12 text-center text-xs text-gray-400">
+          {isKn ? 'ಸೆಟ್ಟಿಂಗ್ಸ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Loading settings...'}
+        </div>
       ) : (
         <form onSubmit={handleSaveSettings} className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-xs space-y-5">
           {statusMessage && (
@@ -114,20 +134,20 @@ export default function SettingsAdminPage() {
           {/* Masthead Branding Logos: Desktop and Mobile with Central Dimension Specs */}
           <div className="space-y-4">
             <LogoUploadSection
-              label="ಡೆಸ್ಕ್‌ಟಾಪ್ ಲೋಗೋ (Desktop Logo)"
+              label={isKn ? 'ಡೆಸ್ಕ್‌ಟಾಪ್ ಲೋಗೋ (Desktop Logo)' : 'Desktop Logo'}
               dimensionSpec={LOGO_DIMENSIONS.DESKTOP}
               value={logoUrl}
               onChange={setLogoUrl}
-              locale="kn"
+              locale={locale}
               testIdPrefix="desktop-logo"
             />
 
             <LogoUploadSection
-              label="ಮೊಬೈಲ್ ಲೋಗೋ (Mobile Logo)"
+              label={isKn ? 'ಮೊಬೈಲ್ ಲೋಗೋ (Mobile Logo)' : 'Mobile Logo'}
               dimensionSpec={LOGO_DIMENSIONS.MOBILE}
               value={logoMobileUrl}
               onChange={setLogoMobileUrl}
-              locale="kn"
+              locale={locale}
               testIdPrefix="mobile-logo"
             />
           </div>
@@ -135,12 +155,13 @@ export default function SettingsAdminPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                ಸಂಸ್ಥೆಯ ಹೆಸರು (Kannada Name)
+                {isKn ? 'ಸಂಸ್ಥೆಯ ಹೆಸರು (ಕನ್ನಡ)' : 'Brand Name (Kannada)'}
               </label>
               <input
                 type="text"
                 value={siteNameKn}
                 onChange={(e) => setSiteNameKn(e.target.value)}
+                placeholder={isKn ? 'ಉದಾ: ವಾರ್ತಾ' : 'e.g. ವಾರ್ತಾ'}
                 className="w-full p-2.5 text-sm border border-gray-300 rounded-xl"
                 required
               />
@@ -148,12 +169,13 @@ export default function SettingsAdminPage() {
 
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                English Brand Name
+                {isKn ? 'ಸಂಸ್ಥೆಯ ಹೆಸರು (English)' : 'Brand Name (English)'}
               </label>
               <input
                 type="text"
                 value={siteNameEn}
                 onChange={(e) => setSiteNameEn(e.target.value)}
+                placeholder="e.g. Vartha"
                 className="w-full p-2.5 text-sm border border-gray-300 rounded-xl"
                 required
               />
@@ -163,24 +185,26 @@ export default function SettingsAdminPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                ಧ್ಯೇಯವಾಕ್ಯ (Tagline Kannada)
+                {isKn ? 'ಧ್ಯೇಯವಾಕ್ಯ (ಕನ್ನಡ)' : 'Tagline (Kannada)'}
               </label>
               <input
                 type="text"
                 value={taglineKn}
                 onChange={(e) => setTaglineKn(e.target.value)}
+                placeholder={isKn ? 'ಉದಾ: ಕೊಡಗಿನ ಧ್ವನಿ' : 'e.g. ಕೊಡಗಿನ ಧ್ವನಿ'}
                 className="w-full p-2.5 text-sm border border-gray-300 rounded-xl"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                English Tagline
+                {isKn ? 'ಧ್ಯೇಯವಾಕ್ಯ (English)' : 'Tagline (English)'}
               </label>
               <input
                 type="text"
                 value={taglineEn}
                 onChange={(e) => setTaglineEn(e.target.value)}
+                placeholder="e.g. The Voice of Kodagu"
                 className="w-full p-2.5 text-sm border border-gray-300 rounded-xl"
               />
             </div>
@@ -189,7 +213,7 @@ export default function SettingsAdminPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                ಪ್ರಾಥಮಿಕ ಬಣ್ಣ (Primary Theme Color)
+                {isKn ? 'ಪ್ರಾಥಮಿಕ ಬಣ್ಣ (Primary Theme Color)' : 'Primary Theme Color'}
               </label>
               <div className="flex items-center gap-3">
                 <input
@@ -209,12 +233,13 @@ export default function SettingsAdminPage() {
 
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                ಕೃತಿಸ್ವಾಮ್ಯ ಪಠ್ಯ (Copyright Notice Kannada)
+                {isKn ? 'ಕೃತಿಸ್ವಾಮ್ಯ ಪಠ್ಯ (ಕನ್ನಡ)' : 'Copyright Notice (Kannada)'}
               </label>
               <input
                 type="text"
                 value={copyrightKn}
                 onChange={(e) => setCopyrightKn(e.target.value)}
+                placeholder={isKn ? 'ಉದಾ: © 2026 ವಾರ್ತಾ' : 'e.g. © 2026 ವಾರ್ತಾ'}
                 className="w-full p-2.5 text-sm border border-gray-300 rounded-xl"
               />
             </div>
@@ -223,12 +248,13 @@ export default function SettingsAdminPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                English Copyright Notice
+                {isKn ? 'ಕೃತಿಸ್ವಾಮ್ಯ ಪಠ್ಯ (English)' : 'Copyright Notice (English)'}
               </label>
               <input
                 type="text"
                 value={copyrightEn}
                 onChange={(e) => setCopyrightEn(e.target.value)}
+                placeholder="e.g. © 2026 Vartha"
                 className="w-full p-2.5 text-sm border border-gray-300 rounded-xl"
               />
             </div>
@@ -238,9 +264,15 @@ export default function SettingsAdminPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 bg-primary hover:opacity-90 text-white font-bold text-xs rounded-xl transition-opacity shadow-xs disabled:opacity-50"
+              className="px-6 py-2.5 bg-primary hover:opacity-90 text-white font-bold text-xs rounded-xl transition-opacity shadow-xs disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Save Settings'}
+              {saving
+                ? isKn
+                  ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...'
+                  : 'Saving...'
+                : isKn
+                ? 'ಸೆಟ್ಟಿಂಗ್ಸ್ ಉಳಿಸಿ'
+                : 'Save Settings'}
             </button>
           </div>
         </form>

@@ -61,6 +61,19 @@ export function EditorQuoteModal({
 
   useEffect(() => {
     if (!isOpen) return;
+
+    // Body scroll lock
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    // Keyboard accessibility: Escape key to close
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     if (initialData) {
       setQuote(initialData.quote || '');
       setAuthor(initialData.author || '');
@@ -76,7 +89,12 @@ export function EditorQuoteModal({
     setUploadError(null);
     setPortraitTab('url');
     loadGallery('');
-  }, [isOpen, initialData, loadGallery]);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, initialData, loadGallery, onClose]);
 
   if (!isOpen) return null;
 
@@ -160,9 +178,9 @@ export function EditorQuoteModal({
   const hasPortrait = portraitUrl.trim() && isSafePublicImageUrl(portraitUrl.trim());
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-gray-200 my-8">
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/80">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 sm:p-6 backdrop-blur-xs">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)] flex flex-col overflow-hidden border border-gray-200">
+        <div className="shrink-0 px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/80">
           <div className="flex items-center gap-2">
             <span className="p-1.5 bg-primary-100 text-primary-700 rounded-lg">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -187,8 +205,9 @@ export function EditorQuoteModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {error && (
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
+            {error && (
             <div className="p-3 text-xs bg-red-50 text-red-700 rounded-lg border border-red-200">
               {error}
             </div>
@@ -456,8 +475,9 @@ export function EditorQuoteModal({
               </div>
             </div>
           </div>
+        </div>
 
-          <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-2">
+        <div className="shrink-0 px-6 py-3 border-t border-gray-100 bg-gray-50/50 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}

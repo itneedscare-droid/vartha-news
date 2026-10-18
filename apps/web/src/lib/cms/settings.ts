@@ -5,7 +5,7 @@ import { requireStaffUser } from './auth';
 import { safeRevalidateTag } from '@/lib/cache';
 import { ROLES, PERMISSIONS, type SiteSetting } from '@vartha/shared';
 
-export const KNOWN_PUBLIC_SETTINGS: Record<string, { group_name: string; is_public: boolean }> = {
+const KNOWN_PUBLIC_SETTINGS: Record<string, { group_name: string; is_public: boolean }> = {
   logo_url: { group_name: 'branding', is_public: true },
   logo_mobile_url: { group_name: 'branding', is_public: true },
   site_name_kn: { group_name: 'branding', is_public: true },

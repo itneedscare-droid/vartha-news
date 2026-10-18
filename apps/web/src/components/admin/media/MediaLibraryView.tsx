@@ -20,6 +20,21 @@ interface MediaLibraryViewProps {
   locale?: string;
 }
 
+export function isAdMedia(m: Media): boolean {
+  const credit = (m.credit || '').toLowerCase();
+  const captionEn = (m.caption_en || '').toLowerCase();
+  const captionKn = m.caption_kn || '';
+  const publicUrl = m.storage_path_public || '';
+  const origPath = m.storage_path_original || '';
+  return (
+    credit === 'advertisement' ||
+    captionEn.includes('advertisement') ||
+    captionKn.includes('ಜಾಹೀರಾತು') ||
+    publicUrl.includes('/ads/') ||
+    origPath.startsWith('banners/')
+  );
+}
+
 export function MediaLibraryView({
   initialMedia,
   total,
@@ -31,7 +46,8 @@ export function MediaLibraryView({
   const [mediaList, setMediaList] = useState<Media[]>(initialMedia);
   const [selectedItem, setSelectedItem] = useState<Media | null>(null);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [filterType, setFilterType] = useState<'ALL' | 'REAL' | 'AI'>('ALL');
+  const [filterType, setFilterType] = useState<'ALL' | 'REAL' | 'AI' | 'ADS'>('ALL');
+  const [uploadIsAd, setUploadIsAd] = useState(false);
 
   // Multi-select and bulk deletion state
   const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
@@ -59,10 +75,10 @@ export function MediaLibraryView({
     try {
       const formData = new FormData();
       formData.append('file', uploadFile);
-      formData.append('caption_kn', captionKn);
-      formData.append('caption_en', captionEn);
-      formData.append('alt_text_kn', altTextKn);
-      formData.append('credit', credit);
+      formData.append('caption_kn', captionKn || (uploadIsAd ? 'ಜಾಹೀರಾತು ಕಲಾಕೃತಿ' : ''));
+      formData.append('caption_en', captionEn || (uploadIsAd ? 'Advertisement Creative' : ''));
+      formData.append('alt_text_kn', altTextKn || (uploadIsAd ? 'Advertisement' : ''));
+      formData.append('credit', credit || (uploadIsAd ? 'Advertisement' : ''));
 
       const created = await uploadMediaItem(formData);
       if (created) {
@@ -73,6 +89,7 @@ export function MediaLibraryView({
         setCaptionEn('');
         setAltTextKn('');
         setCredit('');
+        setUploadIsAd(false);
         router.refresh();
       }
     } catch (err: any) {
@@ -220,7 +237,7 @@ export function MediaLibraryView({
             }`}
           >
             📷 {locale === 'kn' ? 'ನೈಜ ಛಾಯಾಚಿತ್ರಗಳು' : 'Real Photography'} (
-            {mediaList.filter((m) => !(m as any).is_ai_generated).length})
+            {mediaList.filter((m) => !(m as any).is_ai_generated && !isAdMedia(m)).length})
           </button>
           <button
             type="button"
@@ -234,13 +251,27 @@ export function MediaLibraryView({
             ✨ {locale === 'kn' ? 'AI ಕ್ರಿಯೇಟಿವ್' : 'AI Generated / Creative'} (
             {mediaList.filter((m) => (m as any).is_ai_generated).length})
           </button>
+          <button
+            type="button"
+            data-testid="media-tab-ads"
+            onClick={() => setFilterType('ADS')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              filterType === 'ADS'
+                ? 'bg-blue-700 text-white'
+                : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+            }`}
+          >
+            📢 {locale === 'kn' ? 'ಜಾಹೀರಾತು ಮೀಡಿಯಾ' : 'Advertisement Media'} (
+            {mediaList.filter(isAdMedia).length})
+          </button>
         </div>
 
         {/* Quick select controls */}
         {(() => {
           const visibleList = mediaList.filter((m) => {
-            if (filterType === 'REAL') return !(m as any).is_ai_generated;
+            if (filterType === 'REAL') return !(m as any).is_ai_generated && !isAdMedia(m);
             if (filterType === 'AI') return (m as any).is_ai_generated;
+            if (filterType === 'ADS') return isAdMedia(m);
             return true;
           });
           const visibleIds = visibleList.map((m) => m.id);
@@ -275,8 +306,9 @@ export function MediaLibraryView({
       {/* Media Grid */}
       {(() => {
         const filteredList = mediaList.filter((m) => {
-          if (filterType === 'REAL') return !(m as any).is_ai_generated;
+          if (filterType === 'REAL') return !(m as any).is_ai_generated && !isAdMedia(m);
           if (filterType === 'AI') return (m as any).is_ai_generated;
+          if (filterType === 'ADS') return isAdMedia(m);
           return true;
         });
 
@@ -327,19 +359,29 @@ export function MediaLibraryView({
                     <span className="absolute top-1.5 left-7 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase">
                       {item.media_type}
                     </span>
-                    {(item as any).is_ai_generated && (
+                    {isAdMedia(item) ? (
+                      <span className="absolute top-1.5 right-1.5 bg-blue-600/90 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shadow-xs">
+                        AD
+                      </span>
+                    ) : (item as any).is_ai_generated ? (
                       <span className="absolute top-1.5 right-1.5 bg-purple-600/90 text-white text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shadow-xs">
                         AI
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <div className="p-2.5 flex-1 flex flex-col justify-between">
                     <div className="text-xs font-bold text-gray-800 truncate" title={item.file_name}>
                       {item.caption_kn || item.file_name}
                     </div>
                     <div className="text-[10px] text-gray-400 mt-1 flex items-center justify-between">
-                      <span>{item.credit || 'Vartha'}</span>
-                      <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                      <span className="truncate max-w-[90px]">{item.credit || 'Vartha'}</span>
+                      {item.width && item.height ? (
+                        <span className="font-mono text-[9px] bg-gray-100 px-1 py-0.5 rounded text-gray-600 font-bold">
+                          {item.width}×{item.height}
+                        </span>
+                      ) : (
+                        <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -437,6 +479,39 @@ export function MediaLibraryView({
                   className="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100"
                   required
                 />
+              </div>
+
+              <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-2">
+                <label className="block text-xs font-bold text-gray-700 uppercase">
+                  {locale === 'kn' ? 'ಮಾಧ್ಯಮ ವರ್ಗೀಕರಣ (Asset Type)' : 'Asset Classification'}
+                </label>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="uploadType"
+                      checked={!uploadIsAd}
+                      onChange={() => setUploadIsAd(false)}
+                      className="text-primary-600 focus:ring-primary-500 cursor-pointer"
+                    />
+                    <span>{locale === 'kn' ? 'ಸುದ್ದಿ / ಸಂಪಾದಕೀಯ ಚಿತ್ರ (Editorial)' : 'Editorial Photo / Media'}</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="uploadType"
+                      data-testid="upload-type-ad"
+                      checked={uploadIsAd}
+                      onChange={() => {
+                        setUploadIsAd(true);
+                        if (!credit) setCredit('Advertisement');
+                        if (!captionKn) setCaptionKn('ಜಾಹೀರಾತು ಕಲಾಕೃತಿ');
+                      }}
+                      className="text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                    <span>{locale === 'kn' ? 'ಜಾಹೀರಾತು ಬ್ಯಾನರ್ (Advertisement)' : 'Advertisement Creative'}</span>
+                  </label>
+                </div>
               </div>
 
               <div>

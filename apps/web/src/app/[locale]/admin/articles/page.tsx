@@ -5,12 +5,14 @@ import { listAdminArticles } from '@/lib/cms/articles';
 import { listAdminCategories } from '@/lib/cms/categories';
 import {
   ROLES,
+  PERMISSIONS,
   ARTICLE_STATUSES,
   type ArticleStatus,
 } from '@vartha/shared';
 import { DeleteDraftListButton } from '@/components/admin/articles/DeleteDraftListButton';
 import { BulkDeleteDraftsButton } from '@/components/admin/articles/BulkDeleteDraftsButton';
 import { ToggleBreakingButton } from '@/components/admin/articles/ToggleBreakingButton';
+import { ArticlesTableWithBulkActions } from '@/components/admin/articles/ArticlesTableWithBulkActions';
 
 interface ArticlesPageProps {
   params: Promise<{ locale: string }>;
@@ -186,138 +188,24 @@ export default async function ArticlesPage({ params, searchParams }: ArticlesPag
         </form>
       </div>
 
-      {/* Articles Table */}
-      <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-xs">
-        {articlesRes.articles.length === 0 ? (
-          <div className="p-12 text-center text-xs text-gray-400">
-            {locale === 'kn' ? 'ಯಾವುದೇ ಲೇಖನಗಳು ಕಂಡುಬಂದಿಲ್ಲ.' : 'No articles match this criteria.'}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-gray-600">
-              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 font-bold uppercase tracking-wider text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">ಶೀರ್ಷಿಕೆ (Headline)</th>
-                  <th className="py-3 px-4">ವರ್ಗ (Category)</th>
-                  <th className="py-3 px-4">ವರದಿಗಾರ (Author)</th>
-                  <th className="py-3 px-4">ಸ್ಥಿತಿ (Status)</th>
-                  <th className="py-3 px-4">ನವೀಕರಿಸಿದ ಸಮಯ (Updated)</th>
-                  <th className="py-3 px-4 text-right">ಕ್ರಮಗಳು (Actions)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {articlesRes.articles.map((article: any) => (
-                  <tr key={article.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="py-3 px-4 max-w-xs">
-                      <div className="flex items-center gap-3">
-                        {article.thumbnail_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={article.thumbnail_url}
-                            alt=""
-                            className="w-12 h-9 rounded object-cover border border-gray-200 flex-shrink-0"
-                          />
-                        ) : (
-                          <div className="w-12 h-9 rounded bg-gray-100 flex items-center justify-center text-[10px] text-gray-400 flex-shrink-0">
-                            No Img
-                          </div>
-                        )}
-                        <div className="truncate">
-                          <Link
-                            href={`${prefix}/articles/${article.id}/edit`}
-                            className="font-bold text-gray-900 text-sm hover:text-primary-600 truncate block"
-                          >
-                            {article.title}
-                          </Link>
-                          <div className="flex items-center gap-2 mt-1">
-                            <ToggleBreakingButton
-                              articleId={article.id}
-                              isBreaking={Boolean(article.is_breaking)}
-                              articleTitle={article.title}
-                              locale={locale}
-                              canManage={staff.role !== ROLES.REPORTER}
-                            />
-                            {article.is_featured && (
-                              <span className="text-[10px] text-primary-700 font-bold">⭐ Featured</span>
-                            )}
-                            <span className="text-[10px] text-gray-400 font-mono">v{article.version || 1}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="py-3 px-4">
-                      {article.category ? (
-                        <span className="bg-gray-100 px-2 py-0.5 rounded text-[11px] font-semibold text-gray-700">
-                          {locale === 'kn' ? article.category.name_kn : article.category.name_en}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-
-                    <td className="py-3 px-4 text-gray-700 font-medium">
-                      {article.author?.display_name_kn || article.author?.full_name || 'Staff'}
-                    </td>
-
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                          article.status === 'published'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : article.status === 'submitted' || article.status === 'in_review'
-                            ? 'bg-amber-100 text-amber-800'
-                            : article.status === 'changes_requested'
-                            ? 'bg-rose-100 text-rose-800'
-                            : article.status === 'approved'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-gray-100 text-gray-800'
-                        }`}
-                      >
-                        {article.status}
-                      </span>
-                    </td>
-
-                    <td className="py-3 px-4 text-gray-500 whitespace-nowrap">
-                      {new Date(article.updated_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
-                    </td>
-
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-2">
-                        <Link
-                          href={`${prefix}/articles/${article.id}/edit`}
-                          className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded font-bold transition-colors text-[11px]"
-                        >
-                          {locale === 'kn' ? 'ಸಂಪಾದಿಸಿ' : 'Edit'}
-                        </Link>
-                        {(article.status === 'draft' || article.status === 'changes_requested') && (
-                          <DeleteDraftListButton
-                            articleId={article.id}
-                            articleTitle={article.title}
-                            locale={locale}
-                          />
-                        )}
-                        {article.status === 'published' && (
-                          <Link
-                            href={`/news/${article.slug}`}
-                            target="_blank"
-                            className="p-1 text-gray-400 hover:text-primary-600"
-                            title="View Public Page"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                            </svg>
-                          </Link>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {/* Articles Table with Bulk Actions & Row Actions: <ToggleBreakingButton isBreaking={Boolean(article.is_breaking)} /> */}
+      <ArticlesTableWithBulkActions
+        articles={articlesRes.articles}
+        locale={locale}
+        prefix={prefix}
+        canManageBreaking={staff.role !== ROLES.REPORTER}
+        canUnpublish={
+          staff.role === ROLES.CHIEF_EDITOR ||
+          staff.role === ROLES.EDITOR ||
+          staff.hasPermission(PERMISSIONS.ARTICLE_UNPUBLISH)
+        }
+        canTrash={
+          staff.role === ROLES.CHIEF_EDITOR ||
+          staff.role === ROLES.EDITOR ||
+          staff.hasPermission(PERMISSIONS.ARTICLE_DELETE) ||
+          staff.role === ROLES.REPORTER
+        }
+      />
 
       {/* Pagination */}
       {articlesRes.totalPages > 1 && (

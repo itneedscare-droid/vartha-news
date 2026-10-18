@@ -12,6 +12,7 @@ import {
   uploadAdBannerAction,
 } from '@/lib/cms/ads';
 import { validateDestinationUrl } from '@/lib/ads/validation';
+import { AdMediaPickerModal } from './AdMediaPickerModal';
 
 interface AdFormProps {
   initialAd?: AdItem;
@@ -45,6 +46,7 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [uploadingDesktop, setUploadingDesktop] = useState(false);
   const [uploadingMobile, setUploadingMobile] = useState(false);
+  const [mediaPickerTarget, setMediaPickerTarget] = useState<'desktop' | 'mobile' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const selectedPlacement = placements.find((p) => p.code === placement) || placements[0];
@@ -291,6 +293,15 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
                 onChange={(e) => handleFileUpload(e, false)}
               />
             </label>
+            <button
+              type="button"
+              data-testid="choose-media-desktop-btn"
+              onClick={() => setMediaPickerTarget('desktop')}
+              className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-sm font-semibold shrink-0 transition-colors"
+            >
+              <span>🖼️</span>
+              <span>{locale === 'kn' ? 'ಲೈಬ್ರರಿಯಿಂದ ಆರಿಸಿ' : 'From Media Library'}</span>
+            </button>
           </div>
           {imageUrl && (
             <div className="p-3 bg-white rounded-xl border border-gray-200 flex flex-wrap items-center justify-between gap-3">
@@ -345,6 +356,15 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
                 onChange={(e) => handleFileUpload(e, true)}
               />
             </label>
+            <button
+              type="button"
+              data-testid="choose-media-mobile-btn"
+              onClick={() => setMediaPickerTarget('mobile')}
+              className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-sm font-semibold shrink-0 transition-colors"
+            >
+              <span>🖼️</span>
+              <span>{locale === 'kn' ? 'ಲೈಬ್ರರಿಯಿಂದ ಆರಿಸಿ' : 'From Media Library'}</span>
+            </button>
           </div>
           {imageMobileUrl && (
             <div className="p-3 bg-white rounded-xl border border-gray-200 flex flex-wrap items-center justify-between gap-3">
@@ -463,6 +483,28 @@ export function AdForm({ initialAd, placements, locale = 'kn' }: AdFormProps) {
           </button>
         </div>
       </form>
+
+      <AdMediaPickerModal
+        isOpen={mediaPickerTarget !== null}
+        onClose={() => setMediaPickerTarget(null)}
+        onSelect={(url) => {
+          if (mediaPickerTarget === 'desktop') {
+            setImageUrl(url);
+          } else if (mediaPickerTarget === 'mobile') {
+            setImageMobileUrl(url);
+          }
+        }}
+        locale={locale}
+        title={
+          mediaPickerTarget === 'desktop'
+            ? locale === 'kn'
+              ? 'ಡೆಸ್ಕ್‌ಟಾಪ್ ಬ್ಯಾನರ್ ಆಯ್ಕೆಮಾಡಿ'
+              : 'Select Desktop Banner'
+            : locale === 'kn'
+            ? 'ಮೊಬೈಲ್ ಬ್ಯಾನರ್ ಆಯ್ಕೆಮಾಡಿ'
+            : 'Select Mobile Banner'
+        }
+      />
     </div>
   );
 }

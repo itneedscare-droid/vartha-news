@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import {
   listAdminCategories,
   saveCategoryAction,
@@ -14,6 +14,10 @@ import type { Category } from '@vartha/shared';
 
 export default function CategoriesAdminPage() {
   const router = useRouter();
+  const params = useParams();
+  const locale = (params?.locale as string) || 'kn';
+  const isKn = locale === 'kn';
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -35,6 +39,7 @@ export default function CategoriesAdminPage() {
 
   useEffect(() => {
     loadCategories();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function loadCategories() {
@@ -43,7 +48,7 @@ export default function CategoriesAdminPage() {
       const data = await listAdminCategories();
       setCategories(data);
     } catch (err: any) {
-      alert(`Error loading categories: ${err.message}`);
+      alert(isKn ? `ವರ್ಗಗಳನ್ನು ಲೋಡ್ ಮಾಡುವಾಗ ದೋಷ: ${err.message}` : `Error loading categories: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -73,7 +78,7 @@ export default function CategoriesAdminPage() {
       const res = await checkCategoryReferencesAction(selectedCategoryIds);
       setReferenceCheckResult(res);
     } catch (err: any) {
-      alert(`Reference check error: ${err.message}`);
+      alert(isKn ? `ಉಲ್ಲೇಖ ಪರಿಶೀಲನೆ ದೋಷ: ${err.message}` : `Reference check error: ${err.message}`);
       setBulkDeleteModalOpen(false);
     } finally {
       setCheckingReferences(false);
@@ -85,16 +90,17 @@ export default function CategoriesAdminPage() {
     setBulkDeleting(true);
     try {
       const res = await bulkDeleteCategoriesAction(selectedCategoryIds, { forceArchiveReferenced: true });
-      alert(
-        `ವರ್ಗಗಳ ನಿರ್ವಹಣೆ ಪೂರ್ಣಗೊಂಡಿದೆ: ${res.deletedCount} ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ, ${res.archivedCount} ಸುರಕ್ಷಿತವಾಗಿ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ.`
-      );
+      const msg = isKn
+        ? `ವರ್ಗಗಳ ನಿರ್ವಹಣೆ ಪೂರ್ಣಗೊಂಡಿದೆ: ${res.deletedCount} ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲಾಗಿದೆ, ${res.archivedCount} ಸುರಕ್ಷಿತವಾಗಿ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ.`
+        : `Categories processed: ${res.deletedCount} permanently deleted, ${res.archivedCount} safely deactivated.`;
+      alert(msg);
       setSelectedCategoryIds([]);
       setBulkDeleteModalOpen(false);
       setReferenceCheckResult(null);
       await loadCategories();
       router.refresh();
     } catch (err: any) {
-      alert(`Bulk delete error: ${err.message}`);
+      alert(isKn ? `ಅಳಿಸುವಾಗ ದೋಷ: ${err.message}` : `Bulk delete error: ${err.message}`);
     } finally {
       setBulkDeleting(false);
     }
@@ -137,7 +143,7 @@ export default function CategoriesAdminPage() {
       await loadCategories();
       router.refresh();
     } catch (err: any) {
-      alert(`Save error: ${err.message}`);
+      alert(isKn ? `ಉಳಿಸುವಾಗ ದೋಷ: ${err.message}` : `Save error: ${err.message}`);
     } finally {
       setSaving(false);
     }
@@ -149,7 +155,7 @@ export default function CategoriesAdminPage() {
       await loadCategories();
       router.refresh();
     } catch (err: any) {
-      alert(`Status toggle error: ${err.message}`);
+      alert(isKn ? `ಸ್ಥಿತಿ ಬದಲಾವಣೆ ದೋಷ: ${err.message}` : `Status toggle error: ${err.message}`);
     }
   }
 
@@ -158,24 +164,28 @@ export default function CategoriesAdminPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-gray-200">
         <div>
           <h2 className="text-2xl font-black text-gray-900 tracking-tight">
-            ಸುದ್ದಿ ವರ್ಗಗಳ ನಿರ್ವಹಣೆ (Categories)
+            {isKn ? 'ಸುದ್ದಿ ವರ್ಗಗಳ ನಿರ್ವಹಣೆ (Categories)' : 'News Categories'}
           </h2>
           <p className="text-xs text-gray-500">
-            ಕೊಡಗು ಪ್ರಾದೇಶಿಕ ವಿಭಾಗಗಳು, ರಾಜ್ಯ ಮತ್ತು ರಾಷ್ಟ್ರೀಯ ಸುದ್ದಿ ವರ್ಗಗಳು
+            {isKn
+              ? 'ಕೊಡಗು ಪ್ರಾದೇಶಿಕ ವಿಭಾಗಗಳು, ರಾಜ್ಯ ಮತ್ತು ರಾಷ್ಟ್ರೀಯ ಸುದ್ದಿ ವರ್ಗಗಳು'
+              : 'Manage regional, district, state, and national news sections'}
           </p>
         </div>
 
         <button
           type="button"
           onClick={openCreate}
-          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-2 shadow-xs"
+          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
         >
-          <span>+ ಹೊಸ ವರ್ಗ ಸೇರಿಸಿ</span>
+          <span>{isKn ? '+ ಹೊಸ ವರ್ಗ ಸೇರಿಸಿ' : '+ Add New Category'}</span>
         </button>
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-xs text-gray-400">Loading categories...</div>
+        <div className="py-12 text-center text-xs text-gray-400">
+          {isKn ? 'ವರ್ಗಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...' : 'Loading categories...'}
+        </div>
       ) : (
         <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-xs">
           <table className="w-full text-left text-xs text-gray-600">
@@ -189,12 +199,12 @@ export default function CategoriesAdminPage() {
                     className="h-3.5 w-3.5 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
                   />
                 </th>
-                <th className="py-3 px-4">ಕ್ರಮ ಸಂಖ್ಯೆ (Order)</th>
-                <th className="py-3 px-4">ಕನ್ನಡ ಹೆಸರು (Kannada Name)</th>
-                <th className="py-3 px-4">English Name</th>
-                <th className="py-3 px-4">Slug</th>
-                <th className="py-3 px-4">ಸ್ಥಿತಿ (Status)</th>
-                <th className="py-3 px-4 text-right">ಕ್ರಮಗಳು (Actions)</th>
+                <th className="py-3 px-4">{isKn ? 'ಕ್ರಮ ಸಂಖ್ಯೆ (Order)' : 'Sort Order'}</th>
+                <th className="py-3 px-4">{isKn ? 'ಕನ್ನಡ ಹೆಸರು (Kannada Name)' : 'Kannada Name'}</th>
+                <th className="py-3 px-4">{isKn ? 'English Name' : 'English Name'}</th>
+                <th className="py-3 px-4">{isKn ? 'Slug' : 'Slug (URL)'}</th>
+                <th className="py-3 px-4">{isKn ? 'ಸ್ಥಿತಿ (Status)' : 'Status'}</th>
+                <th className="py-3 px-4 text-right">{isKn ? 'ಕ್ರಮಗಳು (Actions)' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -232,7 +242,15 @@ export default function CategoriesAdminPage() {
                         }`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${cat.is_active ? 'bg-emerald-500' : 'bg-gray-400'}`} />
-                        <span>{cat.is_active ? 'ಸಕ್ರಿಯ' : 'ನಿಷ್ಕ್ರಿಯ'}</span>
+                        <span>
+                          {cat.is_active
+                            ? isKn
+                              ? 'ಸಕ್ರಿಯ'
+                              : 'Active'
+                            : isKn
+                            ? 'ನಿಷ್ಕ್ರಿಯ'
+                            : 'Inactive'}
+                        </span>
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -240,20 +258,26 @@ export default function CategoriesAdminPage() {
                         <button
                           type="button"
                           onClick={() => openEdit(cat)}
-                          className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md font-semibold text-[11px]"
+                          className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md font-semibold text-[11px] cursor-pointer"
                         >
-                          ಸಂಪಾದಿಸಿ
+                          {isKn ? 'ಸಂಪಾದಿಸಿ' : 'Edit'}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleToggleActive(cat)}
-                          className={`px-2.5 py-1 rounded-md font-semibold text-[11px] ${
+                          className={`px-2.5 py-1 rounded-md font-semibold text-[11px] cursor-pointer ${
                             cat.is_active
                               ? 'text-red-600 hover:bg-red-50'
                               : 'text-emerald-600 hover:bg-emerald-50'
                           }`}
                         >
-                          {cat.is_active ? 'ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ' : 'ಸಕ್ರಿಯಗೊಳಿಸಿ'}
+                          {cat.is_active
+                            ? isKn
+                              ? 'ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ'
+                              : 'Deactivate'
+                            : isKn
+                            ? 'ಸಕ್ರಿಯಗೊಳಿಸಿ'
+                            : 'Activate'}
                         </button>
                       </div>
                     </td>
@@ -270,12 +294,18 @@ export default function CategoriesAdminPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
             <h4 className="text-base font-bold text-gray-900 mb-3">
-              {editCat ? 'ವರ್ಗ ಸಂಪಾದನೆ' : 'ಹೊಸ ವರ್ಗ ಸೇರಿಸಿ'}
+              {editCat
+                ? isKn
+                  ? 'ವರ್ಗ ಸಂಪಾದನೆ'
+                  : 'Edit Category'
+                : isKn
+                ? 'ಹೊಸ ವರ್ಗ ಸೇರಿಸಿ'
+                : 'Add New Category'}
             </h4>
             <form onSubmit={handleSave} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  ಕನ್ನಡ ಹೆಸರು (Kannada Name) *
+                  {isKn ? 'ಕನ್ನಡ ಹೆಸರು (Kannada Name) *' : 'Kannada Name *'}
                 </label>
                 <input
                   type="text"
@@ -289,7 +319,7 @@ export default function CategoriesAdminPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  English Name
+                  {isKn ? 'English Name' : 'English Name'}
                 </label>
                 <input
                   type="text"
@@ -302,7 +332,7 @@ export default function CategoriesAdminPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Slug (English URL)
+                  {isKn ? 'Slug (English URL)' : 'Slug (URL)'}
                 </label>
                 <input
                   type="text"
@@ -315,7 +345,7 @@ export default function CategoriesAdminPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  ಕ್ರಮ ಸಂಖ್ಯೆ (Sort Order)
+                  {isKn ? 'ಕ್ರಮ ಸಂಖ್ಯೆ (Sort Order)' : 'Sort Order'}
                 </label>
                 <input
                   type="number"
@@ -329,16 +359,22 @@ export default function CategoriesAdminPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold"
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 cursor-pointer"
                 >
-                  Cancel
+                  {isKn ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold"
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold cursor-pointer"
                 >
-                  {saving ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...' : 'Save Category'}
+                  {saving
+                    ? isKn
+                      ? 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...'
+                      : 'Saving...'
+                    : isKn
+                    ? 'ವರ್ಗ ಉಳಿಸಿ'
+                    : 'Save Category'}
                 </button>
               </div>
             </form>
@@ -351,25 +387,27 @@ export default function CategoriesAdminPage() {
         <div className="fixed bottom-6 inset-x-0 z-40 flex justify-center px-4 pointer-events-none">
           <div className="bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-4 border border-gray-800 pointer-events-auto">
             <span className="text-xs font-bold text-gray-200">
-              {selectedCategoryIds.length} ವರ್ಗಗಳು ಆಯ್ಕೆಯಾಗಿವೆ
+              {isKn
+                ? `${selectedCategoryIds.length} ವರ್ಗಗಳು ಆಯ್ಕೆಯಾಗಿವೆ`
+                : `${selectedCategoryIds.length} categories selected`}
             </span>
             <div className="h-4 w-px bg-gray-700" />
             <button
               type="button"
               onClick={() => setSelectedCategoryIds([])}
-              className="text-xs text-gray-400 hover:text-white transition-colors"
+              className="text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
             >
-              ಆಯ್ಕೆ ರದ್ದು
+              {isKn ? 'ಆಯ್ಕೆ ರದ್ದು' : 'Clear selection'}
             </button>
             <button
               type="button"
               onClick={openBulkDeleteConfirm}
-              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shadow-xs"
+              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
-              <span>ಆಯ್ಕೆಮಾಡಿದ ವರ್ಗಗಳನ್ನು ನಿರ್ವಹಿಸಿ</span>
+              <span>{isKn ? 'ಆಯ್ಕೆಮಾಡಿದ ವರ್ಗಗಳನ್ನು ನಿರ್ವಹಿಸಿ' : 'Manage Selected Categories'}</span>
             </button>
           </div>
         </div>
@@ -380,13 +418,19 @@ export default function CategoriesAdminPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 my-8 space-y-4">
             <h4 className="text-base font-bold text-gray-900">
-              ಆಯ್ಕೆಮಾಡಿದ ಸುದ್ದಿ ವರ್ಗಗಳ ನಿರ್ವಹಣೆ / ಅಳಿಸುವಿಕೆ ಪರಿಶೀಲನೆ
+              {isKn
+                ? 'ಆಯ್ಕೆಮಾಡಿದ ಸುದ್ದಿ ವರ್ಗಗಳ ನಿರ್ವಹಣೆ / ಅಳಿಸುವಿಕೆ ಪರಿಶೀಲನೆ'
+                : 'Manage / Delete Selected Categories'}
             </h4>
 
             {checkingReferences ? (
               <div className="py-8 text-center text-xs text-gray-500">
                 <div className="animate-spin h-6 w-6 border-2 border-primary-600 border-t-transparent rounded-full mx-auto mb-2" />
-                <span>ಸುದ್ದಿ ಲೇಖನಗಳ ಉಲ್ಲೇಖಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...</span>
+                <span>
+                  {isKn
+                    ? 'ಸುದ್ದಿ ಲೇಖನಗಳ ಉಲ್ಲೇಖಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...'
+                    : 'Checking article references...'}
+                </span>
               </div>
             ) : referenceCheckResult ? (
               <div className="space-y-3 text-xs">
@@ -395,16 +439,21 @@ export default function CategoriesAdminPage() {
                     <div className="font-bold flex items-center gap-1.5">
                       <span>⚠️</span>
                       <span>
-                        {referenceCheckResult.referencedCategories.length} ವರ್ಗಗಳು ಪ್ರಕಟಿತ / ಕರಡು ಲೇಖನಗಳನ್ನು ಹೊಂದಿವೆ:
+                        {isKn
+                          ? `${referenceCheckResult.referencedCategories.length} ವರ್ಗಗಳು ಪ್ರಕಟಿತ / ಕರಡು ಲೇಖನಗಳನ್ನು ಹೊಂದಿವೆ:`
+                          : `${referenceCheckResult.referencedCategories.length} categories contain published or draft articles:`}
                       </span>
                     </div>
                     <p className="text-[11px] text-amber-800">
-                      ಐತಿಹಾಸಿಕ ಸುದ್ದಿ ಲಿಂಕ್‌ಗಳು, SEO ಮತ್ತು URL ಗಳು ಮುರಿಯದಂತೆ ಇವುಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುವ ಬದಲು ಸುರಕ್ಷಿತವಾಗಿ <strong>ನಿಷ್ಕ್ರಿಯ (Archive)</strong> ಮಾಡಲಾಗುತ್ತದೆ.
+                      {isKn
+                        ? 'ಐತಿಹಾಸಿಕ ಸುದ್ದಿ ಲಿಂಕ್‌ಗಳು, SEO ಮತ್ತು URL ಗಳು ಮುರಿಯದಂತೆ ಇವುಗಳನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸುವ ಬದಲು ಸುರಕ್ಷಿತವಾಗಿ ನಿಷ್ಕ್ರಿಯ (Archive) ಮಾಡಲಾಗುತ್ತದೆ.'
+                        : 'To prevent broken article links, SEO, and URLs, these categories will be safely deactivated (archived) rather than permanently deleted.'}
                     </p>
                     <ul className="list-disc list-inside space-y-1 text-[11px] max-h-28 overflow-y-auto font-medium">
                       {referenceCheckResult.referencedCategories.map((rc) => (
                         <li key={rc.categoryId} className="truncate">
-                          <strong>{rc.categoryNameKn || rc.categoryId}</strong> ({rc.articleCount} ಲೇಖನಗಳು)
+                          <strong>{rc.categoryNameKn || rc.categoryId}</strong>{' '}
+                          ({rc.articleCount} {isKn ? 'ಲೇಖನಗಳು' : 'articles'})
                         </li>
                       ))}
                     </ul>
@@ -414,7 +463,15 @@ export default function CategoriesAdminPage() {
                 {referenceCheckResult.unreferencedCategoryIds.length > 0 && (
                   <div className="p-3 bg-gray-50 rounded-xl space-y-1 text-gray-700">
                     <p>
-                      <strong>{referenceCheckResult.unreferencedCategoryIds.length}</strong> ವರ್ಗಗಳು ಯಾವುದೇ ಲೇಖನಗಳನ್ನು ಹೊಂದಿಲ್ಲ ಮತ್ತು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲ್ಪಡುತ್ತವೆ.
+                      {isKn ? (
+                        <>
+                          <strong>{referenceCheckResult.unreferencedCategoryIds.length}</strong> ವರ್ಗಗಳು ಯಾವುದೇ ಲೇಖನಗಳನ್ನು ಹೊಂದಿಲ್ಲ ಮತ್ತು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಲ್ಪಡುತ್ತವೆ.
+                        </>
+                      ) : (
+                        <>
+                          <strong>{referenceCheckResult.unreferencedCategoryIds.length}</strong> categories have no articles and will be permanently deleted.
+                        </>
+                      )}
                     </p>
                   </div>
                 )}
@@ -426,17 +483,23 @@ export default function CategoriesAdminPage() {
                       setBulkDeleteModalOpen(false);
                       setReferenceCheckResult(null);
                     }}
-                    className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50"
+                    className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 cursor-pointer"
                   >
-                    ರದ್ದುಮಾಡಿ
+                    {isKn ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
                   </button>
                   <button
                     type="button"
                     disabled={bulkDeleting}
                     onClick={handleConfirmBulkDelete}
-                    className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors"
+                    className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
                   >
-                    {bulkDeleting ? 'ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲಾಗುತ್ತಿದೆ...' : 'ದೃಢೀಕರಿಸಿ ಮತ್ತು ಮುಂದುವರಿಯಿರಿ'}
+                    {bulkDeleting
+                      ? isKn
+                        ? 'ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲಾಗುತ್ತಿದೆ...'
+                        : 'Processing...'
+                      : isKn
+                      ? 'ದೃಢೀಕರಿಸಿ ಮತ್ತು ಮುಂದುವರಿಯಿರಿ'
+                      : 'Confirm & Proceed'}
                   </button>
                 </div>
               </div>

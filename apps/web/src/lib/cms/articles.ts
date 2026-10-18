@@ -922,3 +922,180 @@ export async function toggleArticleBreakingAction(
 
   return { success: true, is_breaking: isBreaking };
 }
+
+/**
+ * Bulk unpublishes multiple published articles.
+ * Editors and Chief Editors only.
+ */
+export async function bulkUnpublishArticlesAction(
+  articleIds: string[]
+): Promise<{ success: boolean; count: number; error?: string }> {
+  if (!articleIds || articleIds.length === 0) {
+    return { success: true, count: 0 };
+  }
+
+  const staff = await requireStaffUser();
+  const canUnpublish =
+    staff.role === ROLES.CHIEF_EDITOR ||
+    staff.role === ROLES.EDITOR ||
+    staff.hasPermission(PERMISSIONS.ARTICLE_UNPUBLISH);
+
+  if (!canUnpublish) {
+    throw new Error('Unauthorized: Only Editors and Chief Editors can unpublish articles');
+  }
+
+  const admin = createAdminClient();
+
+  // Find articles to unpublish that are currently published
+  const { data: articles, error: fetchErr } = await (admin.from('articles') as any)
+    .select('id, title, slug, status')
+    .in('id', articleIds)
+    .eq('status', ARTICLE_STATUSES.PUBLISHED)
+    .is('deleted_at', null);
+
+  if (fetchErr) {
+    throw new Error(`Failed to query articles for bulk unpublish: ${fetchErr.message}`);
+  }
+
+  if (!articles || articles.length === 0) {
+    return { success: true, count: 0 };
+  }
+
+  const validIds = articles.map((a: any) => a.id);
+  const now = new Date().toISOString();
+
+  const { error: updateErr } = await (admin.from('articles') as any)
+    .update({
+      status: ARTICLE_STATUSES.UNPUBLISHED,
+      editor_id: staff.user.id,
+      updated_at: now,
+    })
+    .in('id', validIds);
+
+  if (updateErr) {
+    throw new Error(`Bulk unpublish update failed: ${updateErr.message}`);
+  }
+
+  // Cache invalidation
+  try {
+    safeRevalidateTag('articles');
+    safeRevalidateTag('breaking-news');
+    safeRevalidateTag('public-breaking-news');
+    for (const art of articles) {
+      if (art.slug) {
+        safeRevalidateTag(`article:${art.slug}`);
+      }
+    }
+  } catch {
+    // Non-blocking
+  }
+
+  // Audit logging
+  try {
+    const auditRows = articles.map((a: any) => ({
+      event_type: 'ARTICLE_UNPUBLISHED',
+      entity_type: 'article',
+      entity_id: a.id,
+      actor_id: staff.user.id,
+      old_data: { status: a.status },
+      new_data: { status: ARTICLE_STATUSES.UNPUBLISHED, bulk: true },
+      metadata: { title: a.title, bulk_count: articles.length },
+    }));
+    await (admin.from('audit_log') as any).insert(auditRows);
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true, count: articles.length };
+}
+
+/**
+ * Bulk moves articles to trash (soft-delete).
+ * Chief Editor & Editor can trash any article.
+ * Reporters can only trash their own draft/changes_requested articles.
+ */
+export async function bulkTrashArticlesAction(
+  articleIds: string[]
+): Promise<{ success: boolean; count: number; error?: string }> {
+  if (!articleIds || articleIds.length === 0) {
+    return { success: true, count: 0 };
+  }
+
+  const staff = await requireStaffUser();
+  const canTrashAny =
+    staff.role === ROLES.CHIEF_EDITOR ||
+    staff.role === ROLES.EDITOR ||
+    staff.hasPermission(PERMISSIONS.ARTICLE_DELETE);
+
+  const admin = createAdminClient();
+
+  // Fetch articles to evaluate permissions and cache invalidation
+  let query = (admin.from('articles') as any)
+    .select('id, title, slug, status, author_id')
+    .in('id', articleIds)
+    .is('deleted_at', null);
+
+  if (!canTrashAny) {
+    // Reporter: only own drafts or changes_requested
+    query = query
+      .eq('author_id', staff.user.id)
+      .in('status', [ARTICLE_STATUSES.DRAFT, ARTICLE_STATUSES.CHANGES_REQUESTED]);
+  }
+
+  const { data: articles, error: fetchErr } = await query;
+
+  if (fetchErr) {
+    throw new Error(`Failed to query articles for bulk trash: ${fetchErr.message}`);
+  }
+
+  if (!articles || articles.length === 0) {
+    return { success: true, count: 0 };
+  }
+
+  const validIds = articles.map((a: any) => a.id);
+  const now = new Date().toISOString();
+
+  const { error: updateErr } = await (admin.from('articles') as any)
+    .update({
+      status: ARTICLE_STATUSES.DELETED,
+      deleted_at: now,
+      updated_at: now,
+    })
+    .in('id', validIds);
+
+  if (updateErr) {
+    throw new Error(`Bulk trash update failed: ${updateErr.message}`);
+  }
+
+  // Cache invalidation
+  try {
+    safeRevalidateTag('articles');
+    safeRevalidateTag('breaking-news');
+    safeRevalidateTag('public-breaking-news');
+    for (const art of articles) {
+      if (art.slug) {
+        safeRevalidateTag(`article:${art.slug}`);
+      }
+    }
+  } catch {
+    // Non-blocking
+  }
+
+  // Audit logging
+  try {
+    const auditRows = articles.map((a: any) => ({
+      event_type: 'ARTICLE_DELETED',
+      entity_type: 'article',
+      entity_id: a.id,
+      actor_id: staff.user.id,
+      old_data: { status: a.status },
+      new_data: { status: ARTICLE_STATUSES.DELETED, bulk: true },
+      metadata: { title: a.title, bulk_count: articles.length },
+    }));
+    await (admin.from('audit_log') as any).insert(auditRows);
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true, count: articles.length };
+}

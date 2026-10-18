@@ -778,5 +778,25 @@ export async function uploadAdBannerAction(formData: FormData): Promise<{ succes
     throw new Error('Failed to obtain public URL for uploaded banner');
   }
 
+  // Register in media table so it appears in Media Library under Advertisement assets
+  try {
+    await (admin.from('media') as any).insert({
+      file_name: cleanName,
+      file_type: file.type,
+      file_size: file.size,
+      media_type: 'image',
+      storage_path_original: storagePath,
+      storage_path_public: publicUrlData.publicUrl,
+      thumbnail_path: publicUrlData.publicUrl,
+      caption_en: 'Advertisement Creative',
+      caption_kn: 'ಜಾಹೀರಾತು ಕಲಾಕೃತಿ',
+      credit: 'Advertisement',
+      uploaded_by: staff.user.id,
+    });
+    safeRevalidateTag('media');
+  } catch {
+    // Non-blocking for banner upload
+  }
+
   return { success: true, url: publicUrlData.publicUrl };
 }
