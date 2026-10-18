@@ -3,7 +3,10 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { routing } from './i18n/routing';
 
-const intlMiddleware = createMiddleware(routing);
+const intlMiddleware = createMiddleware({
+  ...routing,
+  localeDetection: false,
+});
 
 /**
  * Builds the authoritative Content-Security-Policy header value.
@@ -43,15 +46,33 @@ export async function middleware(request: NextRequest) {
   // Set x-nonce on incoming request headers for Server Components and Next.js script injector
   request.headers.set('x-nonce', nonce);
 
+  const pathname = request.nextUrl.pathname;
+
+  // Guarantee Kannada as the root site default:
+  // Override any incoming NEXT_LOCALE cookie on the bare root domain ('/')
+  // to ensure a saved English preference from /en never overrides Kannada as the root default.
+  if (pathname === '/') {
+    if (request.cookies.has('NEXT_LOCALE') && request.cookies.get('NEXT_LOCALE')?.value !== 'kn') {
+      request.cookies.set('NEXT_LOCALE', 'kn');
+    }
+  }
+
   // 1. Handle Supabase auth session refresh
   const response = intlMiddleware(request);
+
+  if (pathname === '/') {
+    response.cookies.set('NEXT_LOCALE', 'kn', {
+      path: '/',
+      maxAge: 31536000,
+      sameSite: 'lax',
+    });
+  }
 
   // Attach nonce and enforcing Content-Security-Policy headers to outgoing response
   response.headers.set('x-nonce', nonce);
   response.headers.set('Content-Security-Policy', csp);
 
   // Forward pathname in request and response headers so Server Components can inspect route
-  const pathname = request.nextUrl.pathname;
   request.headers.set('x-pathname', pathname);
   response.headers.set('x-pathname', pathname);
 
