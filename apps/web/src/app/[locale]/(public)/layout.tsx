@@ -51,6 +51,14 @@ export default async function PublicLayout({
 
   return (
     <div className="flex flex-col min-h-screen bg-[#fbf9f8] text-[#1a1a1a] font-sans selection:bg-primary/20 selection:text-primary">
+      {/* Skip to Content for Keyboard & Screen Reader Accessibility */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-[#1a365d] focus:font-bold focus:shadow-xl focus:rounded-md focus:outline-none focus:ring-2 focus:ring-[#1a365d] focus:border focus:border-gray-200"
+      >
+        {locale === 'kn' ? 'ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ತೆರಳಿ' : 'Skip to main content'}
+      </a>
+
       <Header
         branding={branding}
         categories={categories}
@@ -64,7 +72,7 @@ export default async function PublicLayout({
 
       <BreakingNewsTicker items={breakingItems} locale={locale} />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 focus:outline-none" id="main-content" tabIndex={-1}>
         {effectiveMobileTopAd && (
           <AdSlot
             placement="mobile_top"

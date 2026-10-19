@@ -68,8 +68,28 @@ function FeaturedCarousel({
 }: FeaturedCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
   const isKn = locale === 'kn';
+
+  // Respect user and OS-level prefers-reduced-motion preferences
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mediaQuery.matches);
+
+    const handler = (e: MediaQueryListEvent) => {
+      setPrefersReducedMotion(e.matches);
+    };
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', handler);
+      return () => mediaQuery.removeEventListener('change', handler);
+    } else if ('addListener' in mediaQuery) {
+      (mediaQuery as any).addListener(handler);
+      return () => (mediaQuery as any).removeListener(handler);
+    }
+  }, []);
 
   const handleNext = useCallback(() => {
     setCurrentIndex((prev) => (prev + 1) % articles.length);
@@ -80,15 +100,16 @@ function FeaturedCarousel({
   }, [articles.length]);
 
   // Purely client-side timer using the server-rendered articles (no server polling)
+  // Automatically disabled when reduced-motion is preferred or paused by hover/focus
   useEffect(() => {
-    if (isPaused) return;
+    if (isPaused || prefersReducedMotion) return;
 
     const timer = setInterval(() => {
       handleNext();
     }, rotationIntervalMs);
 
     return () => clearInterval(timer);
-  }, [isPaused, rotationIntervalMs, handleNext]);
+  }, [isPaused, prefersReducedMotion, rotationIntervalMs, handleNext]);
 
   const activeArticle = articles[currentIndex];
 
