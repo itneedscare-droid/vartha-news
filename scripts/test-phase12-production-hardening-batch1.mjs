@@ -163,6 +163,24 @@ if (existsSync(ciFile)) {
   assert(ciContent.includes('flutter analyze') && ciContent.includes('flutter test'), 'ci.yml runs flutter analyze and test');
 }
 
+// -----------------------------------------------------------------------------
+// 6. CI Reproducibility Fixes (Node 20 TS Loader & Flutter Assets)
+// -----------------------------------------------------------------------------
+console.log('\n--- 6. CI Reproducibility Fixes ---');
+const loaderFile = resolve('scripts/lib/load-ts.mjs');
+assert(existsSync(loaderFile), 'scripts/lib/load-ts.mjs portable TypeScript loader exists');
+if (existsSync(loaderFile)) {
+  const loaderContent = readFileSync(loaderFile, 'utf8');
+  assert(loaderContent.includes('export async function loadTsModule'), 'load-ts.mjs exports loadTsModule');
+}
+
+const pubspecFile = resolve('apps/reporter_app/pubspec.yaml');
+assert(existsSync(pubspecFile), 'apps/reporter_app/pubspec.yaml exists');
+if (existsSync(pubspecFile)) {
+  const pubspecContent = readFileSync(pubspecFile, 'utf8');
+  assert(!pubspecContent.includes('assets/branding/'), 'pubspec.yaml does not reference absent assets/branding/ directory');
+}
+
 console.log('\n================================================================');
 console.log(`📊 PHASE 12 BATCH 1 RESULTS: ${passed} PASSED, ${failed} FAILED`);
 console.log('================================================================\n');

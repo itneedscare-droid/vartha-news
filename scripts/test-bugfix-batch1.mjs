@@ -10,6 +10,7 @@
 
 import { readFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
+import { loadTsModule } from './lib/load-ts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -33,7 +34,10 @@ console.log('================================================================\n'
 // =============================================================================
 console.log('--- BUG 1: Optional Advertisement Destination URL ---');
 
-const { validateDestinationUrl } = await import('../apps/web/src/lib/ads/validation.ts');
+const { validateDestinationUrl } = await loadTsModule(
+  '../apps/web/src/lib/ads/validation.ts',
+  import.meta.url
+);
 
 // 1. Validation logic accepts empty, null, undefined, whitespace
 assert(validateDestinationUrl('').valid === true, 'Empty string destination URL is valid');

@@ -16,6 +16,7 @@
 
 import { readFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
+import { loadTsModule } from './lib/load-ts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -34,7 +35,10 @@ console.log('================================================================');
 console.log('🧪 RUNNING ADVERTISEMENT DESTINATION URL HOTFIX TESTS');
 console.log('================================================================\n');
 
-const { validateDestinationUrl } = await import('../apps/web/src/lib/ads/validation.ts');
+const { validateDestinationUrl } = await loadTsModule(
+  '../apps/web/src/lib/ads/validation.ts',
+  import.meta.url
+);
 
 // 1. Optional Empty/Whitespace/Null Cases
 console.log('--- 1. Optional Destination URL Cases (Must PASS) ---');

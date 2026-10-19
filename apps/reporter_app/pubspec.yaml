@@ -76,7 +76,6 @@ flutter:
 
   assets:
     - assets/fonts/
-    - assets/branding/
 
   fonts:
     - family: NotoSansKannada

@@ -12,6 +12,7 @@
 
 import { readFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
+import { loadTsModule } from './lib/load-ts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -35,8 +36,9 @@ console.log('================================================================\n'
 // =============================================================================
 console.log('--- BUG 1: YouTube Live Studio Thumbnail ---');
 
-const { validateAndCanonicalizeYouTubeInput, getYouTubeThumbnailUrls } = await import(
-  '../apps/web/src/lib/live/validation.ts'
+const { validateAndCanonicalizeYouTubeInput, getYouTubeThumbnailUrls } = await loadTsModule(
+  '../apps/web/src/lib/live/validation.ts',
+  import.meta.url
 );
 
 // 1. Validation and Thumbnail URL generator
@@ -399,7 +401,10 @@ console.log('\n--- BUG 6: Logo Upload & Central Recommended Dimensions ---');
 // 1. Central dimension constants in @vartha/shared
 const brandingConstantsFile = resolve('packages/shared/src/constants/branding.ts');
 assert(existsSync(brandingConstantsFile), 'branding.ts constants file exists');
-const { LOGO_DIMENSIONS } = await import('../packages/shared/src/constants/branding.ts');
+const { LOGO_DIMENSIONS } = await loadTsModule(
+  '../packages/shared/src/constants/branding.ts',
+  import.meta.url
+);
 
 assert(LOGO_DIMENSIONS.DESKTOP.width === 240, 'Desktop logo recommended width is 240px');
 assert(LOGO_DIMENSIONS.DESKTOP.height === 60, 'Desktop logo recommended height is 60px');
