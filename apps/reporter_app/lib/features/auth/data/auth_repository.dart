@@ -42,10 +42,63 @@ class AuthRepository {
   static const String _keySession = 'vartha_staff_session';
   static const String _keyUserRole = 'vartha_staff_role';
 
+  StaffUser? _currentUser;
+  StaffUser? get currentUser => _currentUser;
+  String get currentReporterId => _currentUser?.id ?? supabase.auth.currentUser?.id ?? 'reporter-1';
+
   AuthRepository({
     required this.supabase,
     required this.secureStorage,
   });
+
+  /// Restores active session on app launch
+  Future<StaffUser?> restoreSession() async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) {
+        _currentUser = null;
+        return null;
+      }
+
+      // Try fetching live profile from Supabase
+      try {
+        final profile = await supabase
+            .from('profiles')
+            .select('id, email, full_name, role, is_active')
+            .eq('id', user.id)
+            .maybeSingle();
+
+        if (profile != null && profile['is_active'] == true) {
+          final role = profile['role'] as String? ?? 'reporter';
+          _currentUser = StaffUser(
+            id: user.id,
+            email: user.email ?? '',
+            fullName: profile['full_name'] as String? ?? user.email ?? '',
+            role: role,
+            isActive: true,
+          );
+          await secureStorage.write(key: _keyUserRole, value: role);
+          return _currentUser;
+        }
+      } catch (_) {
+        // Network or offline: fall back to cached session metadata
+      }
+
+      // Offline fallback if Supabase user exists in local session
+      final cachedRole = await secureStorage.read(key: _keyUserRole) ?? 'reporter';
+      _currentUser = StaffUser(
+        id: user.id,
+        email: user.email ?? '',
+        fullName: user.userMetadata?['full_name'] as String? ?? user.email ?? 'ವರದಿಗಾರ',
+        role: cachedRole,
+        isActive: true,
+      );
+      return _currentUser;
+    } catch (_) {
+      _currentUser = null;
+      return null;
+    }
+  }
 
   /// Authenticates staff user, verifies active status, enforces role boundaries, and evaluates MFA
   Future<AuthResult> login({
@@ -133,15 +186,18 @@ class AuthRepository {
       await secureStorage.write(key: _keySession, value: authResponse.session?.accessToken ?? '');
       await secureStorage.write(key: _keyUserRole, value: role);
 
+      final staffUser = StaffUser(
+        id: user.id,
+        email: user.email ?? '',
+        fullName: fullName,
+        role: role,
+        isActive: isActive,
+      );
+      _currentUser = staffUser;
+
       return AuthResult(
         isSuccess: true,
-        user: StaffUser(
-          id: user.id,
-          email: user.email ?? '',
-          fullName: fullName,
-          role: role,
-          isActive: isActive,
-        ),
+        user: staffUser,
       );
     } catch (e) {
       return AuthResult(
@@ -167,6 +223,7 @@ class AuthRepository {
 
       if (verifyRes.accessToken.isNotEmpty) {
         await secureStorage.write(key: _keyUserRole, value: user.role);
+        _currentUser = user;
         return AuthResult(
           isSuccess: true,
           user: user,
@@ -190,6 +247,7 @@ class AuthRepository {
     try {
       await supabase.auth.signOut();
     } catch (_) {}
+    _currentUser = null;
     await secureStorage.delete(key: _keySession);
     await secureStorage.delete(key: _keyUserRole);
   }

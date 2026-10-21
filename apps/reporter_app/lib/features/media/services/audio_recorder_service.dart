@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -106,6 +108,23 @@ class AudioRecorderService {
   /// Plays back recorded audio for reporter preview
   Future<void> playAudio(String filePath) async {
     await _player.play(DeviceFileSource(filePath));
+  }
+
+  /// Picks an existing audio file from device storage
+  Future<File?> pickAudioFile() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['m4a', 'mp3', 'wav', 'aac', 'ogg', 'opus'],
+        allowMultiple: false,
+      );
+      if (result != null && result.files.isNotEmpty && result.files.single.path != null) {
+        return File(result.files.single.path!);
+      }
+    } catch (e) {
+      debugPrint('[AudioRecorderService] pickAudioFile error: $e');
+    }
+    return null;
   }
 
   /// Pauses playback

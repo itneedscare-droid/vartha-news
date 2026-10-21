@@ -5,7 +5,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_constants.dart';
 import '../database/app_database.dart';
 import '../network/network_info.dart';
+import '../../features/articles/data/article_repository.dart';
+import '../../features/assignments/data/assignment_repository.dart';
 import '../../features/auth/data/auth_repository.dart';
+import '../../features/branding/data/branding_repository.dart';
+import '../../features/categories/data/category_repository.dart';
 import '../../features/media/services/audio_recorder_service.dart';
 import '../../features/media/services/camera_service.dart';
 import '../../features/media/services/document_service.dart';
@@ -63,10 +67,38 @@ Future<void> initDependencies({
         secureStorage: sl(),
       ));
 
+  sl.registerLazySingleton<BrandingRepository>(() => BrandingRepository(
+        supabase: sl(),
+        secureStorage: sl(),
+        networkInfo: sl(),
+      ));
+
+  sl.registerLazySingleton<CategoryRepository>(() => CategoryRepository(
+        supabase: sl(),
+        database: sl(),
+        networkInfo: sl(),
+        secureStorage: sl(),
+      ));
+
   sl.registerLazySingleton<SyncCoordinator>(() => SyncCoordinator(
         database: sl(),
         networkInfo: sl(),
         supabase: sl(),
+      ));
+
+  sl.registerLazySingleton<AssignmentRepository>(() => AssignmentRepository(
+        supabase: sl(),
+        database: sl(),
+        networkInfo: sl(),
+        syncCoordinator: sl(),
+      ));
+
+  sl.registerLazySingleton<ArticleRepository>(() => ArticleRepository(
+        supabase: sl(),
+        database: sl(),
+        networkInfo: sl(),
+        syncCoordinator: sl(),
+        secureStorage: sl(),
       ));
 
   sl.registerLazySingleton<CameraService>(() => CameraService());

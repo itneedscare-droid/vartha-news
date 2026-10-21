@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../branding/presentation/widgets/brand_header.dart';
 import '../data/auth_repository.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -130,7 +130,11 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: AppTheme.lightSurface,
       appBar: AppBar(
-        title: Text(_isKannada ? AppConstants.appNameKn : AppConstants.appNameEn),
+        title: BrandHeader(
+          isCompact: true,
+          isKannada: _isKannada,
+          textColor: Colors.white,
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -155,18 +159,26 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.newspaper,
-                      size: 48,
-                      color: Color(AppConstants.primaryColorValue),
+                    BrandHeader(
+                      isCompact: false,
+                      isKannada: _isKannada,
+                      showTagline: true,
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _isKannada ? 'ಸುದ್ದಿಮನೆ ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್' : 'Newsroom Staff Login',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        _isKannada ? 'ಸುದ್ದಿಮನೆ ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್' : 'Newsroom Staff Login',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryColor,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),

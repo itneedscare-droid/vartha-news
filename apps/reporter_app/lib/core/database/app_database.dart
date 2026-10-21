@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:drift/drift.dart';
+import '../../features/categories/domain/synthetic_category_mapping.dart';
 
 // Tables definition for Drift (SQLite)
 class LocalArticles extends Table {
@@ -96,14 +98,22 @@ abstract class IAppDatabase {
   Future<List<Map<String, dynamic>>> getAllArticles({String? statusFilter});
   Future<void> deleteArticle(String id);
 
+  // Draft tombstone methods for offline suppression & remote consistency
+  Future<void> markDraftDeleted(String id);
+  Future<bool> isDraftDeleted(String id);
+  Future<Set<String>> getDeletedDraftTombstones();
+  Future<void> unmarkDraftDeleted(String id);
+
   Future<void> insertMedia(Map<String, dynamic> mediaData);
   Future<List<Map<String, dynamic>>> getMediaForArticle(String articleId);
   Future<void> updateMediaStatus(String id, String status, {String? remotePath});
+  Future<List<Map<String, dynamic>>> deleteMediaForArticle(String articleId);
 
   Future<void> queueMutation(Map<String, dynamic> mutationData);
   Future<List<Map<String, dynamic>>> getPendingMutations();
   Future<void> updateMutationStatus(String localOpId, String status, {String? error, DateTime? nextRetry});
   Future<void> removeMutation(String localOpId);
+  Future<void> removeMutationsForEntity(String entityId);
 
   Future<void> upsertAssignments(List<Map<String, dynamic>> assignments);
   Future<List<Map<String, dynamic>>> getAssignments();
@@ -122,21 +132,55 @@ class InMemoryAppDatabase implements IAppDatabase {
   final Map<String, Map<String, dynamic>> _pendingSync = {};
   final Map<String, Map<String, dynamic>> _assignments = {};
   final Map<String, Map<String, dynamic>> _categories = {};
+  final Set<String> _deletedDraftTombstones = {};
+
+  @override
+  Future<void> markDraftDeleted(String id) async {
+    _deletedDraftTombstones.add(id);
+    _articles.remove(id);
+  }
+
+  @override
+  Future<bool> isDraftDeleted(String id) async {
+    return _deletedDraftTombstones.contains(id);
+  }
+
+  @override
+  Future<Set<String>> getDeletedDraftTombstones() async {
+    return Set<String>.from(_deletedDraftTombstones);
+  }
+
+  @override
+  Future<void> unmarkDraftDeleted(String id) async {
+    _deletedDraftTombstones.remove(id);
+  }
 
   @override
   Future<void> upsertArticle(Map<String, dynamic> articleData) async {
     final id = articleData['id'] as String;
+    final isDraft = (articleData['status'] as String? ?? '').toLowerCase() == 'draft';
+    final isLocallyModified = articleData['isLocallyModified'] == true || articleData['isLocallyModified'] == 1;
+
+    if (isLocallyModified) {
+      _deletedDraftTombstones.remove(id);
+    } else if (isDraft && _deletedDraftTombstones.contains(id)) {
+      // Suppress resurrecting remote or unmodified tombstoned draft
+      return;
+    }
     _articles[id] = Map<String, dynamic>.from(articleData);
   }
 
   @override
   Future<Map<String, dynamic>?> getArticle(String id) async {
+    if (_deletedDraftTombstones.contains(id)) {
+      return null;
+    }
     return _articles[id] != null ? Map<String, dynamic>.from(_articles[id]!) : null;
   }
 
   @override
   Future<List<Map<String, dynamic>>> getAllArticles({String? statusFilter}) async {
-    var list = _articles.values.toList();
+    var list = _articles.values.where((a) => !_deletedDraftTombstones.contains(a['id'])).toList();
     if (statusFilter != null) {
       list = list.where((a) => a['status'] == statusFilter).toList();
     }
@@ -174,6 +218,16 @@ class InMemoryAppDatabase implements IAppDatabase {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> deleteMediaForArticle(String articleId) async {
+    final toDelete = _media.values
+        .where((m) => m['articleId'] == articleId)
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    _media.removeWhere((key, val) => val['articleId'] == articleId);
+    return toDelete;
+  }
+
+  @override
   Future<void> queueMutation(Map<String, dynamic> mutationData) async {
     final opId = mutationData['localOpId'] as String;
     _pendingSync[opId] = Map<String, dynamic>.from(mutationData);
@@ -207,6 +261,20 @@ class InMemoryAppDatabase implements IAppDatabase {
   }
 
   @override
+  Future<void> removeMutationsForEntity(String entityId) async {
+    _pendingSync.removeWhere((key, val) {
+      if (val['entityId'] == entityId) return true;
+      try {
+        final payload = jsonDecode(val['payloadJson'] as String? ?? '{}') as Map<String, dynamic>;
+        if (payload['articleId'] == entityId || payload['id'] == entityId) {
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    });
+  }
+
+  @override
   Future<void> upsertAssignments(List<Map<String, dynamic>> assignments) async {
     for (final a in assignments) {
       _assignments[a['id'] as String] = Map<String, dynamic>.from(a);
@@ -227,6 +295,10 @@ class InMemoryAppDatabase implements IAppDatabase {
 
   @override
   Future<void> cacheCategories(List<Map<String, dynamic>> categories) async {
+    final hasUuids = categories.any((c) => SyntheticCategoryMapping.isValidUuid(c['id'] as String?));
+    if (hasUuids) {
+      _categories.removeWhere((key, _) => !SyntheticCategoryMapping.isValidUuid(key));
+    }
     for (final c in categories) {
       _categories[c['id'] as String] = Map<String, dynamic>.from(c);
     }
@@ -246,5 +318,6 @@ class InMemoryAppDatabase implements IAppDatabase {
     _pendingSync.clear();
     _assignments.clear();
     _categories.clear();
+    _deletedDraftTombstones.clear();
   }
 }

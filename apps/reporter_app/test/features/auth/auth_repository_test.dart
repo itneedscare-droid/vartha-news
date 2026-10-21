@@ -11,12 +11,16 @@ class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 void main() {
   group('AuthRepository (RBAC Barriers & MFA Policy)', () {
     late MockSupabaseClient supabase;
+    late MockGoTrueClient mockAuth;
     late MockFlutterSecureStorage storage;
     late AuthRepository authRepo;
 
     setUp(() {
       supabase = MockSupabaseClient();
+      mockAuth = MockGoTrueClient();
       storage = MockFlutterSecureStorage();
+      when(() => supabase.auth).thenReturn(mockAuth);
+      when(() => mockAuth.currentUser).thenReturn(null);
       authRepo = AuthRepository(supabase: supabase, secureStorage: storage);
     });
 
@@ -54,6 +58,17 @@ void main() {
 
       expect(reporter.requiresMfa, isFalse);
       expect(editor.requiresMfa, isTrue);
+    });
+
+    test('returns default reporter id when no user is authenticated', () {
+      expect(authRepo.currentReporterId, equals('reporter-1'));
+      expect(authRepo.currentUser, isNull);
+    });
+
+    test('restoreSession returns null when supabase has no current user', () async {
+      final user = await authRepo.restoreSession();
+      expect(user, isNull);
+      expect(authRepo.currentUser, isNull);
     });
   });
 }

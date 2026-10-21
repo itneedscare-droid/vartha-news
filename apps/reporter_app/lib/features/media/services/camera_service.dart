@@ -61,4 +61,31 @@ class CameraService {
 
     return picked != null ? File(picked.path) : null;
   }
+
+  /// Picks multiple existing images from device photo picker / gallery
+  Future<List<File>> pickMultipleImages() async {
+    try {
+      final pickedList = await _picker.pickMultiImage(
+        maxWidth: 2560,
+        maxHeight: 1440,
+        imageQuality: 90,
+      );
+      return pickedList.map((x) => File(x.path)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Picks an existing video from device gallery
+  Future<File?> pickVideoFromGallery() async {
+    try {
+      final picked = await _picker.pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(minutes: 10),
+      );
+      return picked != null ? File(picked.path) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 }
