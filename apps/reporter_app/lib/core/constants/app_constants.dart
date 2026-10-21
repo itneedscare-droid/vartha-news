@@ -37,6 +37,8 @@ class AppConstants {
   static const String deepLinkHost = 'app';
 
   // Supabase Local Development Configuration (Android Emulator -> Host)
+  // NOTE: These fallbacks are permitted ONLY in debug builds (isReleaseMode: false).
+  // Release builds strictly require explicit HTTPS SUPABASE_URL and production SUPABASE_ANON_KEY.
   static const String defaultSupabaseUrl = 'http://10.0.2.2:64321';
   static const String defaultSupabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0';

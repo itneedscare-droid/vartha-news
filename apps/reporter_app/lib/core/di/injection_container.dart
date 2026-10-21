@@ -1,8 +1,9 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../constants/app_constants.dart';
+import '../config/supabase_config.dart';
 import '../database/app_database.dart';
 import '../network/network_info.dart';
 import '../../features/articles/data/article_repository.dart';
@@ -25,6 +26,8 @@ Future<void> initDependencies({
   IAppDatabase? mockDatabase,
   SupabaseClient? mockSupabase,
   NetworkInfo? mockNetworkInfo,
+  SupabaseConfig? config,
+  bool isReleaseMode = kReleaseMode,
 }) async {
   // External clients
   SupabaseClient supabase;
@@ -34,16 +37,14 @@ Future<void> initDependencies({
     try {
       supabase = Supabase.instance.client;
     } catch (_) {
+      final effectiveConfig =
+          config ?? SupabaseConfig.fromEnvironment(isReleaseMode: isReleaseMode);
+      effectiveConfig.validateOrThrow(isReleaseMode: isReleaseMode);
+
       await Supabase.initialize(
-        url: const String.fromEnvironment(
-          'SUPABASE_URL',
-          defaultValue: AppConstants.defaultSupabaseUrl,
-        ),
+        url: effectiveConfig.url,
         // ignore: deprecated_member_use
-        anonKey: const String.fromEnvironment(
-          'SUPABASE_ANON_KEY',
-          defaultValue: AppConstants.defaultSupabaseAnonKey,
-        ),
+        anonKey: effectiveConfig.anonKey,
       );
       supabase = Supabase.instance.client;
     }

@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
+import 'core/config/configuration_error_app.dart';
+import 'core/config/supabase_config.dart';
 import 'core/constants/app_constants.dart';
 import 'core/database/app_database.dart';
 import 'core/di/injection_container.dart';
@@ -29,6 +32,15 @@ import 'features/sync/sync_coordinator.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Validate backend configuration before initializing services
+  final config = SupabaseConfig.fromEnvironment();
+  final validation = config.validate(isReleaseMode: kReleaseMode);
+
+  if (!validation.isValid) {
+    runApp(ConfigurationErrorApp(errorMessage: validation.errorMessage!));
+    return;
+  }
+
   // Initialize Background Sync Worker
   try {
     await BackgroundWorkerManager.initialize();
@@ -38,7 +50,7 @@ void main() async {
   }
 
   // Initialize Dependency Injection
-  await initDependencies();
+  await initDependencies(config: config);
 
   // Initialize Publication Branding Synchronization (restore cache & fetch in background)
   final brandingRepo = sl<BrandingRepository>();
