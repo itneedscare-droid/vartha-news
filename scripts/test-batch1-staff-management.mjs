@@ -141,9 +141,9 @@ test('createStaffUserDirectAction provisions user with temporary password and re
   assert(!usersActionSrc.includes('password: input.tempPassword,\n    }'), 'Must not store password in audit log');
 });
 
-test('resetStaffPasswordAction generates secure recovery link', () => {
+test('resetStaffPasswordAction requests Supabase recovery email', () => {
   assert(usersActionSrc.includes('export async function resetStaffPasswordAction'), 'Must export resetStaffPasswordAction');
-  assert(usersActionSrc.includes("type: 'recovery'"), 'Must generate recovery type link');
+  assert(usersActionSrc.includes('resetPasswordForEmail'), 'Must call resetPasswordForEmail');
   assert(usersActionSrc.includes("event_type: 'PASSWORD_RESET_REQUESTED'"), 'Must audit password reset request');
 });
 

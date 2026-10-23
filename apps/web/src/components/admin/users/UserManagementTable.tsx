@@ -87,6 +87,30 @@ export function UserManagementTable({
     e.preventDefault();
     if (!email.trim() || !fullName.trim()) return;
 
+    // Client-side strict validation
+    const emailRegex =
+      /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+    if (!emailRegex.test(email.trim()) || email.trim().includes(' ')) {
+      alert(
+        locale === 'kn'
+          ? 'ಮಾನ್ಯವಾದ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ (ಉದಾ: reporter@vartha.com)'
+          : 'Please enter a valid email address (e.g. reporter@vartha.com)'
+      );
+      return;
+    }
+
+    if (username.trim()) {
+      const usernameRegex = /^[a-z0-9_.-]{3,30}$/;
+      if (!usernameRegex.test(username.trim().toLowerCase()) || username.trim().includes(' ')) {
+        alert(
+          locale === 'kn'
+            ? 'ಬಳಕೆದಾರ ಹೆಸರು 3 ರಿಂದ 30 ಅಕ್ಷರಗಳನ್ನು ಹೊಂದಿರಬೇಕು ಮತ್ತು ಅಕ್ಷರಗಳು, ಸಂಖ್ಯೆಗಳು, _, ., - ಮಾತ್ರ ಹೊಂದಿರಬೇಕು (ಖಾಲಿ ಜಾಗ ಅನುಮತಿಸಲಾಗುವುದಿಲ್ಲ)'
+            : 'Username must be between 3 and 30 characters and contain only letters, numbers, underscores, periods, and hyphens (no spaces allowed)'
+        );
+        return;
+      }
+    }
+
     setSubmittingUser(true);
     try {
       if (addMode === 'invite') {
@@ -98,6 +122,12 @@ export function UserManagementTable({
           displayNameKn: displayNameKn.trim() || undefined,
           phone: phone.trim() || undefined,
         });
+
+        if (!res.success) {
+          alert(`Error: ${res.error || 'Failed to invite staff member'}`);
+          setSubmittingUser(false);
+          return;
+        }
 
         setAddModalOpen(false);
         resetForm();
@@ -130,7 +160,7 @@ export function UserManagementTable({
           return;
         }
 
-        await createStaffUserDirectAction({
+        const res = await createStaffUserDirectAction({
           email: email.trim(),
           fullName: fullName.trim(),
           role: selectedRole,
@@ -139,6 +169,12 @@ export function UserManagementTable({
           displayNameKn: displayNameKn.trim() || undefined,
           phone: phone.trim() || undefined,
         });
+
+        if (!res.success) {
+          alert(`Error: ${res.error || 'Failed to provision staff member'}`);
+          setSubmittingUser(false);
+          return;
+        }
 
         const createdPassword = tempPassword;
         setAddModalOpen(false);
@@ -224,32 +260,22 @@ export function UserManagementTable({
     setActiveDropdownId(null);
     const confirmMsg =
       locale === 'kn'
-        ? `${user.full_name} ಅವರ ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸಲು ಲಿಂಕ್ ರಚಿಸಬೇಕೇ?`
-        : `Generate a password recovery link for ${user.full_name}?`;
+        ? `${user.full_name} ಅವರ ಇಮೇಲ್‌ಗೆ ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಸೂಚನೆಗಳನ್ನು ಕಳುಹಿಸಬೇಕೇ?`
+        : `Send password reset instructions to ${user.full_name}'s email?`;
 
     if (!confirm(confirmMsg)) return;
 
     try {
       const res = await resetStaffPasswordAction(user.id);
-      if (res.recoveryLink) {
-        setResultModal({
-          title:
-            locale === 'kn'
-              ? 'ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಲಿಂಕ್'
-              : 'Password Recovery Link',
-          message:
-            locale === 'kn'
-              ? 'ಈ ಕೆಳಗಿನ ಲಿಂಕ್ ಅನ್ನು ನಕಲಿಸಿ ಸಿಬ್ಬಂದಿಗೆ ಕಳುಹಿಸಿ:'
-              : 'Copy and send this password reset link to the staff member:',
-          link: res.recoveryLink,
-        });
-      } else {
-        alert(
-          locale === 'kn'
-            ? 'ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಸೂಚನೆಗಳನ್ನು ಇಮೇಲ್ ಮಾಡಲಾಗಿದೆ'
-            : 'Password recovery email sent'
-        );
+      if (!res.success) {
+        alert(`Reset error: ${res.error || 'Failed to request password reset'}`);
+        return;
       }
+      alert(
+        locale === 'kn'
+          ? `${user.full_name} ಅವರ ಇಮೇಲ್ ವಿಳಾಸಕ್ಕೆ ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಸೂಚನೆಗಳನ್ನು ವಿನಂತಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಇಮೇಲ್ ಪರಿಶೀಲಿಸಲು ತಿಳಿಸಿ.`
+          : `Password reset instructions have been requested from Supabase for ${user.full_name}. Please advise them to check their email.`
+      );
     } catch (err: any) {
       alert(`Reset error: ${err.message}`);
     }

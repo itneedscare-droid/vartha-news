@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireStaffUser, getCurrentStaffUser } from './auth';
+import { getAuthSiteUrl } from './auth-url';
 import { ROLES, type Role, type Profile, type ProfileUpdate } from '@vartha/shared';
 
 export interface InviteStaffInput {
@@ -37,17 +38,41 @@ export interface UpdateStaffProfileInput {
   preferredLocale?: 'kn' | 'en';
 }
 
+export interface StaffUserActionResult {
+  success: boolean;
+  error?: string;
+  code?: string;
+  userId?: string;
+  inviteLink?: string | null;
+}
+
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
+function validateEmail(email?: string): string {
+  if (!email || !email.trim()) {
+    throw new Error('Valid staff email address is required');
+  }
+  const clean = email.trim().toLowerCase();
+  if (!EMAIL_REGEX.test(clean) || clean.includes(' ') || clean.length > 254) {
+    throw new Error('Invalid email address format');
+  }
+  return clean;
+}
+
 function validateUsername(username?: string): string | null {
   if (!username || !username.trim()) return null;
   const clean = username.trim().toLowerCase();
   const validRegex = /^[a-z0-9_.-]{3,30}$/;
-  if (!validRegex.test(clean)) {
+  if (!validRegex.test(clean) || clean.includes(' ')) {
     throw new Error(
-      'Username must be between 3 and 30 characters and contain only letters, numbers, underscores, hyphens, and periods.'
+      'Username must be between 3 and 30 characters and contain only letters, numbers, underscores, hyphens, and periods (no spaces allowed).'
     );
   }
   return clean;
 }
+
+
 
 /**
  * Lists all staff members in the newsroom (Level 3 Chief Editor only).
@@ -74,284 +99,477 @@ export async function listStaffUsersAction(): Promise<Profile[]> {
 /**
  * Invites a new staff member via email or generates an invite link (Level 3 Chief Editor only).
  */
-export async function inviteStaffUserAction(input: InviteStaffInput) {
-  const staff = await requireStaffUser();
-  if (staff.role !== ROLES.CHIEF_EDITOR) {
-    throw new Error('Unauthorized: Only the Chief Editor can invite new staff accounts');
-  }
+export async function inviteStaffUserAction(input: InviteStaffInput): Promise<StaffUserActionResult> {
+  try {
+    const staff = await requireStaffUser();
+    if (staff.role !== ROLES.CHIEF_EDITOR) {
+      return { success: false, error: 'Unauthorized: Only the Chief Editor can invite new staff accounts' };
+    }
 
-  const email = input.email?.trim().toLowerCase();
-  if (!email || !email.includes('@')) {
-    throw new Error('Valid staff email address is required');
-  }
+    let email: string;
+    try {
+      email = validateEmail(input.email);
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
 
-  const fullName = input.fullName?.trim();
-  if (!fullName) {
-    throw new Error('Full name is required');
-  }
+    const fullName = input.fullName?.trim();
+    if (!fullName) {
+      return { success: false, error: 'Full name is required' };
+    }
 
-  if (!Object.values(ROLES).includes(input.role)) {
-    throw new Error('Invalid editorial role specified');
-  }
+    if (!Object.values(ROLES).includes(input.role)) {
+      return { success: false, error: 'Invalid editorial role specified' };
+    }
 
-  const cleanUsername = validateUsername(input.username);
+    let cleanUsername: string | null = null;
+    try {
+      cleanUsername = validateUsername(input.username);
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
 
-  const admin = createAdminClient();
+    const admin = createAdminClient();
 
-  // Check username uniqueness if provided
-  if (cleanUsername) {
-    const { data: existingUser } = await admin
+    // Check username uniqueness if provided
+    if (cleanUsername) {
+      const { data: existingUser, error: checkErr } = await admin
+        .from('profiles')
+        .select('id')
+        .ilike('username', cleanUsername)
+        .limit(1);
+
+      if (checkErr) {
+        return { success: false, error: `Failed to check username: ${checkErr.message}` };
+      }
+      if (existingUser && existingUser.length > 0) {
+        return { success: false, error: `Username "${cleanUsername}" is already taken.` };
+      }
+    }
+
+    // Check if email already exists in profiles
+    const { data: existingEmail } = await admin
       .from('profiles')
       .select('id')
-      .ilike('username', cleanUsername)
+      .eq('email', email)
       .limit(1);
 
-    if (existingUser && existingUser.length > 0) {
-      throw new Error(`Username "${cleanUsername}" is already taken.`);
+    if (existingEmail && existingEmail.length > 0) {
+      return { success: false, error: `A staff member with email "${email}" is already registered.` };
     }
-  }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-  const redirectTo = `${siteUrl}/auth/callback?next=/admin/dashboard`;
+    const siteUrl = getAuthSiteUrl();
+    const redirectTo = `${siteUrl}/auth/callback?next=/admin/update-password`;
 
-  let createdUserId: string | null = null;
-  let inviteLink: string | null = null;
+    let createdUserId: string | null = null;
+    let inviteLink: string | null = null;
 
-  // 1. Generate invitation link via Supabase Auth Admin
-  try {
-    const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
-      type: 'invite',
-      email,
-      options: {
-        redirectTo,
-        data: {
-          full_name: fullName,
-          role: input.role,
-          username: cleanUsername,
-          display_name_kn: input.displayNameKn?.trim() || fullName,
-          display_name_en: input.displayNameEn?.trim() || fullName,
+    // 1. Generate invitation link via Supabase Auth Admin
+    try {
+      const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
+        type: 'invite',
+        email,
+        options: {
+          redirectTo,
+          data: {
+            full_name: fullName,
+            role: input.role,
+            username: cleanUsername,
+            display_name_kn: input.displayNameKn?.trim() || fullName,
+            display_name_en: input.displayNameEn?.trim() || fullName,
+          },
         },
-      },
+      });
+
+      if (!linkError && linkData?.user) {
+        createdUserId = linkData.user.id;
+        inviteLink = linkData.properties?.action_link || null;
+      }
+    } catch {
+      // Fall back to inviteUserByEmail below
+    }
+
+    // 2. If generateLink didn't return user, use inviteUserByEmail
+    if (!createdUserId) {
+      const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
+        email,
+        {
+          data: {
+            full_name: fullName,
+            role: input.role,
+            username: cleanUsername,
+            display_name_kn: input.displayNameKn?.trim() || fullName,
+            display_name_en: input.displayNameEn?.trim() || fullName,
+          },
+          redirectTo,
+        }
+      );
+
+      if (inviteError || !inviteData.user) {
+        return {
+          success: false,
+          error: `Failed to invite staff user: ${inviteError?.message || 'Unknown error'}`,
+        };
+      }
+
+      createdUserId = inviteData.user.id;
+    }
+
+    // 3. Ensure profile and metadata reflect the chosen role & username
+    const { error: profileUpdateErr } = await admin
+      .from('profiles')
+      .update({
+        role: input.role,
+        username: cleanUsername,
+        display_name_kn: input.displayNameKn?.trim() || fullName,
+        display_name_en: input.displayNameEn?.trim() || fullName,
+        phone: input.phone?.trim() || null,
+      })
+      .eq('id', createdUserId);
+
+    if (profileUpdateErr) {
+      // Safe compensation: Roll back the newly created auth user so no orphaned auth account is left
+      try {
+        await admin.auth.admin.deleteUser(createdUserId);
+      } catch (cleanupErr) {
+        console.error('Failed to compensate newly created auth user after profile failure:', cleanupErr);
+      }
+      return {
+        success: false,
+        error: `Failed to initialize staff profile (${profileUpdateErr.message}). Account creation was rolled back. Please try again.`,
+      };
+    }
+
+    await admin.auth.admin.updateUserById(createdUserId, {
+      app_metadata: { role: input.role },
     });
 
-    if (!linkError && linkData?.user) {
-      createdUserId = linkData.user.id;
-      inviteLink = linkData.properties?.action_link || null;
-    }
-  } catch {
-    // Fall back to inviteUserByEmail below
-  }
-
-  // 2. If generateLink didn't return user, use inviteUserByEmail
-  if (!createdUserId) {
-    const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
-      email,
-      {
-        data: {
-          full_name: fullName,
+    // 4. Audit event (non-blocking for creation completion)
+    try {
+      await admin.from('audit_log').insert({
+        event_type: 'USER_CREATED',
+        entity_type: 'profile',
+        entity_id: createdUserId,
+        actor_id: staff.user.id,
+        new_data: {
+          email,
           role: input.role,
+          full_name: fullName,
           username: cleanUsername,
-          display_name_kn: input.displayNameKn?.trim() || fullName,
-          display_name_en: input.displayNameEn?.trim() || fullName,
+          invitation_type: 'email_invite',
         },
-        redirectTo,
-      }
-    );
-
-    if (inviteError || !inviteData.user) {
-      throw new Error(`Failed to invite staff user: ${inviteError?.message || 'Unknown error'}`);
+      });
+    } catch (auditErr) {
+      console.error('Non-blocking: Failed to record staff invitation audit event:', auditErr);
     }
 
-    createdUserId = inviteData.user.id;
+    return {
+      success: true,
+      userId: createdUserId,
+      inviteLink,
+    };
+  } catch (err: any) {
+    if (err?.message?.includes('MFA_REQUIRED_AAL2')) {
+      return {
+        success: false,
+        code: 'MFA_REQUIRED',
+        error: 'MFA_REQUIRED_AAL2: Two-factor authentication (AAL2) is required for this operation.',
+      };
+    }
+    return {
+      success: false,
+      error: err?.message || 'An unexpected error occurred while inviting staff member.',
+    };
   }
-
-  // 3. Ensure profile and metadata reflect the chosen role & username
-  await admin
-    .from('profiles')
-    .update({
-      role: input.role,
-      username: cleanUsername,
-      display_name_kn: input.displayNameKn?.trim() || fullName,
-      display_name_en: input.displayNameEn?.trim() || fullName,
-      phone: input.phone?.trim() || null,
-    })
-    .eq('id', createdUserId);
-
-  await admin.auth.admin.updateUserById(createdUserId, {
-    app_metadata: { role: input.role },
-  });
-
-  // 4. Audit event
-  await admin.from('audit_log').insert({
-    event_type: 'USER_CREATED',
-    entity_type: 'profile',
-    entity_id: createdUserId,
-    actor_id: staff.user.id,
-    new_data: {
-      email,
-      role: input.role,
-      full_name: fullName,
-      username: cleanUsername,
-      invitation_type: 'email_invite',
-    },
-  });
-
-  return {
-    success: true,
-    userId: createdUserId,
-    inviteLink,
-  };
 }
 
 /**
  * Direct provisioning of a staff user with a temporary password (Level 3 Chief Editor only).
  * Used when direct credential hand-off is preferred.
  */
-export async function createStaffUserDirectAction(input: CreateStaffDirectInput) {
-  const staff = await requireStaffUser();
-  if (staff.role !== ROLES.CHIEF_EDITOR) {
-    throw new Error('Unauthorized: Only the Chief Editor can provision staff accounts');
-  }
+export async function createStaffUserDirectAction(
+  input: CreateStaffDirectInput
+): Promise<StaffUserActionResult> {
+  try {
+    const staff = await requireStaffUser();
+    if (staff.role !== ROLES.CHIEF_EDITOR) {
+      return { success: false, error: 'Unauthorized: Only the Chief Editor can provision staff accounts' };
+    }
 
-  const email = input.email?.trim().toLowerCase();
-  if (!email || !email.includes('@')) {
-    throw new Error('Valid staff email address is required');
-  }
+    let email: string;
+    try {
+      email = validateEmail(input.email);
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
 
-  const fullName = input.fullName?.trim();
-  if (!fullName) {
-    throw new Error('Full name is required');
-  }
+    const fullName = input.fullName?.trim();
+    if (!fullName) {
+      return { success: false, error: 'Full name is required' };
+    }
 
-  if (!input.tempPassword || input.tempPassword.length < 8) {
-    throw new Error('Temporary password must be at least 8 characters long');
-  }
+    if (!input.tempPassword || input.tempPassword.length < 8) {
+      return { success: false, error: 'Temporary password must be at least 8 characters long' };
+    }
 
-  if (!Object.values(ROLES).includes(input.role)) {
-    throw new Error('Invalid editorial role specified');
-  }
+    if (!Object.values(ROLES).includes(input.role)) {
+      return { success: false, error: 'Invalid editorial role specified' };
+    }
 
-  const cleanUsername = validateUsername(input.username);
+    let cleanUsername: string | null = null;
+    try {
+      cleanUsername = validateUsername(input.username);
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
 
-  const admin = createAdminClient();
+    const admin = createAdminClient();
 
-  // Check username uniqueness if provided
-  if (cleanUsername) {
-    const { data: existingUser } = await admin
+    // Check username uniqueness if provided
+    if (cleanUsername) {
+      const { data: existingUser } = await admin
+        .from('profiles')
+        .select('id')
+        .ilike('username', cleanUsername)
+        .limit(1);
+
+      if (existingUser && existingUser.length > 0) {
+        return { success: false, error: `Username "${cleanUsername}" is already taken.` };
+      }
+    }
+
+    // Check if email already exists in profiles
+    const { data: existingEmail } = await admin
       .from('profiles')
       .select('id')
-      .ilike('username', cleanUsername)
+      .eq('email', email)
       .limit(1);
 
-    if (existingUser && existingUser.length > 0) {
-      throw new Error(`Username "${cleanUsername}" is already taken.`);
+    if (existingEmail && existingEmail.length > 0) {
+      return { success: false, error: `A staff member with email "${email}" is already registered.` };
     }
-  }
 
-  // Provision user directly in Supabase Auth
-  const { data: userData, error: authError } = await admin.auth.admin.createUser({
-    email,
-    password: input.tempPassword,
-    email_confirm: true,
-    user_metadata: {
-      full_name: fullName,
-      role: input.role,
-      username: cleanUsername,
-      display_name_kn: input.displayNameKn?.trim() || fullName,
-      display_name_en: input.displayNameEn?.trim() || fullName,
-      must_reset_password: true,
-    },
-    app_metadata: {
-      role: input.role,
-    },
-  });
-
-  if (authError || !userData.user) {
-    throw new Error(`Failed to create staff user: ${authError?.message || 'Unknown error'}`);
-  }
-
-  const userId = userData.user.id;
-
-  // Update profile
-  await admin
-    .from('profiles')
-    .update({
-      role: input.role,
-      username: cleanUsername,
-      display_name_kn: input.displayNameKn?.trim() || fullName,
-      display_name_en: input.displayNameEn?.trim() || fullName,
-      phone: input.phone?.trim() || null,
-    })
-    .eq('id', userId);
-
-  // Audit event (NEVER include password)
-  await admin.from('audit_log').insert({
-    event_type: 'USER_CREATED',
-    entity_type: 'profile',
-    entity_id: userId,
-    actor_id: staff.user.id,
-    new_data: {
+    // Provision user directly in Supabase Auth
+    // Security: Place must_reset_password in server-managed app_metadata (never trust client user_metadata)
+    const { data: userData, error: authError } = await admin.auth.admin.createUser({
       email,
-      role: input.role,
-      full_name: fullName,
-      username: cleanUsername,
-      provisioning_type: 'direct_temporary_password',
-    },
-  });
+      password: input.tempPassword,
+      email_confirm: true,
+      user_metadata: {
+        full_name: fullName,
+        role: input.role,
+        username: cleanUsername,
+        display_name_kn: input.displayNameKn?.trim() || fullName,
+        display_name_en: input.displayNameEn?.trim() || fullName,
+      },
+      app_metadata: {
+        role: input.role,
+        must_reset_password: true,
+      },
+    });
 
-  return { success: true, userId };
+    if (authError || !userData.user) {
+      return {
+        success: false,
+        error: `Failed to create staff user: ${authError?.message || 'Unknown error'}`,
+      };
+    }
+
+    const userId = userData.user.id;
+
+    // Update profile
+    const { error: profileUpdateErr } = await admin
+      .from('profiles')
+      .update({
+        role: input.role,
+        username: cleanUsername,
+        display_name_kn: input.displayNameKn?.trim() || fullName,
+        display_name_en: input.displayNameEn?.trim() || fullName,
+        phone: input.phone?.trim() || null,
+      })
+      .eq('id', userId);
+
+    if (profileUpdateErr) {
+      // Safe compensation: Roll back newly created auth user so no orphaned auth account is left
+      try {
+        await admin.auth.admin.deleteUser(userId);
+      } catch (cleanupErr) {
+        console.error('Failed to compensate newly created auth user after profile failure:', cleanupErr);
+      }
+      return {
+        success: false,
+        error: `Failed to initialize staff profile (${profileUpdateErr.message}). Account creation was rolled back. Please try again.`,
+      };
+    }
+
+    // Audit event (NEVER include password, non-blocking for creation completion)
+    try {
+      await admin.from('audit_log').insert({
+        event_type: 'USER_CREATED',
+        entity_type: 'profile',
+        entity_id: userId,
+        actor_id: staff.user.id,
+        new_data: {
+          email,
+          role: input.role,
+          full_name: fullName,
+          username: cleanUsername,
+          provisioning_type: 'direct_temporary_password',
+        },
+      });
+    } catch (auditErr) {
+      console.error('Non-blocking: Failed to record staff creation audit event:', auditErr);
+    }
+
+    return { success: true, userId };
+  } catch (err: any) {
+    if (err?.message?.includes('MFA_REQUIRED_AAL2')) {
+      return {
+        success: false,
+        code: 'MFA_REQUIRED',
+        error: 'MFA_REQUIRED_AAL2: Two-factor authentication (AAL2) is required for this operation.',
+      };
+    }
+    return {
+      success: false,
+      error: err?.message || 'An unexpected error occurred while provisioning staff user.',
+    };
+  }
 }
 
 /**
  * Resets a staff member's password by generating a secure Supabase recovery link (Level 3 Chief Editor only).
  */
-export async function resetStaffPasswordAction(targetUserId: string) {
-  const staff = await requireStaffUser();
-  if (staff.role !== ROLES.CHIEF_EDITOR) {
-    throw new Error('Unauthorized: Only the Chief Editor can trigger password resets');
-  }
+export async function resetStaffPasswordAction(
+  targetUserId: string
+): Promise<{ success: boolean; error?: string; message?: string }> {
+  try {
+    const staff = await requireStaffUser();
+    if (staff.role !== ROLES.CHIEF_EDITOR) {
+      return { success: false, error: 'Unauthorized: Only the Chief Editor can trigger password resets' };
+    }
 
-  const admin = createAdminClient();
+    const admin = createAdminClient();
 
-  // Fetch target user email
-  const { data: targetProfile, error: profileError } = await admin
-    .from('profiles')
-    .select('email, full_name')
-    .eq('id', targetUserId)
-    .single();
+    // Fetch target user email
+    const { data: targetProfile, error: profileError } = await admin
+      .from('profiles')
+      .select('email, full_name')
+      .eq('id', targetUserId)
+      .single();
 
-  if (profileError || !targetProfile?.email) {
-    throw new Error('Staff member not found');
-  }
+    if (profileError || !targetProfile?.email) {
+      return { success: false, error: 'Staff member not found' };
+    }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-  const redirectTo = `${siteUrl}/auth/callback?next=/admin/profile`;
+    const siteUrl = getAuthSiteUrl();
+    const redirectTo = `${siteUrl}/auth/callback?next=/admin/update-password`;
 
-  const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
-    type: 'recovery',
-    email: targetProfile.email,
-    options: {
+    // Request password-reset email via Supabase Auth (single recovery token generation)
+    // Do NOT generate a second recovery token via generateLink, which would invalidate the emailed token.
+    const { error: resetError } = await admin.auth.resetPasswordForEmail(targetProfile.email, {
       redirectTo,
-    },
-  });
+    });
 
-  if (linkError) {
-    throw new Error(`Failed to generate recovery link: ${linkError.message}`);
+    if (resetError) {
+      return {
+        success: false,
+        error: `Failed to request password reset: ${resetError.message}`,
+      };
+    }
+
+    // Audit event (NEVER include raw tokens or credentials)
+    try {
+      await admin.from('audit_log').insert({
+        event_type: 'PASSWORD_RESET_REQUESTED',
+        entity_type: 'profile',
+        entity_id: targetUserId,
+        actor_id: staff.user.id,
+        metadata: { email: targetProfile.email },
+      });
+    } catch (auditErr) {
+      console.warn('Non-blocking: Failed to log password reset audit:', auditErr);
+    }
+
+    return {
+      success: true,
+      message: `Password reset instructions have been requested from Supabase for ${targetProfile.email}.`,
+    };
+  } catch (err: any) {
+    if (err?.message?.includes('MFA_REQUIRED_AAL2')) {
+      return {
+        success: false,
+        error: 'MFA_REQUIRED_AAL2: Two-factor authentication (AAL2) is required for this operation.',
+      };
+    }
+    return {
+      success: false,
+      error: err?.message || 'An unexpected error occurred while requesting password reset.',
+    };
   }
+}
 
-  // Audit event
-  await admin.from('audit_log').insert({
-    event_type: 'PASSWORD_RESET_REQUESTED',
-    entity_type: 'profile',
-    entity_id: targetUserId,
-    actor_id: staff.user.id,
-    metadata: { email: targetProfile.email },
-  });
+/**
+ * Public/Self-Service password recovery request (Forgot Password flow).
+ * Calls Supabase GoTrue resetPasswordForEmail with server-side validation.
+ * Protects against account enumeration by always returning a generic success message.
+ */
+export async function requestPasswordRecoveryAction(
+  emailInput: string
+): Promise<{ success: boolean; error?: string; message?: string }> {
+  try {
+    let email: string;
+    try {
+      email = validateEmail(emailInput);
+    } catch (valErr: any) {
+      return { success: false, error: valErr.message };
+    }
 
-  return {
-    success: true,
-    recoveryLink: linkData?.properties?.action_link || null,
-  };
+    const admin = createAdminClient();
+
+    // Check if email belongs to an active staff member
+    const { data: profile } = await admin
+      .from('profiles')
+      .select('id, is_active')
+      .eq('email', email)
+      .single();
+
+    const genericMsg = 'If an active staff account exists for this email address, password recovery instructions have been requested from Supabase.';
+
+    if (profile && profile.is_active) {
+      const siteUrl = getAuthSiteUrl();
+      const redirectTo = `${siteUrl}/auth/callback?next=/admin/update-password`;
+
+      const { error: resetError } = await admin.auth.resetPasswordForEmail(email, {
+        redirectTo,
+      });
+
+      if (resetError) {
+        return { success: false, error: resetError.message };
+      }
+
+      try {
+        await admin.from('audit_log').insert({
+          event_type: 'PASSWORD_RESET_REQUESTED',
+          entity_type: 'profile',
+          entity_id: profile.id,
+          metadata: { email, self_service: true },
+        });
+      } catch (auditErr) {
+        console.warn('Non-blocking: Failed to log self-service recovery audit:', auditErr);
+      }
+    }
+
+    return {
+      success: true,
+      message: genericMsg,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || 'Failed to process password recovery request.',
+    };
+  }
 }
 
 /**
@@ -400,8 +618,25 @@ export async function changeSelfPasswordAction(currentPassword: string, newPassw
     throw new Error(`Failed to update password: ${updateError.message}`);
   }
 
-  // 3. Log audit event
+  // 3. Clear server-authoritative app_metadata.must_reset_password
   const admin = createAdminClient();
+  const { data: authUserData } = await admin.auth.admin.getUserById(staff.user.id);
+  const currentAppMeta = authUserData?.user?.app_metadata || {};
+  await admin.auth.admin.updateUserById(staff.user.id, {
+    app_metadata: {
+      ...currentAppMeta,
+      must_reset_password: false,
+    },
+  });
+
+  // Explicitly refresh session to ensure updated app_metadata claims are set in cookies
+  try {
+    await supabase.auth.refreshSession();
+  } catch (refreshErr) {
+    console.warn('Non-blocking: Session refresh on self password change encountered an error:', refreshErr);
+  }
+
+  // 4. Log audit event
   await admin.from('audit_log').insert({
     event_type: 'PASSWORD_CHANGED',
     entity_type: 'profile',
@@ -411,6 +646,105 @@ export async function changeSelfPasswordAction(currentPassword: string, newPassw
   });
 
   return { success: true };
+}
+
+/**
+ * Completes a password update for an authenticated staff session (recovery, invite, or temporary password).
+ * Performs the password update using the user's authenticated cookie session,
+ * then securely clears app_metadata.must_reset_password using the server admin client,
+ * and explicitly refreshes the session cookies.
+ */
+export async function completePasswordUpdateAction(
+  newPassword: string
+): Promise<{ success: boolean; error?: string; requireReauth?: boolean }> {
+  try {
+    if (!newPassword || newPassword.length < 8) {
+      return {
+        success: false,
+        error: 'Password must be at least 8 characters long.',
+      };
+    }
+
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      return {
+        success: false,
+        error: 'Authentication required. Please use a valid password recovery or invite link.',
+      };
+    }
+
+    // 1. Update password using authenticated user session
+    // Must succeed BEFORE clearing app_metadata.must_reset_password
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: newPassword,
+      data: {
+        must_reset_password: false,
+      },
+    });
+
+    if (updateError) {
+      return {
+        success: false,
+        error: updateError.message,
+      };
+    }
+
+    // 2. Clear server-authoritative app_metadata.must_reset_password while preserving role & all existing metadata
+    const admin = createAdminClient();
+    const currentAppMetadata = user.app_metadata || {};
+    const { error: metaError } = await admin.auth.admin.updateUserById(user.id, {
+      app_metadata: {
+        ...currentAppMetadata,
+        must_reset_password: false,
+      },
+    });
+
+    if (metaError) {
+      return {
+        success: false,
+        requireReauth: true,
+        error: 'Password was updated, but failed to clear the temporary reset requirement. Please contact an administrator.',
+      };
+    }
+
+    // 3. Explicitly refresh the Supabase session through the cookie-aware server client.
+    // This updates the local JWT session cookies with the new app_metadata claims.
+    const { error: refreshError } = await supabase.auth.refreshSession();
+    if (refreshError) {
+      // Safe recovery path: The password was updated and app_metadata was cleared,
+      // but session cookies could not be refreshed in-place.
+      return {
+        success: false,
+        requireReauth: true,
+        error: 'Password updated successfully, but session refresh failed. Please sign in with your new password.',
+      };
+    }
+
+    // 4. Audit event
+    try {
+      await admin.from('audit_log').insert({
+        event_type: 'PASSWORD_CHANGED',
+        entity_type: 'profile',
+        entity_id: user.id,
+        actor_id: user.id,
+        metadata: { flow: 'complete_password_update' },
+      });
+    } catch (auditErr) {
+      console.warn('Non-blocking: Failed to log password update audit:', auditErr);
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || 'An unexpected error occurred while updating password.',
+    };
+  }
 }
 
 /**

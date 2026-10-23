@@ -19,6 +19,7 @@ export interface AuthenticatedStaff {
   hasPermission: (permission: Permission) => boolean;
   requiresMfa: boolean;
   isMfaVerified: boolean;
+  mustResetPassword: boolean;
 }
 
 /**
@@ -90,6 +91,9 @@ export async function getCurrentStaffUser(): Promise<AuthenticatedStaff | null> 
     isMfaVerified = false;
   }
 
+  // Security: Authoritative temporary password flag in server-managed app_metadata
+  const mustResetPassword = user.app_metadata?.must_reset_password === true;
+
   return {
     user: {
       id: user.id,
@@ -105,15 +109,18 @@ export async function getCurrentStaffUser(): Promise<AuthenticatedStaff | null> 
     },
     requiresMfa,
     isMfaVerified,
+    mustResetPassword,
   };
 }
 
 export interface RequireStaffUserOptions {
   allowUnverifiedMfa?: boolean;
+  allowPasswordReset?: boolean;
 }
 
 /**
  * Requires an active staff user, redirecting to login if unauthenticated.
+ * Enforces temporary password reset before any privileged actions.
  * By default, enforces MFA verification (AAL2) for roles requiring MFA (Editor, Chief Editor).
  * Set allowUnverifiedMfa: true ONLY for non-privileged paths such as the MFA setup/verification page.
  */
@@ -123,6 +130,12 @@ export async function requireStaffUser(options: RequireStaffUserOptions = {}): P
     redirect('/login');
   }
 
+  // 1. Password reset enforcement takes precedence over all operations and MFA
+  if (!options.allowPasswordReset && staff.mustResetPassword) {
+    throw new Error('PASSWORD_RESET_REQUIRED: Password must be changed before accessing newsroom operations');
+  }
+
+  // 2. MFA enforcement
   if (!options.allowUnverifiedMfa && staff.requiresMfa && !staff.isMfaVerified) {
     throw new Error('MFA_REQUIRED_AAL2: Two-factor authentication (AAL2) is required for this operation');
   }

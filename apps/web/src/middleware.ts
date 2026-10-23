@@ -79,6 +79,7 @@ export async function middleware(request: NextRequest) {
   // 2. Protect /admin routes and forward pathname for Server Components
   const isAdminRoute = pathname.includes('/admin');
   const isMfaRoute = pathname.includes('/admin/mfa');
+  const isPasswordUpdateRoute = pathname.includes('/admin/update-password');
 
   if (isAdminRoute) {
     const supabase = createServerClient(
@@ -115,15 +116,40 @@ export async function middleware(request: NextRequest) {
       return createRedirectWithCsp(loginUrl);
     }
 
+    // 2a. Temporary password change enforcement
+    // Security: Only trust server-controlled app_metadata (never client-writable user_metadata).
+    // This MUST take precedence over MFA redirection so the user establishes permanent credentials first.
+    const mustResetPassword = user.app_metadata?.must_reset_password === true;
+    if (mustResetPassword) {
+      if (!isPasswordUpdateRoute) {
+        const segments = pathname.split('/').filter(Boolean);
+        const locale = segments[0] === 'en' ? 'en' : 'kn';
+        const updatePasswordUrl = new URL(`/${locale}/admin/update-password`, request.url);
+        return createRedirectWithCsp(updatePasswordUrl);
+      }
+      return response;
+    }
+
     // Role & MFA inspection
-    const role = user.app_metadata?.role;
+    // Security: Only trust app_metadata (server-set, immutable by client) or query authoritative profiles table.
+    // NEVER trust user.user_metadata which is client-writable.
+    let role = user.app_metadata?.role;
+    if (!role) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+      role = profile?.role;
+    }
+
     const requiresMfa = role === 'editor' || role === 'chief_editor';
 
     if (requiresMfa) {
       const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       const isMfaVerified = aalData?.currentLevel === 'aal2';
 
-      if (!isMfaVerified && !isMfaRoute) {
+      if (!isMfaVerified && !isMfaRoute && !isPasswordUpdateRoute) {
         // Redirect unverified Editor/Chief Editor to /admin/mfa
         const segments = pathname.split('/').filter(Boolean);
         const locale = segments[0] === 'en' ? 'en' : 'kn';

@@ -60,6 +60,13 @@ class AuthRepository {
         return null;
       }
 
+      // Barrier 0: Temporary password enforcement
+      if (user.appMetadata['must_reset_password'] == true) {
+        await supabase.auth.signOut();
+        _currentUser = null;
+        return null;
+      }
+
       // Try fetching live profile from Supabase
       try {
         final profile = await supabase
@@ -117,6 +124,16 @@ class AuthRepository {
         return AuthResult(
           isSuccess: false,
           errorMessage: 'ದೃಢೀಕರಣ ವಿಫಲವಾಗಿದೆ (Authentication failed)',
+        );
+      }
+
+      // Barrier 0: Temporary password enforcement
+      final mustResetPassword = user.appMetadata['must_reset_password'] == true;
+      if (mustResetPassword) {
+        await supabase.auth.signOut();
+        return AuthResult(
+          isSuccess: false,
+          errorMessage: 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸುವುದು ಕಡ್ಡಾಯವಾಗಿದೆ. ದಯವಿಟ್ಟು ವೆಬ್ ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ಲಾಗಿನ್ ಆಗಿ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಿ. (Temporary password must be changed before accessing the app. Please reset your password on the web newsroom portal.)',
         );
       }
 

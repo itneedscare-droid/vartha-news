@@ -25,10 +25,18 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   const headerList = await headers();
   const rawPath = headerList.get('x-pathname') || headerList.get('x-invoke-path') || '';
   const isMfaRoute = rawPath.includes('/admin/mfa');
+  const isPasswordUpdateRoute = rawPath.includes('/admin/update-password');
+
+  // 0. Temporary password enforcement takes precedence over all other routes and MFA
+  if (staff.mustResetPassword) {
+    if (!isPasswordUpdateRoute) {
+      redirect(`/${locale}/admin/update-password`);
+    }
+  }
 
   // 1. MFA enforcement for Level 2 (Editor) and Level 3 (Chief Editor)
   if (staff.requiresMfa && !staff.isMfaVerified) {
-    if (!isMfaRoute) {
+    if (!isMfaRoute && !isPasswordUpdateRoute) {
       redirect(`/${locale}/admin/mfa`);
     }
   } else if (isMfaRoute) {
@@ -36,16 +44,18 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
     redirect(`/${locale}/admin/dashboard`);
   }
 
-  // If on /admin/mfa (unverified L2/L3 user undergoing setup/challenge):
+  // If on /admin/mfa or /admin/update-password:
   // Render a clean, focused container WITHOUT newsroom sidebar or privileged counts
-  if (isMfaRoute) {
+  if (isMfaRoute || isPasswordUpdateRoute) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
         <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <span className="text-xl font-bold text-primary-600">ವಾರ್ತಾ</span>
             <span className="text-xs bg-amber-100 text-amber-800 font-semibold px-2 py-0.5 rounded">
-              {locale === 'kn' ? 'ದ್ವಿಮುಖ ದೃಢೀಕರಣ' : 'MFA Verification'}
+              {isPasswordUpdateRoute
+                ? (locale === 'kn' ? 'ಪಾಸ್‌ವರ್ಡ್ ನವೀಕರಣ' : 'Update Password')
+                : (locale === 'kn' ? 'ದ್ವಿಮುಖ ದೃಢೀಕರಣ' : 'MFA Verification')}
             </span>
           </div>
           <div className="text-xs text-gray-500 font-medium">

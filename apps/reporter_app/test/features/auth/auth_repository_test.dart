@@ -7,6 +7,8 @@ import 'package:vartha_reporter_app/features/auth/data/auth_repository.dart';
 class MockSupabaseClient extends Mock implements SupabaseClient {}
 class MockGoTrueClient extends Mock implements GoTrueClient {}
 class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+class MockUser extends Mock implements User {}
+class MockAuthResponse extends Mock implements AuthResponse {}
 
 void main() {
   group('AuthRepository (RBAC Barriers & MFA Policy)', () {
@@ -21,6 +23,7 @@ void main() {
       storage = MockFlutterSecureStorage();
       when(() => supabase.auth).thenReturn(mockAuth);
       when(() => mockAuth.currentUser).thenReturn(null);
+      when(() => mockAuth.signOut()).thenAnswer((_) async {});
       authRepo = AuthRepository(supabase: supabase, secureStorage: storage);
     });
 
@@ -69,6 +72,38 @@ void main() {
       final user = await authRepo.restoreSession();
       expect(user, isNull);
       expect(authRepo.currentUser, isNull);
+    });
+
+    test('restoreSession signs out and returns null when currentUser has must_reset_password == true', () async {
+      final mockUser = MockUser();
+      when(() => mockUser.appMetadata).thenReturn({'must_reset_password': true});
+      when(() => mockAuth.currentUser).thenReturn(mockUser);
+
+      final user = await authRepo.restoreSession();
+      expect(user, isNull);
+      expect(authRepo.currentUser, isNull);
+      verify(() => mockAuth.signOut()).called(1);
+    });
+
+    test('login blocks un-reset temporary password accounts and triggers sign out', () async {
+      final mockUser = MockUser();
+      when(() => mockUser.appMetadata).thenReturn({'must_reset_password': true});
+
+      final mockResponse = MockAuthResponse();
+      when(() => mockResponse.user).thenReturn(mockUser);
+      when(() => mockAuth.signInWithPassword(
+        email: 'temp@vartha.com',
+        password: 'TemporaryPass123!',
+      )).thenAnswer((_) async => mockResponse);
+
+      final result = await authRepo.login(
+        email: 'temp@vartha.com',
+        password: 'TemporaryPass123!',
+      );
+
+      expect(result.isSuccess, isFalse);
+      expect(result.errorMessage, contains('ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸುವುದು ಕಡ್ಡಾಯವಾಗಿದೆ'));
+      verify(() => mockAuth.signOut()).called(1);
     });
   });
 }
