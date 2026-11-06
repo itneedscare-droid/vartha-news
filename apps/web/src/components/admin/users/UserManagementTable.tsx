@@ -8,6 +8,7 @@ import {
   updateUserRoleAction,
   toggleUserActiveAction,
   resetStaffPasswordAction,
+  setStaffTemporaryPasswordAction,
   updateStaffProfileAction,
   deleteStaffUserAction,
 } from '@/lib/cms/users';
@@ -36,7 +37,7 @@ export function UserManagementTable({
 
   // Add User Modal
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [addMode, setAddMode] = useState<'invite' | 'direct'>('invite');
+  const [addMode, setAddMode] = useState<'invite' | 'direct'>('direct');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
@@ -51,7 +52,18 @@ export function UserManagementTable({
     title: string;
     message: string;
     link?: string;
+    tempPasswordDetails?: {
+      email?: string;
+      username?: string;
+      tempPassword: string;
+    };
   } | null>(null);
+
+  // Set Temporary Password Modal
+  const [tempPasswordModalUser, setTempPasswordModalUser] = useState<Profile | null>(null);
+  const [manualTempPassword, setManualTempPassword] = useState('');
+  const [showManualTempPassword, setShowManualTempPassword] = useState(false);
+  const [settingTempPassword, setSettingTempPassword] = useState(false);
 
   // View Details Modal
   const [viewingUser, setViewingUser] = useState<Profile | null>(null);
@@ -80,6 +92,90 @@ export function UserManagementTable({
     setEditDisplayNameKn(user.display_name_kn || '');
     setEditPhone(user.phone || '');
     setActiveDropdownId(null);
+  }
+
+  // Helper: Open Set Temporary Password Modal
+  function handleOpenSetTempPassword(user: Profile) {
+    setTempPasswordModalUser(user);
+    setManualTempPassword('');
+    setShowManualTempPassword(false);
+    setActiveDropdownId(null);
+  }
+
+  // Helper: Generate Secure Random Password
+  function generateRandomPassword() {
+    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789!@#$%&*';
+    let pwd = '';
+    const array = new Uint8Array(12);
+    crypto.getRandomValues(array);
+    for (let i = 0; i < 12; i++) {
+      pwd += chars[array[i] % chars.length];
+    }
+    setManualTempPassword(pwd);
+  }
+
+  // Handle Set Temporary Password for existing user
+  async function handleSetTemporaryPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!tempPasswordModalUser) return;
+
+    if (!manualTempPassword || manualTempPassword.length < 8) {
+      alert(
+        locale === 'kn'
+          ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳಾಗಿರಬೇಕು'
+          : 'Temporary password must be at least 8 characters'
+      );
+      return;
+    }
+
+    setSettingTempPassword(true);
+    try {
+      const res = await setStaffTemporaryPasswordAction(
+        tempPasswordModalUser.id,
+        manualTempPassword
+      );
+
+      if (!res.success) {
+        if (res.code === 'MFA_REQUIRED') {
+          alert(
+            locale === 'kn'
+              ? 'ದ್ವಿಮುಖ ದೃಢೀಕರಣ (MFA/AAL2) ಅಗತ್ಯವಿದೆ. ದಯವಿಟ್ಟು ಮೊದಲು MFA ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳಿಸಿ.'
+              : 'Two-factor authentication (AAL2) is required. Please verify MFA first.'
+          );
+          router.push(`/${locale}/admin/mfa`);
+          return;
+        }
+        alert(`Error: ${res.error || 'Failed to set temporary password'}`);
+        return;
+      }
+
+      const assignedPassword = res.tempPassword || manualTempPassword;
+      const targetUser = tempPasswordModalUser;
+      setTempPasswordModalUser(null);
+      setManualTempPassword('');
+
+      setResultModal({
+        title:
+          locale === 'kn'
+            ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ನಿಗದಿಪಡಿಸಲಾಗಿದೆ'
+            : 'Temporary Password Assigned',
+        message:
+          locale === 'kn'
+            ? `${targetUser.full_name} ಅವರಿಗೆ ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಹೊಂದಿಸಲಾಗಿದೆ.\n\nಈ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಖಾಸಗಿಯಾಗಿ ಅವರಿಗೆ ತಲುಪಿಸಿ. ಮೊದಲ ಲಾಗಿನ್‌ನಲ್ಲಿ ಅವರು ಕಡ್ಡಾಯವಾಗಿ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಬೇಕು.`
+            : `Temporary password has been set for ${targetUser.full_name}.\n\nPlease share this temporary password with them privately. They will be required to change it immediately upon their next login.`,
+        tempPasswordDetails: {
+          email: targetUser.email,
+          username: targetUser.username || undefined,
+          tempPassword: assignedPassword,
+        },
+      });
+
+      router.refresh();
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    } finally {
+      setSettingTempPassword(false);
+    }
   }
 
   // Handle Add / Provision User
@@ -184,8 +280,13 @@ export function UserManagementTable({
           title: locale === 'kn' ? 'ಖಾತೆ ನೇರವಾಗಿ ಸೃಷ್ಟಿಯಾಗಿದೆ' : 'Account Directly Provisioned',
           message:
             locale === 'kn'
-              ? `ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್‌ನೊಂದಿಗೆ ರಚಿಸಲಾಗಿದೆ. ಮೊದಲ ಲಾಗಿನ್‌ನಲ್ಲಿ ಅವರು ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಬೇಕು.\n\nಇಮೇಲ್: ${email}\nತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್: ${createdPassword}`
-              : `Account provisioned with temporary credentials. User will be required to change password on first login.\n\nEmail: ${email}\nTemporary Password: ${createdPassword}`,
+              ? `ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್‌ನೊಂದಿಗೆ ರಚಿಸಲಾಗಿದೆ. ಮೊದಲ ಲಾಗಿನ್‌ನಲ್ಲಿ ಅವರು ಕಡ್ಡಾಯವಾಗಿ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಬೇಕು.`
+              : `Account provisioned with temporary credentials. User will be required to change password on first login.`,
+          tempPasswordDetails: {
+            email,
+            username: username.trim() || undefined,
+            tempPassword: createdPassword,
+          },
         });
       }
 
@@ -620,6 +721,19 @@ export function UserManagementTable({
                             </div>
 
                             <div className="py-1">
+                              {!isSelf && u.role !== ROLES.CHIEF_EDITOR && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenSetTempPassword(u)}
+                                  className="w-full px-4 py-2 hover:bg-gray-50 flex items-center gap-2 text-indigo-700 font-medium cursor-pointer"
+                                >
+                                  <span>🔐</span>
+                                  <span>
+                                    {locale === 'kn' ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಿ' : 'Set Temporary Password'}
+                                  </span>
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={() => handleResetPassword(u)}
@@ -1036,6 +1150,110 @@ export function UserManagementTable({
         </div>
       )}
 
+      {/* Set Temporary Password Modal */}
+      {tempPasswordModalUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 text-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+              <div>
+                <h4 className="text-base font-bold text-gray-900">
+                  {locale === 'kn' ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ನಿಗದಿಪಡಿಸಿ' : 'Set Temporary Password'}
+                </h4>
+                <p className="text-xs text-gray-500">
+                  {tempPasswordModalUser.full_name} ({tempPasswordModalUser.email})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTempPasswordModalUser(null)}
+                className="text-gray-400 hover:text-gray-600 p-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-xl p-3 mb-4 space-y-1">
+              <p className="font-semibold text-xs flex items-center gap-1.5">
+                <span>ℹ️</span>
+                <span>
+                  {locale === 'kn'
+                    ? 'ಕಡ್ಡಾಯ ಮೊದಲ ಲಾಗಿನ್ ರಿಸೆಟ್ ನಿಯಮ'
+                    : 'Mandatory Reset on Login'}
+                </span>
+              </p>
+              <p className="text-[11px] leading-relaxed text-indigo-800">
+                {locale === 'kn'
+                  ? 'ಈ ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಸಿಬ್ಬಂದಿಗೆ ಖಾಸಗಿಯಾಗಿ ನೀಡಿ. ಅವರು ಮುಂದಿನ ಲಾಗಿನ್‌ನಲ್ಲಿ ತಕ್ಷಣ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಬೇಕು. ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸುವವರೆಗೆ ವೆಬ್ ಮತ್ತು ಮೊಬೈಲ್ ನ್ಯೂಸ್‌ರೂಮ್ ಕ್ರಿಯೆಗಳು ನಿರ್ಬಂಧಿಸಲ್ಪಡುತ್ತವೆ.'
+                  : 'Assigning a temporary password will require the staff member to change it immediately upon their next login. Web newsroom actions and mobile reporter access will be restricted until they establish permanent credentials.'}
+              </p>
+            </div>
+
+            <form onSubmit={handleSetTemporaryPassword} className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold text-gray-700">
+                    {locale === 'kn' ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ *' : 'Temporary Password *'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={generateRandomPassword}
+                    className="text-primary-600 hover:text-primary-800 text-[11px] font-bold cursor-pointer"
+                  >
+                    🎲 {locale === 'kn' ? 'ಯಾದೃಚ್ಛಿಕವಾಗಿ ರಚಿಸಿ' : 'Generate Strong'}
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showManualTempPassword ? 'text' : 'password'}
+                    value={manualTempPassword}
+                    onChange={(e) => setManualTempPassword(e.target.value)}
+                    placeholder={locale === 'kn' ? 'ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು' : 'Minimum 8 characters'}
+                    className="w-full p-2.5 pr-10 border border-gray-300 rounded-lg font-mono text-xs focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+                    required
+                    minLength={8}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowManualTempPassword(!showManualTempPassword)}
+                    className="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600 cursor-pointer"
+                  >
+                    {showManualTempPassword ? '👁️' : '🙈'}
+                  </button>
+                </div>
+                <span className="text-[11px] text-gray-400 block mt-1">
+                  {locale === 'kn'
+                    ? 'ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು (ಅಕ್ಷರಗಳು, ಸಂಖ್ಯೆಗಳು, ಚಿಹ್ನೆಗಳು)'
+                    : 'Minimum 8 characters (letters, numbers, symbols)'}
+                </span>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setTempPasswordModalUser(null)}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 cursor-pointer"
+                >
+                  {locale === 'kn' ? 'ರದ್ದುಮಾಡಿ' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={settingTempPassword || !manualTempPassword || manualTempPassword.length < 8}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg font-bold transition-colors cursor-pointer"
+                >
+                  {settingTempPassword
+                    ? locale === 'kn'
+                      ? 'ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ...'
+                      : 'Setting...'
+                    : locale === 'kn'
+                    ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ನಿಗದಿಪಡಿಸಿ'
+                    : 'Set Temporary Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* View Details Modal */}
       {viewingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
@@ -1157,6 +1375,66 @@ export function UserManagementTable({
             <p className="text-gray-600 mb-4 whitespace-pre-line">
               {resultModal.message}
             </p>
+
+            {resultModal.tempPasswordDetails && (
+              <div className="space-y-3 mb-4 bg-amber-50/70 border border-amber-200 rounded-xl p-3.5">
+                {resultModal.tempPasswordDetails.email && (
+                  <div>
+                    <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">
+                      {locale === 'kn' ? 'ಇಮೇಲ್' : 'Email'}
+                    </span>
+                    <span className="font-mono text-gray-800 font-medium select-all">
+                      {resultModal.tempPasswordDetails.email}
+                    </span>
+                  </div>
+                )}
+                {resultModal.tempPasswordDetails.username && (
+                  <div>
+                    <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">
+                      {locale === 'kn' ? 'ಬಳಕೆದಾರ ಹೆಸರು' : 'Username'}
+                    </span>
+                    <span className="font-mono text-gray-800 font-medium select-all">
+                      @{resultModal.tempPasswordDetails.username}
+                    </span>
+                  </div>
+                )}
+                <div>
+                  <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">
+                    {locale === 'kn' ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್' : 'Temporary Password'}
+                  </span>
+                  <div className="flex items-center gap-2 mt-1">
+                    <input
+                      type="text"
+                      readOnly
+                      value={resultModal.tempPasswordDetails.tempPassword}
+                      className="flex-1 p-2 bg-white border border-amber-300 rounded-lg text-xs font-mono font-bold text-gray-900 select-all focus:outline-hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(
+                          resultModal.tempPasswordDetails?.tempPassword || ''
+                        );
+                        alert(
+                          locale === 'kn'
+                            ? 'ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ನಕಲಿಸಲಾಗಿದೆ!'
+                            : 'Temporary password copied to clipboard!'
+                        );
+                      }}
+                      className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold transition-colors cursor-pointer shrink-0"
+                    >
+                      📋 {locale === 'kn' ? 'ನಕಲಿಸಿ' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-amber-800 font-medium">
+                  ⚠️{' '}
+                  {locale === 'kn'
+                    ? 'ಗಮನಿಸಿ: ಈ ತಾತ್ಕಾಲಿಕ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಮತ್ತೆ ತೋರಿಸಲಾಗುವುದಿಲ್ಲ ಮತ್ತು ಯಾವುದೇ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಇದನ್ನು ಸಿಬ್ಬಂದಿಯೊಂದಿಗೆ ಖಾಸಗಿಯಾಗಿ ಹಂಚಿಕೊಳ್ಳಿ.'
+                    : 'Note: This temporary password will not be shown again and no email was sent. Please communicate it to the staff member privately.'}
+                </p>
+              </div>
+            )}
 
             {resultModal.link && (
               <div className="space-y-2 mb-4">

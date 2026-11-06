@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { requireStaffUser, getCurrentStaffUser } from './auth';
+import { requireStaffUser, getCurrentStaffUser, requirePermission } from './auth';
 import { getAuthSiteUrl } from './auth-url';
 import { ROLES, type Role, type Profile, type ProfileUpdate } from '@vartha/shared';
 
@@ -44,6 +44,15 @@ export interface StaffUserActionResult {
   code?: string;
   userId?: string;
   inviteLink?: string | null;
+}
+
+export interface SetStaffTemporaryPasswordResult {
+  success: boolean;
+  error?: string;
+  code?: string;
+  tempPassword?: string;
+  email?: string;
+  fullName?: string;
 }
 
 const EMAIL_REGEX =
@@ -433,6 +442,135 @@ export async function createStaffUserDirectAction(
     return {
       success: false,
       error: err?.message || 'An unexpected error occurred while provisioning staff user.',
+    };
+  }
+}
+
+/**
+ * Sets a temporary password for an existing staff member (Chief Editor only).
+ * Requires Level 3 Chief Editor role with active AAL2 MFA and user.manage permission.
+ * Sets app_metadata.must_reset_password = true so the staff member must reset it on login.
+ * Strictly preserves existing roles and app_metadata.
+ * Never sends an email or logs the temporary password.
+ * Revokes existing sessions via GoTrue credential update.
+ */
+export async function setStaffTemporaryPasswordAction(
+  targetUserId: string,
+  tempPassword: string
+): Promise<SetStaffTemporaryPasswordResult> {
+  try {
+    // 1. Authorization: Only Chief Editor with AAL2 MFA and 'user.manage' permission
+    const staff = await requirePermission('user.manage');
+    if (staff.role !== ROLES.CHIEF_EDITOR) {
+      return {
+        success: false,
+        error: 'Unauthorized: Only the Chief Editor can set temporary passwords for staff members.',
+      };
+    }
+
+    // 2. Self-protection guard: Cannot set temporary password on self
+    if (targetUserId === staff.user.id) {
+      return {
+        success: false,
+        error: 'Security protection: You cannot set a temporary password on your own Chief Editor account.',
+      };
+    }
+
+    // 3. Validate temporary password format (minimum 8 characters)
+    if (!tempPassword || typeof tempPassword !== 'string' || tempPassword.trim().length < 8) {
+      return {
+        success: false,
+        error: 'Temporary password must be at least 8 characters long.',
+      };
+    }
+
+    const cleanTempPassword = tempPassword.trim();
+
+    const admin = createAdminClient();
+
+    // 4. Fetch target profile from database
+    const { data: targetProfile, error: profileError } = await admin
+      .from('profiles')
+      .select('id, email, full_name, role')
+      .eq('id', targetUserId)
+      .single();
+
+    if (profileError || !targetProfile) {
+      return { success: false, error: 'Staff member not found in newsroom directory.' };
+    }
+
+    // 5. Chief Editor account protection: Cannot set temporary password on any Chief Editor account
+    if (targetProfile.role === ROLES.CHIEF_EDITOR) {
+      return {
+        success: false,
+        error: 'Security protection: Cannot set temporary passwords on Chief Editor accounts.',
+      };
+    }
+
+    // 6. Fetch auth user to preserve existing app_metadata
+    const { data: authUserData, error: getUserError } = await admin.auth.admin.getUserById(targetUserId);
+    if (getUserError || !authUserData?.user) {
+      return {
+        success: false,
+        error: `Staff user not found in authentication system: ${getUserError?.message || 'Unknown error'}`,
+      };
+    }
+
+    const currentAppMetadata = authUserData.user.app_metadata || {};
+    const preservedRole = targetProfile.role || currentAppMetadata.role || ROLES.REPORTER;
+
+    // 7. Update password and enforce must_reset_password in server app_metadata
+    // Note: Updating password via admin.auth.admin.updateUserById automatically revokes
+    // all existing refresh tokens and terminates active sessions in Supabase GoTrue.
+    const { error: updateAuthError } = await admin.auth.admin.updateUserById(targetUserId, {
+      password: cleanTempPassword,
+      app_metadata: {
+        ...currentAppMetadata,
+        role: preservedRole,
+        must_reset_password: true,
+      },
+    });
+
+    if (updateAuthError) {
+      return {
+        success: false,
+        error: `Failed to set temporary password: ${updateAuthError.message}`,
+      };
+    }
+
+    // 8. Audit event (Strict Security: NEVER log or persist the temporary password)
+    try {
+      await admin.from('audit_log').insert({
+        event_type: 'TEMPORARY_PASSWORD_SET',
+        entity_type: 'profile',
+        entity_id: targetUserId,
+        actor_id: staff.user.id,
+        metadata: {
+          email: targetProfile.email,
+          role: targetProfile.role,
+        },
+      });
+    } catch (auditErr) {
+      console.warn('Non-blocking: Failed to log temporary password audit event:', auditErr);
+    }
+
+    return {
+      success: true,
+      tempPassword: cleanTempPassword,
+      email: targetProfile.email,
+      fullName: targetProfile.full_name,
+    };
+  } catch (err: any) {
+    if (err?.message?.includes('MFA_REQUIRED_AAL2')) {
+      return {
+        success: false,
+        code: 'MFA_REQUIRED',
+        error: 'MFA_REQUIRED_AAL2: Two-factor authentication (AAL2) is required for this operation.',
+      };
+    }
+    return {
+      success: false,
+      error: err?.message || 'An unexpected error occurred while setting temporary password.',
     };
   }
 }
