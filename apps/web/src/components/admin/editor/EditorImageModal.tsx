@@ -10,6 +10,9 @@ export interface InsertImageData {
   caption: string;
   aspectRatio: 'original' | '16:9' | '4:3' | '1:1';
   width: '100%' | '75%' | '50%';
+  mediaId?: string;
+  articleId?: string;
+  mimeType?: string;
 }
 
 interface EditorImageModalProps {

@@ -70,12 +70,14 @@ function renderNode(node: TiptapNode, index: number): React.ReactNode {
   const childNodes = node.content?.map((child, idx) => renderNode(child, idx));
 
   switch (node.type) {
-    case 'paragraph':
+    case 'paragraph': {
+      const pText = (node as any).text;
       return (
         <p key={key} className="mb-5 text-gray-800 text-lg leading-relaxed font-normal">
-          {childNodes && childNodes.length > 0 ? childNodes : <br />}
+          {childNodes && childNodes.length > 0 ? childNodes : pText ? pText : <br />}
         </p>
       );
+    }
     case 'heading': {
       const level = node.attrs?.level || 2;
       if (level === 2) {
@@ -176,29 +178,47 @@ function renderNode(node: TiptapNode, index: number): React.ReactNode {
         return m ? m[1] : null;
       })();
 
-      if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-        return null;
+      if (videoId && /^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+        const safeEmbedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
+
+        return (
+          <div
+            key={key}
+            data-testid="video-block"
+            className="my-6 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-md border border-gray-200"
+          >
+            <iframe
+              src={safeEmbedUrl}
+              title={node.attrs?.title || 'YouTube Video'}
+              data-testid="video-embed-iframe"
+              className="absolute top-0 left-0 w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              loading="lazy"
+            />
+          </div>
+        );
       }
 
-      const safeEmbedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
+      if (rawSrc && (rawSrc.startsWith('http://') || rawSrc.startsWith('https://') || rawSrc.startsWith('/'))) {
+        return (
+          <div
+            key={key}
+            data-testid="video-block"
+            className="my-6 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-md border border-gray-200"
+          >
+            <video
+              src={rawSrc}
+              controls
+              data-testid="video-native-player"
+              className="w-full h-full"
+              preload="metadata"
+            />
+          </div>
+        );
+      }
 
-      return (
-        <div
-          key={key}
-          data-testid="video-block"
-          className="my-6 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-md border border-gray-200"
-        >
-          <iframe
-            src={safeEmbedUrl}
-            title={node.attrs?.title || 'YouTube Video'}
-            data-testid="video-embed-iframe"
-            className="absolute top-0 left-0 w-full h-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            loading="lazy"
-          />
-        </div>
-      );
+      return null;
     }
     case 'horizontalRule':
       return <hr key={key} className="my-8 border-gray-200" />;

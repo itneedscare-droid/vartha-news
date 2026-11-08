@@ -77,19 +77,23 @@ function domToTiptapDoc(container: HTMLElement): { doc: TiptapDoc; plainText: st
           }],
         });
         plainTextAcc += `"${quoteText}" — ${author} (${title})\n\n`;
-      } else if (el.getAttribute('data-type') === 'video' || el.querySelector('iframe')) {
+      } else if (el.getAttribute('data-type') === 'video' || el.querySelector('iframe') || el.querySelector('video')) {
         const iframe = el.querySelector('iframe');
-        const src = el.getAttribute('data-src') || iframe?.getAttribute('src') || '';
+        const videoEl = el.querySelector('video');
+        const src = el.getAttribute('data-src') || iframe?.getAttribute('src') || videoEl?.getAttribute('src') || '';
         const videoId = el.getAttribute('data-video-id') || (function() {
           if (!src) return '';
           const m = src.match(/(?:embed\/|watch\?v=|youtu\.be\/|v\/|live\/)([a-zA-Z0-9_-]{11})/);
           return m ? m[1] : '';
         })();
         const title = el.getAttribute('data-title') || iframe?.getAttribute('title') || '';
+        const mediaId = el.getAttribute('data-media-id') || undefined;
+        const articleId = el.getAttribute('data-article-id') || undefined;
+        const mimeType = el.getAttribute('data-mime-type') || undefined;
         if (videoId || src) {
           contentNodes.push({
             type: 'video',
-            attrs: { src, videoId, title },
+            attrs: { src, videoId, title, mediaId, articleId, mimeType },
           });
           plainTextAcc += `[Video: ${title || videoId || src}]\n\n`;
         }
@@ -139,6 +143,9 @@ function domToTiptapDoc(container: HTMLElement): { doc: TiptapDoc; plainText: st
           const caption = el.querySelector('figcaption')?.textContent || img.title || '';
           const width = el.getAttribute('data-width') || (el.className.includes('w-1/2') ? '50%' : el.className.includes('w-3/4') ? '75%' : '100%');
           const aspectRatio = el.getAttribute('data-aspect-ratio') || (img.className.includes('aspect-video') ? '16:9' : img.className.includes('aspect-[4/3]') ? '4:3' : img.className.includes('aspect-square') ? '1:1' : 'original');
+          const mediaId = el.getAttribute('data-media-id') || img.getAttribute('data-media-id') || undefined;
+          const articleId = el.getAttribute('data-article-id') || img.getAttribute('data-article-id') || undefined;
+          const mimeType = el.getAttribute('data-mime-type') || img.getAttribute('data-mime-type') || undefined;
           contentNodes.push({
             type: 'image',
             attrs: {
@@ -147,6 +154,9 @@ function domToTiptapDoc(container: HTMLElement): { doc: TiptapDoc; plainText: st
               title: caption,
               width,
               aspectRatio,
+              mediaId,
+              articleId,
+              mimeType,
             },
           });
         }
@@ -290,7 +300,14 @@ function tiptapDocToHtml(content: unknown, fallbackText?: string): string {
             const src = escapeHtml(node.attrs?.src || '');
             const videoId = escapeHtml(node.attrs?.videoId || '');
             const title = escapeHtml(node.attrs?.title || '');
-            return `<div data-type="video" data-src="${src}" data-video-id="${videoId}" data-title="${title}" class="my-4 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-sm" contenteditable="false"><iframe src="https://www.youtube-nocookie.com/embed/${videoId}?rel=0" title="${title}" class="w-full h-full border-0 pointer-events-none" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`;
+            const mediaId = escapeHtml(node.attrs?.mediaId || '');
+            const articleId = escapeHtml(node.attrs?.articleId || '');
+            const mimeType = escapeHtml(node.attrs?.mimeType || '');
+            if (videoId) {
+              return `<div data-type="video" data-src="${src}" data-video-id="${videoId}" data-title="${title}" data-media-id="${mediaId}" data-article-id="${articleId}" data-mime-type="${mimeType}" class="my-4 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-sm" contenteditable="false"><iframe src="https://www.youtube-nocookie.com/embed/${videoId}?rel=0" title="${title}" class="w-full h-full border-0 pointer-events-none" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`;
+            } else if (src) {
+              return `<div data-type="video" data-src="${src}" data-video-id="" data-title="${title}" data-media-id="${mediaId}" data-article-id="${articleId}" data-mime-type="${mimeType}" class="my-4 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-sm" contenteditable="false"><video src="${src}" controls class="w-full h-full" preload="metadata"></video></div>`;
+            }
           }
           if (node.type === 'blockquote') {
             const text = node.content?.[0]?.content?.map((c) => c.text).join('') || '';
@@ -316,9 +333,12 @@ function tiptapDocToHtml(content: unknown, fallbackText?: string): string {
             const widthClass = width === '50%' ? 'w-1/2 mx-auto' : width === '75%' ? 'w-3/4 mx-auto' : 'w-full';
             const aspect = node.attrs?.aspectRatio;
             const aspectClass = aspect === '16:9' ? 'aspect-video' : aspect === '4:3' ? 'aspect-[4/3]' : aspect === '1:1' ? 'aspect-square' : '';
-            return `<figure data-width="${escapeHtml(width || '100%')}" data-aspect-ratio="${escapeHtml(aspect || 'original')}" class="my-4 text-center ${widthClass}"><img src="${escapeHtml(node.attrs?.src)}" alt="${escapeHtml(node.attrs?.alt || '')}" title="${escapeHtml(node.attrs?.title || '')}" class="rounded-lg shadow-sm mx-auto ${aspectClass}" /><figcaption class="text-xs text-gray-500 italic mt-1.5 text-center">${escapeHtml(node.attrs?.title || '')}</figcaption></figure>`;
+            const mediaId = escapeHtml(node.attrs?.mediaId || '');
+            const articleId = escapeHtml(node.attrs?.articleId || '');
+            const mimeType = escapeHtml(node.attrs?.mimeType || '');
+            return `<figure data-width="${escapeHtml(width || '100%')}" data-aspect-ratio="${escapeHtml(aspect || 'original')}" data-media-id="${mediaId}" data-article-id="${articleId}" data-mime-type="${mimeType}" class="my-4 text-center ${widthClass}"><img src="${escapeHtml(node.attrs?.src)}" alt="${escapeHtml(node.attrs?.alt || '')}" title="${escapeHtml(node.attrs?.title || '')}" data-media-id="${mediaId}" data-article-id="${articleId}" data-mime-type="${mimeType}" class="rounded-lg shadow-sm mx-auto ${aspectClass}" /><figcaption class="text-xs text-gray-500 italic mt-1.5 text-center">${escapeHtml(node.attrs?.title || '')}</figcaption></figure>`;
           }
-          const pText = node.content?.map((c) => c.text).join('') || '';
+          const pText = node.content?.map((c) => c.text).join('') || (node as any).text || '';
           return `<p>${escapeHtml(pText)}</p>`;
         })
         .join('');
@@ -336,13 +356,24 @@ function tiptapDocToHtml(content: unknown, fallbackText?: string): string {
   return '<p><br></p>';
 }
 
-export function KannadaRichTextEditor({
-  initialContent,
-  initialPlainText,
-  onChange,
-  placeholder = 'ಲೇಖನದ ವಿವರವಾದ ಸುದ್ದಿಯನ್ನು ಇಲ್ಲಿ ಬರೆಯಿರಿ...',
-  locale = 'kn',
-}: KannadaRichTextEditorProps) {
+export interface KannadaRichTextEditorHandle {
+  insertImage: (opts: InsertImageData | string, legacyAlt?: string) => void;
+  insertVideo: (data: InsertVideoData) => void;
+}
+
+export const KannadaRichTextEditor = React.forwardRef<
+  KannadaRichTextEditorHandle,
+  KannadaRichTextEditorProps
+>(function KannadaRichTextEditor(
+  {
+    initialContent,
+    initialPlainText,
+    onChange,
+    placeholder = 'ಲೇಖನದ ವಿವರವಾದ ಸುದ್ದಿಯನ್ನು ಇಲ್ಲಿ ಬರೆಯಿರಿ...',
+    locale = 'kn',
+  },
+  ref
+) {
   const editorRef = useRef<HTMLDivElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
   const [wordCount, setWordCount] = useState(0);
@@ -351,6 +382,11 @@ export function KannadaRichTextEditor({
   const [editingImage, setEditingImage] = useState<HTMLElement | null>(null);
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);
   const [videoModalOpen, setVideoModalOpen] = useState(false);
+
+  React.useImperativeHandle(ref, () => ({
+    insertImage: (opts, legacyAlt) => insertImageAtCursor(opts, legacyAlt),
+    insertVideo: (data) => insertVideoAtCursor(data),
+  }));
 
   useEffect(() => {
     if (editorRef.current) {
@@ -478,17 +514,31 @@ export function KannadaRichTextEditor({
     container.setAttribute('data-src', data.src);
     container.setAttribute('data-video-id', data.videoId);
     container.setAttribute('data-title', data.title || '');
+    if (data.mediaId) container.setAttribute('data-media-id', data.mediaId);
+    if (data.articleId) container.setAttribute('data-article-id', data.articleId);
+    if (data.mimeType) container.setAttribute('data-mime-type', data.mimeType);
     container.contentEditable = 'false';
     container.className = 'my-4 relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-sm select-none';
 
-    container.innerHTML = `
-      <iframe
-        src="https://www.youtube-nocookie.com/embed/${escapeHtml(data.videoId)}?rel=0"
-        title="${escapeHtml(data.title || 'YouTube Video')}"
-        class="w-full h-full border-0 pointer-events-none"
-        allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-      ></iframe>
-    `;
+    if (data.videoId) {
+      container.innerHTML = `
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/${escapeHtml(data.videoId)}?rel=0"
+          title="${escapeHtml(data.title || 'YouTube Video')}"
+          class="w-full h-full border-0 pointer-events-none"
+          allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+        ></iframe>
+      `;
+    } else if (data.src) {
+      container.innerHTML = `
+        <video
+          src="${escapeHtml(data.src)}"
+          controls
+          class="w-full h-full border-0"
+          preload="metadata"
+        ></video>
+      `;
+    }
 
     insertNodeAtCursor(container);
     handleInput();
@@ -567,12 +617,18 @@ export function KannadaRichTextEditor({
     const figure = document.createElement('figure');
     figure.setAttribute('data-width', data.width);
     figure.setAttribute('data-aspect-ratio', data.aspectRatio);
+    if (data.mediaId) figure.setAttribute('data-media-id', data.mediaId);
+    if (data.articleId) figure.setAttribute('data-article-id', data.articleId);
+    if (data.mimeType) figure.setAttribute('data-mime-type', data.mimeType);
     figure.className = `my-4 text-center ${widthClass}`;
 
     const img = document.createElement('img');
     img.src = data.url;
     img.alt = data.altText || '';
     img.title = data.caption || data.altText || '';
+    if (data.mediaId) img.setAttribute('data-media-id', data.mediaId);
+    if (data.articleId) img.setAttribute('data-article-id', data.articleId);
+    if (data.mimeType) img.setAttribute('data-mime-type', data.mimeType);
     img.className = `rounded-lg shadow-sm mx-auto ${aspectClass}`;
     figure.appendChild(img);
 
@@ -795,5 +851,5 @@ export function KannadaRichTextEditor({
       />
     </div>
   );
-}
+});
 

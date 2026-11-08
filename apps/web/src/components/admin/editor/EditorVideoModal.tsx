@@ -7,6 +7,9 @@ export interface InsertVideoData {
   src: string;
   videoId: string;
   title: string;
+  mediaId?: string;
+  articleId?: string;
+  mimeType?: string;
 }
 
 interface EditorVideoModalProps {

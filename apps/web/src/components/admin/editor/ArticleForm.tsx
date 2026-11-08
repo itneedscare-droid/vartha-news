@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { KannadaRichTextEditor } from './KannadaRichTextEditor';
+import { KannadaRichTextEditor, type KannadaRichTextEditorHandle } from './KannadaRichTextEditor';
 import { ThumbnailSelectorModal } from './ThumbnailSelectorModal';
 import { AutoSaveManager, type AutoSaveStatus } from './AutoSaveManager';
 import { ArticleWorkflowBar } from './ArticleWorkflowBar';
@@ -16,6 +16,11 @@ import {
   transitionArticleStatusAction,
   permanentDeleteArticleAction,
   deleteDraftAction,
+  setArticleThumbnailFromAttachmentAction,
+  prepareArticleAttachmentForBodyAction,
+  detachArticleMediaAction,
+  getArticleMediaSignedUrlAction,
+  type ArticleAttachment,
 } from '@/lib/cms/articles';
 import {
   ROLES,
@@ -30,11 +35,12 @@ import {
 } from '@vartha/shared';
 
 interface ArticleFormProps {
-  initialArticle?: Article | null;
+  initialArticle?: (Article & { article_media?: ArticleAttachment[] }) | null;
   categories: Category[];
   role: Role;
   userId: string;
   versions?: ArticleVersion[];
+  attachments?: ArticleAttachment[];
   locale?: string;
 }
 
@@ -52,6 +58,7 @@ export function ArticleForm({
   role,
   userId,
   versions = [],
+  attachments = [],
   locale = 'kn',
 }: ArticleFormProps) {
   const router = useRouter();
@@ -68,14 +75,28 @@ export function ArticleForm({
   const [isFeatured, setIsFeatured] = useState(Boolean(initialArticle?.is_featured));
   const [isBreaking, setIsBreaking] = useState(Boolean(initialArticle?.is_breaking));
   const [thumbnailUrl, setThumbnailUrl] = useState(initialArticle?.thumbnail_url || '');
+  const [thumbnailOriginalId, setThumbnailOriginalId] = useState<string | null>(
+    initialArticle?.thumbnail_original_id || null
+  );
   const [source, setSource] = useState(initialArticle?.source || '');
   const [sourceUrl, setSourceUrl] = useState(initialArticle?.source_url || '');
   const [seoTitle, setSeoTitle] = useState(initialArticle?.seo_title || '');
   const [seoDescription, setSeoDescription] = useState(initialArticle?.seo_description || '');
 
-  // Rich Content State
+  // Rich Content State & Editor Reference
   const [contentDoc, setContentDoc] = useState<unknown>(initialArticle?.content || {});
   const [contentPlain, setContentPlain] = useState(initialArticle?.content_plain || '');
+  const editorRef = useRef<KannadaRichTextEditorHandle>(null);
+
+  // Reporter Attachments State
+  const [articleAttachments, setArticleAttachments] = useState<ArticleAttachment[]>(
+    attachments.length > 0
+      ? attachments
+      : (initialArticle as any)?.article_media || []
+  );
+  const [activePreviewMedia, setActivePreviewMedia] = useState<ArticleAttachment | null>(null);
+  const [mediaActionLoading, setMediaActionLoading] = useState<string | null>(null);
+  const [mediaActionMessage, setMediaActionMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   // Metadata & Correction
   const [aiGeneratedFields, setAiGeneratedFields] = useState<Record<string, unknown>>(
@@ -137,6 +158,7 @@ export function ArticleForm({
           content_plain: contentPlain,
           category_id: categoryId,
           thumbnail_url: thumbnailUrl,
+          thumbnail_original_id: thumbnailOriginalId || undefined,
           priority,
           is_featured: isFeatured,
           is_breaking: isBreaking,
@@ -181,6 +203,7 @@ export function ArticleForm({
     contentPlain,
     categoryId,
     thumbnailUrl,
+    thumbnailOriginalId,
     priority,
     isFeatured,
     isBreaking,
@@ -218,6 +241,7 @@ export function ArticleForm({
         content_plain: contentPlain,
         category_id: categoryId,
         thumbnail_url: thumbnailUrl,
+        thumbnail_original_id: thumbnailOriginalId || undefined,
         priority,
         is_featured: isFeatured,
         is_breaking: isBreaking,
@@ -271,6 +295,7 @@ export function ArticleForm({
         content_plain: contentPlain,
         category_id: categoryId,
         thumbnail_url: thumbnailUrl,
+        thumbnail_original_id: thumbnailOriginalId || undefined,
         priority,
         is_featured: isFeatured,
         is_breaking: isBreaking,
@@ -365,6 +390,7 @@ export function ArticleForm({
     if (restoredVersion.content) setContentDoc(restoredVersion.content);
     if (restoredVersion.content_plain) setContentPlain(restoredVersion.content_plain);
     if (restoredVersion.thumbnail_url !== undefined) setThumbnailUrl(restoredVersion.thumbnail_url || '');
+    if ((restoredVersion as any).thumbnail_original_id !== undefined) setThumbnailOriginalId((restoredVersion as any).thumbnail_original_id || null);
     if (restoredVersion.source !== undefined) setSource(restoredVersion.source || '');
     if (restoredVersion.seo_title !== undefined) setSeoTitle(restoredVersion.seo_title || '');
     if (restoredVersion.seo_description !== undefined) setSeoDescription(restoredVersion.seo_description || '');
@@ -372,6 +398,145 @@ export function ArticleForm({
     if (restoredVersion.is_featured !== undefined) setIsFeatured(Boolean(restoredVersion.is_featured));
     if (restoredVersion.priority !== undefined) setPriority((restoredVersion.priority as any) || 'normal');
     router.refresh();
+  }
+
+  // Handle Setting Attachment as Article Thumbnail
+  async function handleSetThumbnail(att: ArticleAttachment) {
+    const articleId = currentArticleIdRef.current || currentArticleId || initialArticle?.id;
+    if (!articleId) {
+      alert(locale === 'kn' ? 'ದಯವಿಟ್ಟು ಮೊದಲು ಲೇಖನವನ್ನು ಉಳಿಸಿ' : 'Please save the article draft first');
+      return;
+    }
+
+    setMediaActionLoading(att.media_id);
+    setMediaActionMessage(null);
+    try {
+      const res = await setArticleThumbnailFromAttachmentAction({
+        articleId,
+        mediaId: att.media_id,
+      });
+
+      if (res.success && res.thumbnailUrl) {
+        setThumbnailUrl(res.thumbnailUrl);
+        setThumbnailOriginalId(res.thumbnailOriginalId);
+        setArticleAttachments((prev) =>
+          prev.map((item) =>
+            item.media_id === att.media_id
+              ? { ...item, role: 'thumbnail', preview_url: res.previewUrl || res.thumbnailUrl }
+              : { ...item, role: item.role === 'thumbnail' ? 'inline' : item.role }
+          )
+        );
+        setMediaActionMessage({
+          type: 'success',
+          text: locale === 'kn' ? 'ಚಿತ್ರವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಥಂಬ್‌ನೇಲ್ ಆಗಿ ಹೊಂದಿಸಲಾಗಿದೆ' : 'Image designated as article thumbnail',
+        });
+      }
+    } catch (err: any) {
+      setMediaActionMessage({
+        type: 'error',
+        text: err.message || 'Failed to set thumbnail',
+      });
+    } finally {
+      setMediaActionLoading(null);
+    }
+  }
+
+  // Handle Inserting Attachment into Article Body
+  async function handleInsertIntoBody(att: ArticleAttachment) {
+    const articleId = currentArticleIdRef.current || currentArticleId || initialArticle?.id;
+    if (!articleId) {
+      alert(locale === 'kn' ? 'ದಯವಿಟ್ಟು ಮೊದಲು ಲೇಖನವನ್ನು ಉಳಿಸಿ' : 'Please save the article draft first');
+      return;
+    }
+
+    setMediaActionLoading(att.media_id);
+    setMediaActionMessage(null);
+    try {
+      const res = await prepareArticleAttachmentForBodyAction({
+        articleId,
+        mediaId: att.media_id,
+      });
+
+      if (res.mediaType === 'image') {
+        editorRef.current?.insertImage({
+          url: res.url,
+          altText: res.altText || res.fileName,
+          caption: res.caption || '',
+          width: '100%',
+          aspectRatio: 'original',
+          mediaId: res.mediaId,
+          articleId: res.articleId,
+          mimeType: res.fileType,
+        });
+      } else if (res.mediaType === 'video') {
+        editorRef.current?.insertVideo({
+          src: res.url,
+          videoId: '',
+          title: res.title || res.fileName,
+          mediaId: res.mediaId,
+          articleId: res.articleId,
+          mimeType: res.fileType,
+        });
+      }
+
+      setMediaActionMessage({
+        type: 'success',
+        text: locale === 'kn' ? 'ಲಗತ್ತನ್ನು ಲೇಖನದ ಒಡಲಿಗೆ ಸೇರಿಸಲಾಗಿದೆ' : 'Attachment inserted into editor body',
+      });
+
+      const editorEl = document.getElementById('article-body-editor');
+      if (editorEl) {
+        editorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    } catch (err: any) {
+      setMediaActionMessage({
+        type: 'error',
+        text: err.message || 'Failed to insert attachment into body',
+      });
+    } finally {
+      setMediaActionLoading(null);
+    }
+  }
+
+  // Handle Detaching Attachment from Article
+  async function handleDetachAttachment(att: ArticleAttachment) {
+    const articleId = currentArticleIdRef.current || currentArticleId || initialArticle?.id;
+    if (!articleId) return;
+
+    const confirmMsg =
+      locale === 'kn'
+        ? 'ಈ ಲಗತ್ತನ್ನು ಲೇಖನದಿಂದ ತೆಗೆದುಹಾಕಲು ಖಚಿತಪಡಿಸಿ? (ಗಮನಿಸಿ: ಮೂಲ ಸ್ಟೋರೇಜ್ ಫೈಲ್ ಅಳಿಸಲಾಗುವುದಿಲ್ಲ)'
+        : 'Are you sure you want to detach this attachment from the article? (Note: The original storage file will not be deleted)';
+
+    if (!window.confirm(confirmMsg)) return;
+
+    setMediaActionLoading(att.media_id);
+    setMediaActionMessage(null);
+    try {
+      await detachArticleMediaAction({
+        articleId,
+        mediaId: att.media_id,
+      });
+
+      setArticleAttachments((prev) => prev.filter((item) => item.media_id !== att.media_id));
+
+      if (thumbnailOriginalId === att.media_id) {
+        setThumbnailOriginalId(null);
+        setThumbnailUrl('');
+      }
+
+      setMediaActionMessage({
+        type: 'success',
+        text: locale === 'kn' ? 'ಲಗತ್ತನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಪ್ರತ್ಯೇಕಿಸಲಾಗಿದೆ' : 'Attachment detached from article',
+      });
+    } catch (err: any) {
+      setMediaActionMessage({
+        type: 'error',
+        text: err.message || 'Failed to detach attachment',
+      });
+    } finally {
+      setMediaActionLoading(null);
+    }
   }
 
   return (
@@ -597,6 +762,7 @@ export function ArticleForm({
               {locale === 'kn' ? 'ಲೇಖನದ ವಿವರವಾದ ಸುದ್ದಿ (Article Body) *' : 'Article Body *'}
             </label>
             <KannadaRichTextEditor
+              ref={editorRef}
               initialContent={initialArticle?.content}
               initialPlainText={initialArticle?.content_plain || ''}
               onChange={(doc, plain) => {
@@ -605,6 +771,226 @@ export function ArticleForm({
               }}
               locale={locale}
             />
+          </div>
+
+          {/* 4. Reporter Attachments Panel (Phase 19) */}
+          <div
+            id="reporter-attachments-section"
+            className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-black text-gray-900 tracking-tight flex items-center gap-2">
+                    <span className="text-lg">📎</span>
+                    <span>
+                      {locale === 'kn'
+                        ? 'ವರದಿಗಾರರ ಲಗತ್ತುಗಳು (Reporter Attachments)'
+                        : 'Reporter Attachments'}
+                    </span>
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-primary-100 text-primary-800">
+                    {articleAttachments.length}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {locale === 'kn'
+                    ? 'ವರದಿಗಾರರು ಮೊಬೈಲ್ ಮೂಲಕ ಸಲ್ಲಿಸಿದ ಮೂಲ ಚಿತ್ರಗಳು ಮತ್ತು ವೀಡಿಯೋಗಳು (Field Footage & Attachments)'
+                    : 'Field footage, images, and videos submitted by the reporter via mobile app'}
+                </p>
+              </div>
+
+              {mediaActionMessage && (
+                <div
+                  className={`text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium ${
+                    mediaActionMessage.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      : 'bg-rose-50 text-rose-800 border border-rose-200'
+                  }`}
+                >
+                  <span>{mediaActionMessage.type === 'success' ? '✓' : '⚠️'}</span>
+                  <span>{mediaActionMessage.text}</span>
+                </div>
+              )}
+            </div>
+
+            {articleAttachments.length === 0 ? (
+              <div className="py-8 text-center bg-gray-50 rounded-xl border border-dashed border-gray-200 text-gray-400 text-xs">
+                {locale === 'kn'
+                  ? 'ಈ ಲೇಖನಕ್ಕೆ ಯಾವುದೇ ಮೊಬೈಲ್ ಲಗತ್ತುಗಳಿಲ್ಲ (No reporter attachments linked)'
+                  : 'No reporter attachments found for this article.'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {articleAttachments.map((att) => {
+                  const isImage = att.media?.media_type === 'image';
+                  const isVideo = att.media?.media_type === 'video';
+                  const isCurrentThumb = Boolean(
+                    (thumbnailOriginalId && thumbnailOriginalId === att.media_id) ||
+                    (thumbnailUrl && att.preview_url && thumbnailUrl === att.preview_url)
+                  );
+                  const isLoading = mediaActionLoading === att.media_id;
+                  const displaySize = att.media?.file_size
+                    ? att.media.file_size > 1024 * 1024
+                      ? `${(att.media.file_size / (1024 * 1024)).toFixed(2)} MB`
+                      : `${(att.media.file_size / 1024).toFixed(1)} KB`
+                    : 'Unknown size';
+
+                  return (
+                    <div
+                      key={att.media_id}
+                      className={`relative flex flex-col rounded-xl border transition-all overflow-hidden bg-white ${
+                        isCurrentThumb
+                          ? 'border-emerald-400 ring-2 ring-emerald-400/20 shadow-xs'
+                          : 'border-gray-200 hover:border-gray-300 shadow-xs'
+                      }`}
+                    >
+                      {/* Media Player / Image Thumbnail Area */}
+                      <div className="relative aspect-video bg-gray-950 flex items-center justify-center overflow-hidden">
+                        {isImage && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={att.preview_url || att.signed_url || ''}
+                            alt={att.media?.file_name || 'Attachment'}
+                            className="w-full h-full object-contain cursor-pointer hover:scale-105 transition-transform"
+                            onClick={() => setActivePreviewMedia(att)}
+                          />
+                        )}
+
+                        {isVideo && (
+                          <video
+                            src={att.preview_url || att.signed_url || ''}
+                            controls
+                            preload="metadata"
+                            className="w-full h-full object-contain"
+                            onError={async () => {
+                              const articleId = currentArticleIdRef.current || currentArticleId || initialArticle?.id;
+                              if (articleId) {
+                                try {
+                                  const refreshed = await getArticleMediaSignedUrlAction(articleId, att.media_id);
+                                  if (refreshed?.signedUrl) {
+                                    setArticleAttachments((prev) =>
+                                      prev.map((item) =>
+                                        item.media_id === att.media_id
+                                          ? { ...item, preview_url: refreshed.signedUrl, signed_url: refreshed.signedUrl }
+                                          : item
+                                      )
+                                    );
+                                  }
+                                } catch {
+                                  // Handled gracefully
+                                }
+                              }
+                            }}
+                          />
+                        )}
+
+                        {/* Badges on preview */}
+                        <div className="absolute top-2 left-2 flex items-center gap-1.5 z-10">
+                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-black/70 text-white backdrop-blur-xs flex items-center gap-1">
+                            {isImage ? '🖼️ ಚಿತ್ರ' : isVideo ? '🎥 ವೀಡಿಯೋ' : '📁 ಫೈಲ್'}
+                          </span>
+                          {isCurrentThumb && (
+                            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-600 text-white shadow-xs">
+                              ⭐ {locale === 'kn' ? 'ಮುಖ್ಯ ಥಂಬ್‌ನೇಲ್' : 'Thumbnail'}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="absolute top-2 right-2 z-10">
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-black/60 text-gray-200">
+                            #{att.sort_order + 1}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* File Metadata Details */}
+                      <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <h4
+                              className="text-xs font-bold text-gray-900 truncate"
+                              title={att.media?.file_name}
+                            >
+                              {att.media?.file_name}
+                            </h4>
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-gray-500 mt-1">
+                            <span className="font-mono">{displaySize}</span>
+                            <span>•</span>
+                            <span className="uppercase text-[10px] font-semibold">{att.media?.file_type}</span>
+                          </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-1.5">
+                          {/* 1. Preview Button */}
+                          <button
+                            type="button"
+                            onClick={() => setActivePreviewMedia(att)}
+                            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors flex items-center gap-1"
+                            title="Full Screen Preview"
+                          >
+                            <span>🔍</span>
+                            <span>{locale === 'kn' ? 'ಪೂರ್ವವೀಕ್ಷಣೆ' : 'Preview'}</span>
+                          </button>
+
+                          {/* 2. Set as Thumbnail (Images only) */}
+                          {isImage && (
+                            <button
+                              type="button"
+                              onClick={() => handleSetThumbnail(att)}
+                              disabled={isLoading || isCurrentThumb}
+                              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 ${
+                                isCurrentThumb
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                                  : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 disabled:opacity-50'
+                              }`}
+                              title="Set as Article Thumbnail"
+                            >
+                              <span>⭐</span>
+                              <span>
+                                {isCurrentThumb
+                                  ? locale === 'kn'
+                                    ? 'ಥಂಬ್‌ನೇಲ್ ಆಗಿದೆ'
+                                    : 'Is Thumbnail'
+                                  : locale === 'kn'
+                                  ? 'ಥಂಬ್‌ನೇಲ್ ಮಾಡಿ'
+                                  : 'Set Thumbnail'}
+                              </span>
+                            </button>
+                          )}
+
+                          {/* 3. Insert into Article Body */}
+                          <button
+                            type="button"
+                            onClick={() => handleInsertIntoBody(att)}
+                            disabled={isLoading}
+                            className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 transition-colors flex items-center gap-1 disabled:opacity-50"
+                            title="Insert into KannadaRichTextEditor"
+                          >
+                            <span>✏️</span>
+                            <span>{locale === 'kn' ? 'ಲೇಖನಕ್ಕೆ ಸೇರಿಸಿ' : 'Insert to Body'}</span>
+                          </button>
+
+                          {/* 4. Remove from Article */}
+                          <button
+                            type="button"
+                            onClick={() => handleDetachAttachment(att)}
+                            disabled={isLoading}
+                            className="px-2 py-1 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 transition-colors ml-auto flex items-center gap-1 disabled:opacity-50"
+                            title="Detach from this article"
+                          >
+                            <span>🗑️</span>
+                            <span>{locale === 'kn' ? 'ತೆಗೆದುಹಾಕಿ' : 'Remove'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
@@ -628,7 +1014,15 @@ export function ArticleForm({
             {thumbnailUrl ? (
               <div className="relative aspect-video rounded-xl overflow-hidden bg-gray-100 shadow-xs border border-gray-200 group">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={thumbnailUrl} alt="Thumbnail" className="w-full h-full object-cover" />
+                <img
+                  src={
+                    articleAttachments.find((a) => a.media_id === thumbnailOriginalId)?.preview_url ||
+                    articleAttachments.find((a) => a.media_id === thumbnailOriginalId)?.signed_url ||
+                    thumbnailUrl
+                  }
+                  alt="Thumbnail"
+                  className="w-full h-full object-cover"
+                />
                 <button
                   type="button"
                   onClick={() => setThumbnailModalOpen(true)}
@@ -851,6 +1245,9 @@ export function ArticleForm({
         onClose={() => setThumbnailModalOpen(false)}
         onSelect={(url, mediaId, isAi, prompt) => {
           setThumbnailUrl(url);
+          if (mediaId) {
+            setThumbnailOriginalId(mediaId);
+          }
           if (isAi) {
             setAiGeneratedFields({
               ...aiGeneratedFields,
@@ -887,6 +1284,78 @@ export function ArticleForm({
         versions={versions}
         locale={locale}
       />
+
+      {/* Full Attachment Preview Modal */}
+      {activePreviewMedia && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4">
+          <div className="bg-gray-900 rounded-2xl max-w-4xl w-full border border-gray-800 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-5 py-3 border-b border-gray-800 flex items-center justify-between text-white bg-gray-950">
+              <div className="flex items-center gap-2">
+                <span className="text-base">
+                  {activePreviewMedia.media?.media_type === 'image' ? '🖼️' : '🎥'}
+                </span>
+                <span className="text-sm font-bold truncate max-w-md">
+                  {activePreviewMedia.media?.file_name}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivePreviewMedia(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-4 flex-1 overflow-auto flex items-center justify-center bg-black min-h-[300px]">
+              {activePreviewMedia.media?.media_type === 'image' ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={activePreviewMedia.preview_url || activePreviewMedia.signed_url || ''}
+                  alt={activePreviewMedia.media?.file_name || 'Preview'}
+                  className="max-h-[75vh] max-w-full object-contain rounded-lg"
+                />
+              ) : (
+                <video
+                  src={activePreviewMedia.preview_url || activePreviewMedia.signed_url || ''}
+                  controls
+                  autoPlay
+                  preload="metadata"
+                  className="max-h-[75vh] max-w-full rounded-lg"
+                />
+              )}
+            </div>
+
+            <div className="px-5 py-3 border-t border-gray-800 bg-gray-950 flex items-center justify-between text-xs text-gray-400">
+              <span>{activePreviewMedia.media?.file_type}</span>
+              <div className="flex items-center gap-3">
+                {activePreviewMedia.media?.media_type === 'image' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSetThumbnail(activePreviewMedia);
+                      setActivePreviewMedia(null);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-black font-bold"
+                  >
+                    ⭐ {locale === 'kn' ? 'ಥಂಬ್‌ನೇಲ್ ಆಗಿ ಹೊಂದಿಸಿ' : 'Set as Thumbnail'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleInsertIntoBody(activePreviewMedia);
+                    setActivePreviewMedia(null);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                >
+                  ✏️ {locale === 'kn' ? 'ಲೇಖನಕ್ಕೆ ಸೇರಿಸಿ' : 'Insert into Article Body'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

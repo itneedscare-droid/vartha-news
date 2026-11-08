@@ -29,6 +29,7 @@ export default async function EditArticlePage({ params }: EditArticlePageProps) 
       role={staff.role}
       userId={staff.user.id}
       versions={articleResult.versions}
+      attachments={articleResult.attachments}
       locale={locale}
     />
   );

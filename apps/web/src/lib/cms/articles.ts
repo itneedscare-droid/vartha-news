@@ -55,6 +55,34 @@ export interface SaveArticleInput {
   is_autosave?: boolean;
 }
 
+export interface ArticleAttachment {
+  article_id: string;
+  media_id: string;
+  sort_order: number;
+  role: string;
+  preview_url?: string | null;
+  signed_url?: string | null;
+  media: {
+    id: string;
+    file_name: string;
+    file_type: string;
+    file_size: number | null;
+    media_type: 'image' | 'video' | 'audio' | 'document';
+    storage_path_original: string | null;
+    storage_path_public: string | null;
+    thumbnail_path: string | null;
+    width?: number | null;
+    height?: number | null;
+    duration_seconds?: number | null;
+    alt_text_kn?: string | null;
+    alt_text_en?: string | null;
+    caption_kn?: string | null;
+    caption_en?: string | null;
+    credit?: string | null;
+    created_at?: string;
+  };
+}
+
 /**
  * Lists articles in the CMS with role-based visibility, search, and pagination.
  */
@@ -204,9 +232,103 @@ export async function getAdminArticleById(id: string) {
     .eq('article_id', id)
     .order('version_number', { ascending: false });
 
+  // Fetch related article_media and media records
+  let attachments: ArticleAttachment[] = [];
+  const { data: rawArticleMedia, error: amError } = await (supabase
+    .from('article_media') as any)
+    .select(`
+      article_id,
+      media_id,
+      sort_order,
+      role,
+      media:media_id (
+        id,
+        file_name,
+        file_type,
+        file_size,
+        media_type,
+        storage_path_original,
+        storage_path_public,
+        thumbnail_path,
+        width,
+        height,
+        duration_seconds,
+        alt_text_kn,
+        alt_text_en,
+        caption_kn,
+        caption_en,
+        credit,
+        created_at
+      )
+    `)
+    .eq('article_id', id)
+    .order('sort_order', { ascending: true });
+
+  if (!amError && Array.isArray(rawArticleMedia)) {
+    // If any media row was not joined directly, query media table as a fallback
+    const unjoinedMediaIds = rawArticleMedia
+      .filter((row: any) => !row.media)
+      .map((row: any) => row.media_id)
+      .filter(Boolean);
+
+    let fallbackMediaMap = new Map<string, any>();
+    if (unjoinedMediaIds.length > 0) {
+      const { data: fallbackMediaRows } = await (supabase
+        .from('media') as any)
+        .select('*')
+        .in('id', unjoinedMediaIds);
+      if (fallbackMediaRows) {
+        fallbackMediaMap = new Map(fallbackMediaRows.map((m: any) => [m.id, m]));
+      }
+    }
+
+    attachments = await Promise.all(
+      rawArticleMedia.map(async (row: any) => {
+        const mediaObj = (Array.isArray(row.media) ? row.media[0] : row.media) || fallbackMediaMap.get(row.media_id);
+        let signedUrl: string | null = null;
+
+        if (mediaObj?.storage_path_original) {
+          try {
+            const { data: signData } = await supabase.storage
+              .from('media-originals')
+              .createSignedUrl(mediaObj.storage_path_original, 3600);
+            signedUrl = signData?.signedUrl || null;
+          } catch {
+            // Gracefully handle signed URL generation error
+          }
+        }
+
+        const previewUrl = mediaObj?.storage_path_public || signedUrl;
+
+        return {
+          article_id: row.article_id,
+          media_id: row.media_id,
+          sort_order: row.sort_order ?? 0,
+          role: row.role || 'inline',
+          preview_url: previewUrl,
+          signed_url: signedUrl,
+          media: mediaObj || {
+            id: row.media_id,
+            file_name: 'attachment',
+            file_type: 'unknown',
+            file_size: null,
+            media_type: 'image',
+            storage_path_original: null,
+            storage_path_public: null,
+            thumbnail_path: null,
+          },
+        };
+      })
+    );
+  }
+
+  // Preserve article structure and attach article_media for legacy/convenience access
+  (article as any).article_media = attachments;
+
   return {
     article,
     versions: (versionsData || []) as unknown as ArticleVersion[],
+    attachments,
   };
 }
 
@@ -1098,4 +1220,384 @@ export async function bulkTrashArticlesAction(
   }
 
   return { success: true, count: articles.length };
+}
+
+/**
+ * Generates a short-lived signed URL for an authorized staff member to preview
+ * a private media attachment (image or video) from media-originals.
+ */
+export async function getArticleMediaSignedUrlAction(articleId: string, mediaId: string) {
+  const staff = await requireStaffUser();
+  const supabase = await createClient();
+
+  // 1. Verify article existence and authorization
+  const { data: article, error: artError } = await (supabase
+    .from('articles') as any)
+    .select('id, author_id, thumbnail_original_id')
+    .eq('id', articleId)
+    .single();
+
+  if (artError || !article) {
+    throw new Error('Article not found or access denied');
+  }
+
+  // Level 1 Reporter authorization check
+  if (staff.role === ROLES.REPORTER && article.author_id !== staff.user.id) {
+    throw new Error('Unauthorized: Reporters can only access media for their own articles');
+  }
+
+  // 2. Verify media belongs to the requested article in article_media OR is the active thumbnail
+  const isThumbnail = article.thumbnail_original_id === mediaId;
+  let isLinked = isThumbnail;
+
+  if (!isLinked) {
+    const { data: link, error: linkError } = await (supabase
+      .from('article_media') as any)
+      .select('media_id, role, sort_order')
+      .eq('article_id', articleId)
+      .eq('media_id', mediaId)
+      .single();
+
+    if (!linkError && link) {
+      isLinked = true;
+    }
+  }
+
+  if (!isLinked) {
+    throw new Error('Media attachment not found on this article');
+  }
+
+  // 3. Fetch media record
+  const { data: media, error: mediaError } = await (supabase
+    .from('media') as any)
+    .select('id, file_name, file_type, media_type, storage_path_original, storage_path_public')
+    .eq('id', mediaId)
+    .single();
+
+  if (mediaError || !media) {
+    throw new Error('Media record not found');
+  }
+
+  if (!media.storage_path_original) {
+    if (media.storage_path_public) {
+      return {
+        signedUrl: media.storage_path_public,
+        mediaType: media.media_type,
+        fileType: media.file_type,
+        fileName: media.file_name,
+        isPublic: true,
+      };
+    }
+    throw new Error('Media storage path is missing');
+  }
+
+  // 4. Generate short-lived signed URL (3600 seconds = 1 hour) for private staff preview
+  const { data: signedData, error: signError } = await supabase.storage
+    .from('media-originals')
+    .createSignedUrl(media.storage_path_original, 3600);
+
+  if (signError || !signedData?.signedUrl) {
+    throw new Error('Failed to generate secure media playback URL');
+  }
+
+  return {
+    signedUrl: signedData.signedUrl,
+    mediaType: media.media_type,
+    fileType: media.file_type,
+    fileName: media.file_name,
+    isPublic: false,
+  };
+}
+
+/**
+ * Designates a reporter image attachment as the article's official thumbnail.
+ * Sets the stable application route in thumbnail_url and saves thumbnail_original_id.
+ * Keeps the original private file in media-originals without copying to public storage.
+ * Enforces editorial permissions (Level 1 Reporters cannot perform thumbnail assignment).
+ */
+export async function setArticleThumbnailFromAttachmentAction(input: {
+  articleId: string;
+  mediaId: string;
+}) {
+  const staff = await requireStaffUser();
+
+  // Enforce role and permission boundaries:
+  // Level 1 Reporter cannot assign editorial thumbnails.
+  // Allowed: Editors / Chief Editors or staff with ARTICLE_EDIT or MEDIA_EDIT permissions.
+  if (
+    staff.role === ROLES.REPORTER &&
+    !staff.hasPermission(PERMISSIONS.ARTICLE_EDIT) &&
+    !staff.hasPermission(PERMISSIONS.MEDIA_EDIT)
+  ) {
+    throw new Error('Unauthorized: Level 1 Reporters cannot perform editorial thumbnail assignment');
+  }
+
+  if (
+    !staff.hasPermission(PERMISSIONS.ARTICLE_EDIT) &&
+    !staff.hasPermission(PERMISSIONS.MEDIA_EDIT)
+  ) {
+    throw new Error('Unauthorized: Missing media management permission');
+  }
+
+  const supabase = await createClient();
+
+  // 1. Verify article exists and caller has permission
+  const { data: article, error: artError } = await (supabase
+    .from('articles') as any)
+    .select('id, author_id, thumbnail_url, thumbnail_original_id')
+    .eq('id', input.articleId)
+    .single();
+
+  if (artError || !article) {
+    throw new Error('Article not found or access denied');
+  }
+
+  if (
+    !staff.hasPermission(PERMISSIONS.ARTICLE_EDIT) &&
+    article.author_id !== staff.user.id
+  ) {
+    throw new Error('Unauthorized: You can only manage articles you are authorized to edit');
+  }
+
+  // 2. Verify media belongs to this article in article_media
+  const { data: link, error: linkError } = await (supabase
+    .from('article_media') as any)
+    .select('article_id, media_id, role, sort_order')
+    .eq('article_id', input.articleId)
+    .eq('media_id', input.mediaId)
+    .single();
+
+  if (linkError || !link) {
+    throw new Error('Attachment is not linked to this article');
+  }
+
+  // 3. Fetch media record and enforce that it is an image
+  const { data: media, error: mediaError } = await (supabase
+    .from('media') as any)
+    .select('*')
+    .eq('id', input.mediaId)
+    .single();
+
+  if (mediaError || !media) {
+    throw new Error('Media record not found');
+  }
+
+  if (media.media_type !== 'image') {
+    throw new Error('Only image attachments can be designated as the article thumbnail');
+  }
+
+  // 4. Stable application media route for public serving upon publication
+  const stableMediaUrl = `/api/public/articles/${input.articleId}/media/${input.mediaId}`;
+
+  // 5. Generate short-lived signed preview URL for CMS draft editor
+  let previewUrl = stableMediaUrl;
+  if (media.storage_path_original) {
+    const { data: signed } = await supabase.storage
+      .from('media-originals')
+      .createSignedUrl(media.storage_path_original, 3600);
+    if (signed?.signedUrl) {
+      previewUrl = signed.signedUrl;
+    }
+  }
+
+  // 6. Update article record: thumbnail_url (stable application URL) & thumbnail_original_id
+  const { error: updateArticleError } = await (supabase.from('articles') as any)
+    .update({
+      thumbnail_url: stableMediaUrl,
+      thumbnail_original_id: input.mediaId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', input.articleId);
+
+  if (updateArticleError) {
+    throw new Error(`Failed to update article thumbnail: ${updateArticleError.message}`);
+  }
+
+  // 7. Update article_media roles: designate this media as thumbnail
+  await (supabase.from('article_media') as any)
+    .update({ role: 'inline' })
+    .eq('article_id', input.articleId)
+    .eq('role', 'thumbnail');
+
+  await (supabase.from('article_media') as any)
+    .update({ role: 'thumbnail' })
+    .eq('article_id', input.articleId)
+    .eq('media_id', input.mediaId);
+
+  return {
+    success: true,
+    thumbnailUrl: stableMediaUrl,
+    thumbnailOriginalId: input.mediaId,
+    previewUrl,
+  };
+}
+
+/**
+ * Prepares an article attachment for insertion into the TipTap article body.
+ * Returns a stable application media route (/api/public/articles/[articleId]/media/[mediaId])
+ * along with a private preview URL for immediate editorial rendering.
+ * Does NOT promote or copy files to media-processed before publication.
+ */
+export async function prepareArticleAttachmentForBodyAction(input: {
+  articleId: string;
+  mediaId: string;
+}) {
+  const staff = await requireStaffUser();
+  if (
+    !staff.hasPermission(PERMISSIONS.ARTICLE_EDIT) &&
+    !staff.hasPermission(PERMISSIONS.ARTICLE_EDIT_OWN)
+  ) {
+    throw new Error('Unauthorized: Missing article edit permission');
+  }
+
+  const supabase = await createClient();
+
+  const { data: article, error: artError } = await (supabase
+    .from('articles') as any)
+    .select('id, author_id')
+    .eq('id', input.articleId)
+    .single();
+
+  if (artError || !article) {
+    throw new Error('Article not found or access denied');
+  }
+
+  if (staff.role === ROLES.REPORTER && article.author_id !== staff.user.id) {
+    throw new Error('Unauthorized: Reporters can only manage their own articles');
+  }
+
+  const { data: link, error: linkError } = await (supabase
+    .from('article_media') as any)
+    .select('*')
+    .eq('article_id', input.articleId)
+    .eq('media_id', input.mediaId)
+    .single();
+
+  if (linkError || !link) {
+    throw new Error('Media attachment not found on this article');
+  }
+
+  const { data: media, error: mediaError } = await (supabase
+    .from('media') as any)
+    .select('*')
+    .eq('id', input.mediaId)
+    .single();
+
+  if (mediaError || !media) {
+    throw new Error('Media record not found');
+  }
+
+  // Stable application media URL (valid for readers once the article is published)
+  const stableUrl = `/api/public/articles/${input.articleId}/media/${input.mediaId}`;
+
+  // Generate private signed URL (3600s) for immediate in-editor preview
+  let previewUrl = stableUrl;
+  if (media.storage_path_original) {
+    const { data: signed } = await supabase.storage
+      .from('media-originals')
+      .createSignedUrl(media.storage_path_original, 3600);
+    if (signed?.signedUrl) {
+      previewUrl = signed.signedUrl;
+    }
+  }
+
+  if (media.media_type === 'image') {
+    return {
+      success: true,
+      mediaType: 'image' as const,
+      url: stableUrl,
+      previewUrl,
+      mediaId: media.id,
+      articleId: input.articleId,
+      fileName: media.file_name,
+      fileType: media.file_type,
+      caption: media.caption_kn || media.caption_en || '',
+      altText: media.alt_text_kn || media.alt_text_en || media.file_name,
+    };
+  } else if (media.media_type === 'video') {
+    return {
+      success: true,
+      mediaType: 'video' as const,
+      url: stableUrl,
+      previewUrl,
+      mediaId: media.id,
+      articleId: input.articleId,
+      fileName: media.file_name,
+      fileType: media.file_type,
+      title: media.caption_kn || media.caption_en || media.file_name,
+    };
+  }
+
+  throw new Error(`Unsupported media type: ${media.media_type}`);
+}
+
+/**
+ * Detaches an attachment from an article.
+ * Deletes the article_media relationship only; never deletes the media record or Storage object.
+ * Enforces editorial permissions (Level 1 Reporters cannot detach media).
+ */
+export async function detachArticleMediaAction(input: {
+  articleId: string;
+  mediaId: string;
+}) {
+  const staff = await requireStaffUser();
+
+  // Level 1 Reporter cannot detach attachments
+  if (
+    staff.role === ROLES.REPORTER &&
+    !staff.hasPermission(PERMISSIONS.ARTICLE_EDIT) &&
+    !staff.hasPermission(PERMISSIONS.MEDIA_EDIT)
+  ) {
+    throw new Error('Unauthorized: Level 1 Reporters cannot detach media attachments');
+  }
+
+  if (
+    !staff.hasPermission(PERMISSIONS.ARTICLE_EDIT) &&
+    !staff.hasPermission(PERMISSIONS.MEDIA_EDIT) &&
+    !staff.hasPermission(PERMISSIONS.MEDIA_DELETE)
+  ) {
+    throw new Error('Unauthorized: Missing media detachment permission');
+  }
+
+  const supabase = await createClient();
+
+  const { data: article } = await (supabase
+    .from('articles') as any)
+    .select('id, author_id, thumbnail_original_id')
+    .eq('id', input.articleId)
+    .single();
+
+  if (!article) {
+    throw new Error('Article not found');
+  }
+
+  if (
+    !staff.hasPermission(PERMISSIONS.ARTICLE_EDIT) &&
+    article.author_id !== staff.user.id
+  ) {
+    throw new Error('Unauthorized: You can only manage articles you are authorized to edit');
+  }
+
+  // Delete relationship from article_media ONLY (Never delete media or storage objects!)
+  const { error: deleteError } = await (supabase.from('article_media') as any)
+    .delete()
+    .eq('article_id', input.articleId)
+    .eq('media_id', input.mediaId);
+
+  if (deleteError) {
+    throw new Error(`Failed to detach media: ${deleteError.message}`);
+  }
+
+  // If this attachment was the current thumbnail, reset article thumbnail fields
+  if (article.thumbnail_original_id === input.mediaId) {
+    await (supabase.from('articles') as any)
+      .update({
+        thumbnail_original_id: null,
+        thumbnail_url: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', input.articleId);
+  }
+
+  return { success: true };
 }
